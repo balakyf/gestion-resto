@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<script src="./au-village-data.js"></script>
+<script src="./au-village-bus.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E7E5E1;font-family:Geist,system-ui,sans-serif;color:#14201B;-webkit-font-smoothing:antialiased}
+a{color:#14201B}a:hover{color:#2E5C47}
+input,button{font-family:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#D6D2CA;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:nowrap;align-items:stretch">
+  <sc-if value="{{ showGuide }}" hint-placeholder-val="{{ true }}">
+    <aside style="flex:0 0 300px;height:100vh;overflow-y:auto;position:sticky;top:0;padding:28px 24px;display:flex;flex-direction:column;gap:24px;font-size:13px;line-height:1.5;color:#3E4441;border-right:1px solid #DAD7D0">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Tour 3 · Caisse</div>
+        <div style="font-size:22px;font-weight:600;letter-spacing:-.01em;color:#14201B">Au Village</div>
+        <p style="margin:0;color:#5E625F;text-wrap:pretty">The cashier’s counter screen. Waiters bring the cash; the cashier records it, prints the receipt and gives back the change.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Decisions</div>
+        <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:6px;text-wrap:pretty">
+          <li>Touchscreen at the counter, 1920 × 1080, with receipt printer and cash drawer.</li>
+          <li>Bills waiting for payment are grouped by waiter: the amount stays under their name until the cash is recorded.</li>
+          <li>Cash only. Mobile money and card are shown, switched off, so they can be added later.</li>
+          <li>Ticket de caisse by default; Facture TVA asks for the client’s name and NIF. Prices include VAT at 18 %.</li>
+          <li>Discounts need the manager to sign in on the spot.</li>
+          <li>Shift closes with a count by note and coin, compared with what the system expects.</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Demo</div>
+        <p style="margin:0;text-wrap:pretty">Manager account for discounts: selom.a, any password. Names, amounts and the VAT rate are placeholders to confirm.</p>
+      </div>
+    </aside>
+  </sc-if>
+  <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
+    <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
+      <div style="position:absolute;left:0;top:0;width:1960px;height:1120px;transform:{{ devT }};transform-origin:0 0;background:#1B1D1C;border-radius:24px;padding:20px;box-shadow:0 40px 80px -30px rgba(20,32,27,.5),0 0 0 1px rgba(0,0,0,.25)">
+        <div style="position:relative;width:1920px;height:1080px;border-radius:8px;overflow:hidden;background:#F6F5F2;display:flex;flex-direction:column">
+          <header style="height:88px;flex:none;display:flex;align-items:center;gap:22px;padding:0 28px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
+            <div style="display:flex;align-items:center;gap:16px">
+              <span style="width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:#EFEAFB;color:#5A3BAF"><span style="font-family:'Material Symbols Rounded';font-size:30px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">point_of_sale</span></span>
+              <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:28px;font-weight:700;letter-spacing:-.015em">Caisse</span><span style="font-size:15px;color:#5E625F">{{ shiftLine }}</span></span>
+            </div>
+            <div style="display:flex;gap:28px;margin-left:28px">
+              <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:#8E918D">Encaissé (espèces)</span><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">{{ cashIn }}</span></span>
+              <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:#8E918D">Attendu dans le tiroir</span><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">{{ expected }}</span></span>
+              <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:#8E918D">Chez les serveurs</span><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:#5A3BAF">{{ withWaiters }}</span></span>
+            </div>
+            <div style="flex:1"></div>
+            <button onClick="{{ openTabs }}" style="height:52px;padding:0 18px 0 14px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:500" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">menu_book</span>Ardoises</button>
+            <button onClick="{{ openClose }}" style="height:52px;padding:0 18px 0 14px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600" style-hover="background:#22352C"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">lock_clock</span>Clôturer la caisse</button>
+            <div style="display:flex;align-items:center;gap:12px;margin-left:6px">
+              <span style="width:46px;height:46px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:15px">AM</span>
+              <span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:600">Akossiwa Mensah</span><span style="font-size:13.5px;color:#8E918D">Caissière</span></span>
+            </div>
+            <span style="font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-left:8px">{{ clock }}</span>
+          </header>
+          <div style="flex:1;min-height:0;display:grid;grid-template-columns:500px minmax(0,1fr) 560px">
+            <aside style="background:#FFFFFF;border-right:1px solid #E4E1DB;display:flex;flex-direction:column;min-height:0">
+              <div style="flex:none;padding:18px 20px 12px">
+                <div style="display:flex;gap:4px;padding:4px;border-radius:15px;background:#F0EEEA">
+                  <button onClick="{{ tabPending }}" style="flex:1;height:50px;border:0;border-radius:11px;cursor:pointer;font-size:16px;font-weight:600;background:{{ tpBg }};color:{{ tpInk }}">À encaisser · {{ nPending }}</button>
+                  <button onClick="{{ tabPaid }}" style="flex:1;height:50px;border:0;border-radius:11px;cursor:pointer;font-size:16px;font-weight:600;background:{{ tdBg }};color:{{ tdInk }}">Encaissées · {{ nPaid }}</button>
+                </div>
+              </div>
+              <div style="flex:1;min-height:0;overflow-y:auto;padding:0 20px 20px">
+                <sc-if value="{{ isPendingTab }}" hint-placeholder-val="{{ true }}">
+                  <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+                    <div style="display:flex;flex-direction:column;gap:8px;padding:12px 0 8px">
+                      <div style="display:flex;align-items:center;gap:10px;padding:0 2px">
+                        <span style="width:34px;height:34px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:12.5px">{{ g.ini }}</span>
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:15px;font-weight:600">{{ g.name }}</span><span style="font-size:13px;color:#5E625F;font-variant-numeric:tabular-nums">{{ g.sub }}</span></span>
+                      </div>
+                      <sc-for list="{{ g.bills }}" as="b" hint-placeholder-count="2">
+                        <button onClick="{{ b.onClick }}" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;cursor:pointer;text-align:left;background:{{ b.bg }};border:{{ b.border }}">
+                          <span style="min-width:60px;height:56px;padding:0 8px;flex:none;border-radius:14px;background:#EFEAFB;color:#4A2F98;display:grid;place-items:center;font-size:17px;font-weight:700">{{ b.label }}</span>
+                          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ b.line1 }}</span><span style="font-size:13px;color:#5E625F">{{ b.line2 }}</span></span>
+                          <span style="flex:none;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums">{{ b.amount }}</span>
+                        </button>
+                      </sc-for>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ noPending }}" hint-placeholder-val="{{ false }}"><p style="margin:20px 4px;font-size:16px;color:#8E918D">Aucune addition en attente.</p></sc-if>
+                </sc-if>
+                <sc-if value="{{ isPaidTab }}" hint-placeholder-val="{{ false }}">
+                  <sc-for list="{{ paidRows }}" as="b" hint-placeholder-count="6">
+                    <button onClick="{{ b.onClick }}" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:6px;border-radius:14px;cursor:pointer;text-align:left;background:{{ b.bg }};border:{{ b.border }}">
+                      <span style="width:52px;flex:none;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:#5E625F">{{ b.time }}</span>
+                      <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15.5px;font-weight:600">{{ b.line1 }}</span><span style="font-size:13px;color:#5E625F">{{ b.line2 }}</span></span>
+                      <span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#8E918D">{{ b.docIcon }}</span>
+                      <span style="flex:none;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums">{{ b.amount }}</span>
+                    </button>
+                  </sc-for>
+                </sc-if>
+              </div>
+            </aside>
+            <section style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px;padding:22px 24px">
+              <sc-if value="{{ hasCur }}" hint-placeholder-val="{{ true }}">
+                <div style="flex:1;min-height:0;display:flex;flex-direction:column;background:#FFFFFF;border:1px solid #E4E1DB;border-radius:22px;overflow:hidden">
+                  <div style="flex:none;display:flex;align-items:flex-start;gap:16px;padding:22px 26px 18px;border-bottom:1px solid #F0EEEA">
+                    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:30px;font-weight:700;letter-spacing:-.02em">{{ cTitle }}</span><span style="font-size:15px;color:#5E625F">{{ cMeta }}</span></div>
+                    <span style="flex:none;height:34px;padding:0 14px;border-radius:17px;display:flex;align-items:center;font-size:14.5px;font-weight:600;background:{{ cPillBg }};color:{{ cPillInk }}">{{ cPill }}</span>
+                  </div>
+                  <div style="flex:1;min-height:0;overflow-y:auto;padding:4px 26px">
+                    <div style="display:grid;grid-template-columns:56px minmax(0,1fr) 110px 120px;gap:12px;padding:12px 0 8px;font-size:12.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Qté</span><span>Article</span><span style="text-align:right">P.U.</span><span style="text-align:right">Total</span></div>
+                    <sc-for list="{{ cLines }}" as="l" hint-placeholder-count="5">
+                      <div style="display:grid;grid-template-columns:56px minmax(0,1fr) 110px 120px;gap:12px;align-items:baseline;padding:12px 0;border-bottom:1px solid #F6F5F2">
+                        <span style="font-size:18px;font-weight:600;font-variant-numeric:tabular-nums">{{ l.qty }}</span>
+                        <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:18px;font-weight:500">{{ l.name }}</span><sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#8E918D">{{ l.detail }}</span></sc-if></span>
+                        <span style="text-align:right;font-size:16px;color:#5E625F;font-variant-numeric:tabular-nums">{{ l.unit }}</span>
+                        <span style="text-align:right;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums">{{ l.total }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="flex:none;padding:16px 26px 20px;border-top:1px solid #E4E1DB;display:flex;flex-direction:column;gap:8px;background:#FBFAF8">
+                    <div style="display:flex;justify-content:space-between;font-size:17px;color:#3E4441"><span>Sous-total</span><span style="font-variant-numeric:tabular-nums">{{ cSub }}</span></div>
+                    <sc-if value="{{ cHasDiscount }}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between;gap:16px;font-size:17px;color:#B3342D"><span>{{ cDiscLabel }}</span><span style="font-variant-numeric:tabular-nums">{{ cDisc }}</span></div></sc-if>
+                    <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:20px;font-weight:600">Total</span><span style="font-size:40px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ cTotal }}</span></div>
+                    <span style="font-size:14px;color:#8E918D;text-align:right;font-variant-numeric:tabular-nums">{{ cVat }}</span>
+                  </div>
+                </div>
+                <div style="flex:none;display:flex;align-items:center;gap:12px">
+                  <sc-if value="{{ hasDiscountBtn }}" hint-placeholder-val="{{ true }}"><button onClick="{{ askDiscount }}" style="height:56px;padding:0 20px 0 16px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:500" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">sell</span>Remise · manager</button></sc-if>
+                  <sc-if value="{{ cIsPending }}" hint-placeholder-val="{{ true }}"><button onClick="{{ putOnTab }}" style="height:56px;padding:0 20px 0 16px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:500" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">menu_book</span>Mettre sur ardoise</button></sc-if>
+                  <sc-if value="{{ cIsPaid }}" hint-placeholder-val="{{ false }}">
+                    <button onClick="{{ reprint }}" style="height:56px;padding:0 20px 0 16px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:500" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">print</span>Réimprimer</button>
+                    <span style="font-size:15px;color:#5E625F;font-variant-numeric:tabular-nums">{{ paidInfo }}</span>
+                  </sc-if>
+                </div>
+              </sc-if>
+              <sc-if value="{{ noCur }}" hint-placeholder-val="{{ false }}">
+                <div style="flex:1;display:grid;place-items:center;border:1.5px dashed #D6D2CA;border-radius:22px;font-size:18px;color:#8E918D">Choisissez une addition à gauche.</div>
+              </sc-if>
+            </section>
+            <aside style="background:#FFFFFF;border-left:1px solid #E4E1DB;display:flex;flex-direction:column;min-height:0;padding:20px 24px 24px">
+              <sc-if value="{{ cIsPending }}" hint-placeholder-val="{{ true }}">
+                <div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:14px">
+                  <div style="display:flex;gap:4px;padding:4px;border-radius:15px;background:#F0EEEA">
+                    <span style="flex:1;height:46px;border-radius:11px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15.5px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">payments</span>Espèces</span>
+                    <span style="flex:1;height:46px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:500;color:#9A9D99;line-height:1.15">Mobile money<span style="font-size:11.5px">bientôt</span></span>
+                    <span style="flex:1;height:46px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:500;color:#9A9D99;line-height:1.15">Carte<span style="font-size:11.5px">bientôt</span></span>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px;padding:14px 18px;border:1.5px solid #14201B;border-radius:18px">
+                    <div style="display:flex;justify-content:space-between;font-size:14.5px"><span style="color:#5E625F">Montant reçu</span><span style="font-weight:600;font-variant-numeric:tabular-nums">{{ toPay }}</span></div>
+                    <div style="display:flex;align-items:center;gap:12px">
+                      <span style="flex:1;font-size:50px;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums">{{ recvLabel }}<span style="font-size:24px;font-weight:600;color:#8E918D;margin-left:8px">F</span></span>
+                      <button onClick="{{ clearRecv }}" style="width:48px;height:48px;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+                    <sc-for list="{{ quick }}" as="q" hint-placeholder-count="6">
+                      <button onClick="{{ q.onClick }}" style="height:52px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums" style-hover="border-color:#14201B" style-active="transform:scale(.97)">{{ q.label }}</button>
+                    </sc-for>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+                    <sc-for list="{{ keys }}" as="k" hint-placeholder-count="11">
+                      <button onClick="{{ k.onClick }}" style="height:62px;border:0;border-radius:14px;background:#F0EEEA;cursor:pointer;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums" style-hover="background:#E8E5DF" style-active="transform:scale(.97)">{{ k.label }}</button>
+                    </sc-for>
+                    <button onClick="{{ backKey }}" style="height:62px;border:0;border-radius:14px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center" style-hover="background:#E8E5DF"><span style="font-family:'Material Symbols Rounded';font-size:26px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">backspace</span></button>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:18px;background:{{ chBg }};color:{{ chInk }}">
+                    <span style="font-size:16px;font-weight:600">{{ chLabel }}</span>
+                    <span style="font-size:36px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ chAmount }}</span>
+                  </div>
+                  <div style="display:flex;gap:4px;padding:4px;border-radius:15px;background:#F0EEEA">
+                    <button onClick="{{ setTicket }}" style="flex:1;height:46px;border:0;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15.5px;font-weight:600;background:{{ dtBg }};color:{{ dtInk }}"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">receipt</span>Ticket de caisse</button>
+                    <button onClick="{{ setInvoice }}" style="flex:1;height:46px;border:0;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15.5px;font-weight:600;background:{{ diBg }};color:{{ diInk }}"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">description</span>Facture TVA</button>
+                  </div>
+                  <sc-if value="{{ isInvoice }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px">
+                      <input value="{{ invName }}" onChange="{{ onInvName }}" placeholder="Nom ou raison sociale" style="height:50px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                      <input value="{{ invNif }}" onChange="{{ onInvNif }}" placeholder="NIF (facultatif)" style="height:50px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                    </div>
+                  </sc-if>
+                  <div style="flex:1"></div>
+                  <button onClick="{{ pay }}" style="height:72px;flex:none;border:0;border-radius:18px;cursor:pointer;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;background:{{ payBg }};color:{{ payInk }}" style-active="transform:scale(.99)">{{ payLabel }}</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ cIsPaid }}" hint-placeholder-val="{{ false }}">
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;color:#3E4441">
+                  <span style="width:80px;height:80px;border-radius:50%;background:#E3F3EA;color:#17714A;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:44px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">check</span></span>
+                  <span style="font-size:24px;font-weight:600;color:#14201B">{{ cPill }}</span>
+                  <span style="font-size:16px;max-width:380px;text-wrap:pretty">{{ paidInfo }}</span>
+                </div>
+              </sc-if>
+            </aside>
+          </div>
+          <sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+            <div onClick="{{ closeSheet }}" style="position:absolute;inset:0;z-index:20;background:rgba(20,32,27,.4);display:flex;align-items:center;justify-content:center;padding:40px">
+              <sc-if value="{{ shReceipt }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="display:flex;gap:32px;align-items:flex-start;padding:32px;background:#F6F5F2;border-radius:28px;box-shadow:0 30px 70px -24px rgba(20,32,27,.5)">
+                  <div style="width:400px;max-height:880px;overflow-y:auto;background:#FFFFFF;padding:24px 22px 28px;font:400 14px/1.5 'Geist Mono',monospace;color:#14201B;box-shadow:0 2px 10px rgba(20,32,27,.12)">
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding-bottom:12px">
+                      <span style="font-size:20px;font-weight:600;letter-spacing:.08em">AU VILLAGE</span>
+                      <span>Restaurant · Bar · Lounge</span>
+                      <span style="color:#5E625F">NIF : à compléter · RCCM : à compléter</span>
+                    </div>
+                    <div style="border-top:1.5px dashed #C9C5BC;padding:10px 0;display:flex;flex-direction:column;gap:2px">
+                      <div style="display:flex;justify-content:space-between;font-weight:600"><span>{{ rDoc }}</span><span>{{ rNo }}</span></div>
+                      <div style="display:flex;justify-content:space-between"><span>{{ rDate }}</span><span>{{ rTable }}</span></div>
+                      <span style="color:#5E625F">{{ rWho }}</span>
+                      <sc-if value="{{ rIsInvoice }}" hint-placeholder-val="{{ false }}"><span>{{ rClient }}</span><span>{{ rNif }}</span></sc-if>
+                    </div>
+                    <div style="border-top:1.5px dashed #C9C5BC;padding:8px 0">
+                      <sc-for list="{{ rLines }}" as="l" hint-placeholder-count="4">
+                        <div style="display:flex;flex-direction:column;padding:3px 0">
+                          <div style="display:flex;justify-content:space-between;gap:10px"><span>{{ l.text }}</span><span style="font-variant-numeric:tabular-nums">{{ l.total }}</span></div>
+                          <sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="color:#5E625F;padding-left:16px">{{ l.detail }}</span></sc-if>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <div style="border-top:1.5px dashed #C9C5BC;padding:10px 0;display:flex;flex-direction:column;gap:3px">
+                      <div style="display:flex;justify-content:space-between"><span>Sous-total</span><span>{{ rSub }}</span></div>
+                      <sc-if value="{{ rHasDisc }}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between"><span>{{ rDiscLabel }}</span><span>{{ rDisc }}</span></div></sc-if>
+                      <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:600;padding:4px 0"><span>TOTAL TTC</span><span>{{ rTotal }}</span></div>
+                      <div style="display:flex;justify-content:space-between;color:#5E625F"><span>Total HT</span><span>{{ rHT }}</span></div>
+                      <div style="display:flex;justify-content:space-between;color:#5E625F"><span>TVA 18 %</span><span>{{ rVat }}</span></div>
+                      <sc-if value="{{ rNotTab }}" hint-placeholder-val="{{ true }}">
+                        <div style="display:flex;justify-content:space-between;padding-top:6px"><span>Espèces reçues</span><span>{{ rRecv }}</span></div>
+                        <div style="display:flex;justify-content:space-between"><span>Monnaie rendue</span><span>{{ rChange }}</span></div>
+                      </sc-if>
+                      <sc-if value="{{ rOnTab }}" hint-placeholder-val="{{ false }}"><span style="padding-top:6px">{{ rTabName }}</span></sc-if>
+                    </div>
+                    <div style="border-top:1.5px dashed #C9C5BC;padding-top:12px;text-align:center">Merci de votre visite</div>
+                  </div>
+                  <div style="width:380px;display:flex;flex-direction:column;gap:18px;padding-top:8px">
+                    <span style="width:64px;height:64px;border-radius:50%;background:#E3F3EA;color:#17714A;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:36px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">print</span></span>
+                    <span style="font-size:28px;font-weight:700;letter-spacing:-.015em">{{ rTitle }}</span>
+                    <span style="font-size:18px;line-height:1.45;color:#3E4441;text-wrap:pretty">{{ rHint }}</span>
+                    <button onClick="{{ closeSheet }}" style="height:64px;border:0;border-radius:16px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:19px;font-weight:600;margin-top:10px">Terminé</button>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shDiscount }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:720px;background:#FFFFFF;border-radius:26px;padding:28px 30px 30px;display:flex;flex-direction:column;gap:20px;box-shadow:0 30px 70px -24px rgba(20,32,27,.5)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:26px;font-weight:700;letter-spacing:-.015em">Remise · validation du manager</span><span style="font-size:16px;color:#5E625F">{{ dBill }}</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:48px;height:48px;flex:none;border:0;border-radius:14px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:500;color:#5E625F">Identifiant du manager</span><input value="{{ dUser }}" onChange="{{ onDUser }}" placeholder="ex. selom.a" autocomplete="off" style="height:56px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:17px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:500;color:#5E625F">Mot de passe</span><input type="password" value="{{ dPass }}" onChange="{{ onDPass }}" placeholder="••••••" style="height:56px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:17px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:10px">
+                    <span style="font-size:16px;font-weight:600">Remise</span>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                      <sc-for list="{{ dPcts }}" as="c" hint-placeholder-count="5"><button onClick="{{ c.onClick }}" style="height:52px;padding:0 20px;border-radius:14px;cursor:pointer;font-size:16px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:10px">
+                    <span style="font-size:16px;font-weight:600">Motif</span>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                      <sc-for list="{{ dReasons }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="height:52px;padding:0 18px;border-radius:14px;cursor:pointer;font-size:16px;font-weight:500;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for>
+                    </div>
+                  </div>
+                  <span style="font-size:16px;color:#3E4441;font-variant-numeric:tabular-nums">{{ dPreview }}</span>
+                  <sc-if value="{{ dHasErr }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;font-size:15px;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ dErr }}</div></sc-if>
+                  <button onClick="{{ dApply }}" style="height:64px;border:0;border-radius:16px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:18px;font-weight:600">Valider la remise</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shTabs }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:720px;max-height:100%;background:#FFFFFF;border-radius:26px;padding:28px 30px 30px;display:flex;flex-direction:column;gap:18px;box-shadow:0 30px 70px -24px rgba(20,32,27,.5)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:26px;font-weight:700;letter-spacing:-.015em">{{ tTitle }}</span><span style="font-size:16px;color:#5E625F">{{ tSub }}</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:48px;height:48px;flex:none;border:0;border-radius:14px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:flex;gap:4px;padding:4px;border-radius:15px;background:#F0EEEA">
+                    <button onClick="{{ tClients }}" style="flex:1;height:48px;border:0;border-radius:11px;cursor:pointer;font-size:16px;font-weight:600;background:{{ tcBg }}">Clients</button>
+                    <button onClick="{{ tStaff }}" style="flex:1;height:48px;border:0;border-radius:11px;cursor:pointer;font-size:16px;font-weight:600;background:{{ tsBg }}">Personnel</button>
+                  </div>
+                  <div style="display:flex;flex-direction:column;border-top:1px solid #F0EEEA;overflow-y:auto">
+                    <sc-for list="{{ tRows }}" as="r" hint-placeholder-count="4">
+                      <button onClick="{{ r.onClick }}" style="display:flex;align-items:center;gap:16px;padding:14px 6px;border:0;border-bottom:1px solid #F0EEEA;background:transparent;text-align:left;cursor:{{ r.cursor }}" style-hover="background:#FAF9F7">
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:600">{{ r.name }}</span><span style="font-size:14px;color:#8E918D">{{ r.info }}</span></span>
+                        <span style="font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;color:{{ r.balInk }}">{{ r.bal }}</span>
+                        <sc-if value="{{ r.canPick }}" hint-placeholder-val="{{ false }}"><span style="height:44px;padding:0 16px;border-radius:12px;background:#14201B;color:#FFFFFF;display:flex;align-items:center;font-size:15px;font-weight:600">{{ r.action }}</span></sc-if>
+                      </button>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shClose }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:1180px;max-height:100%;background:#FFFFFF;border-radius:26px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 70px -24px rgba(20,32,27,.5)">
+                  <div style="flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:26px 30px 18px;border-bottom:1px solid #F0EEEA">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:26px;font-weight:700;letter-spacing:-.015em">Clôture de caisse</span><span style="font-size:16px;color:#5E625F">{{ kOpened }} · comptez le tiroir billet par billet</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:48px;height:48px;flex:none;border:0;border-radius:14px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 420px">
+                    <div style="overflow-y:auto;padding:10px 30px 24px">
+                      <sc-for list="{{ kRows }}" as="r" hint-placeholder-count="11">
+                        <div style="display:grid;grid-template-columns:150px 80px minmax(0,1fr) 150px;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid #F6F5F2">
+                          <span style="font-size:19px;font-weight:600;font-variant-numeric:tabular-nums">{{ r.label }}</span>
+                          <span style="font-size:14px;color:#8E918D">{{ r.kind }}</span>
+                          <div style="display:flex;align-items:center;gap:8px">
+                            <button onClick="{{ r.minus }}" style="width:52px;height:52px;border:0;border-radius:14px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                            <input value="{{ r.n }}" onChange="{{ r.onInput }}" inputmode="numeric" style="width:84px;height:52px;border-radius:14px;border:1.5px solid #D6D2CA;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                            <button onClick="{{ r.plus }}" style="width:52px;height:52px;border:0;border-radius:14px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                          </div>
+                          <span style="text-align:right;font-size:18px;font-variant-numeric:tabular-nums">{{ r.sub }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <div style="background:#FBFAF8;border-left:1px solid #F0EEEA;padding:24px 28px;display:flex;flex-direction:column;gap:12px">
+                      <div style="display:flex;justify-content:space-between;font-size:17px"><span style="color:#5E625F">Fond de caisse</span><span style="font-variant-numeric:tabular-nums">{{ kFloat }}</span></div>
+                      <div style="display:flex;justify-content:space-between;font-size:17px"><span style="color:#5E625F">Encaissements espèces</span><span style="font-variant-numeric:tabular-nums">{{ kCash }}</span></div>
+                      <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600;padding-top:10px;border-top:1px solid #E4E1DB"><span>Attendu</span><span style="font-variant-numeric:tabular-nums">{{ kExp }}</span></div>
+                      <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600"><span>Compté</span><span style="font-variant-numeric:tabular-nums">{{ kCounted }}</span></div>
+                      <div style="display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;background:{{ kGapBg }};color:{{ kGapInk }}">
+                        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:17px;font-weight:600">Écart</span><span style="font-size:32px;font-weight:700;font-variant-numeric:tabular-nums">{{ kGap }}</span></div>
+                        <span style="font-size:14px">{{ kGapNote }}</span>
+                      </div>
+                      <sc-if value="{{ kHasPend }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#EFEAFB;color:#4A2F98;font-size:14.5px;line-height:1.45"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">person_alert</span>{{ kPend }}</div></sc-if>
+                      <div style="flex:1"></div>
+                      <button onClick="{{ kDo }}" style="height:68px;border:0;border-radius:18px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:19px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px"><span style="font-family:'Material Symbols Rounded';font-size:24px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">print</span>Clôturer et imprimer le rapport</button>
+                    </div>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shClosed }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:560px;background:#FFFFFF;border-radius:26px;padding:30px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 70px -24px rgba(20,32,27,.5)">
+                  <span style="width:64px;height:64px;border-radius:50%;background:#E3F3EA;color:#17714A;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:34px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">task_alt</span></span>
+                  <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:26px;font-weight:700">Caisse clôturée</span><span style="font-size:16px;color:#5E625F">{{ zTime }} · rapport imprimé et envoyé au manager</span></div>
+                  <div style="display:flex;flex-direction:column;gap:8px;padding:16px 0;border-top:1px solid #F0EEEA;border-bottom:1px solid #F0EEEA;font-size:17px">
+                    <div style="display:flex;justify-content:space-between"><span style="color:#5E625F">Attendu</span><span style="font-variant-numeric:tabular-nums">{{ zExp }}</span></div>
+                    <div style="display:flex;justify-content:space-between"><span style="color:#5E625F">Compté</span><span style="font-variant-numeric:tabular-nums">{{ zCounted }}</span></div>
+                    <div style="display:flex;justify-content:space-between;font-weight:600"><span>Écart</span><span style="font-variant-numeric:tabular-nums;color:{{ zGapInk }}">{{ zGap }}</span></div>
+                  </div>
+                  <button onClick="{{ zReopen }}" style="height:60px;border:1.5px solid #D6D2CA;border-radius:16px;background:#FFFFFF;cursor:pointer;font-size:17px;font-weight:600">Ouvrir une nouvelle caisse (démo)</button>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:50%;bottom:32px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;padding:18px 26px 18px 20px;border-radius:18px;background:#14201B;color:#FFFFFF;font-size:19px;font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:0 16px 36px -14px rgba(20,32,27,.55)"><span style="font-family:'Material Symbols Rounded';font-size:26px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#7FD3A7">check_circle</span>{{ toast }}</div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
+class Component extends DCLogic {
+  state = { scale: 0.5, now: Date.now(), loaded: false, bills: [], sel: null, tab: 'pending', recv: '', doc: 'ticket', invName: '', invNif: '', sheet: null, sd: null, toast: null, shift: null, tno: 148 };
+
+  componentDidMount() {
+    const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
+    wait();
+    this.clock = setInterval(() => this.setState({ now: Date.now() }), 15000);
+    this.onResize = () => this.fit();
+    window.addEventListener('resize', this.onResize);
+    requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
+    this.vro = new ResizeObserver(() => this.fit()); this.vro.observe(document.documentElement);
+  }
+  componentDidUpdate(prev) { if ((prev.showGuide ?? true) !== (this.props.showGuide ?? true)) this.fit(); }
+  componentWillUnmount() { if (this.vro) this.vro.disconnect(); clearTimeout(this.fitR); clearInterval(this.hb); if (this.unsub) this.unsub(); clearTimeout(this.wt); clearTimeout(this.tt); clearInterval(this.clock); window.removeEventListener('resize', this.onResize); if (this.ro) this.ro.disconnect(); }
+  stageRef = el => {
+    if (!el || el === this.stageEl) return;
+    this.stageEl = el;
+    if (!this.ro) this.ro = new ResizeObserver(() => this.fit());
+    this.ro.observe(el);
+    this.fit();
+  };
+  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  fit() {
+    if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
+    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0));
+    const pad = this.guideOn() ? 40 : 12;
+    const s = Math.max(0.08, Math.min(1, (avail - pad) / 1960, (window.innerHeight - pad) / 1120));
+    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+  }
+  fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
+  hm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  ago(t) { const m = Math.max(0, Math.round((this.state.now - t) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
+  person(id) { const AV = window.AV; return AV.staff.find(p => p.id === id) || null; }
+  zoneOf(tid) { const AV = window.AV, t = AV.tables.find(x => x.id === tid), z = t && AV.zones.find(z => z.id === t.zone); return z ? z.name : ''; }
+  showToast(msg) { clearTimeout(this.tt); this.setState({ toast: msg }); this.tt = setTimeout(() => this.setState({ toast: null }), 3400); }
+  sub(b) { return b.lines.reduce((a, l) => a + l.qty * l.unit, 0); }
+  total(b) { return Math.max(0, this.sub(b) - (b.discount ? b.discount.amount : 0)); }
+  cur() { return this.allBills().find(b => b.id === this.state.sel) || null; }
+  allBills() {
+    const s = this.state, sh = s.shared || { orders: {} }, out = [];
+    Object.keys(sh.orders || {}).forEach(tid => {
+      const o = sh.orders[tid]; if (!o.bill) return;
+      out.push({ id: tid, src: tid, zone: o.kind === 'take' ? 'À emporter · ' + (o.cust ? o.cust.name : '') : o.kind === 'deliv' ? 'Livraison · ' + (o.cust ? o.cust.name : '') : this.zoneOf(tid), w: o.w, g: o.g, at: o.bill.at, mode: o.bill.mode, outdated: o.bill.outdated || 0, status: 'pending', discount: o.discount || null,
+        lines: o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled').map(l => ({ name: l.name, qty: l.qty, detail: l.detail || '', unit: l.unit })).concat(o.fee ? [{ name: 'Frais de livraison', qty: 1, detail: '', unit: o.fee }] : []) });
+    });
+    return out.concat((sh.paid || []).map(b => Object.assign({}, b, { status: 'paid' })), s.paidLocal || []);
+  }
+
+  init() {
+    const AV = window.AV, now = Date.now(), m = 60000;
+    this.items = AV.byId;
+    const L = arr => arr.map(([id, q, d, u]) => ({ name: this.items[id].name, qty: q, detail: d || '', unit: u || this.items[id].price }));
+    const B = (id, src, zone, w, ago, g, lines, mode) => ({ id, src, zone, w, g, at: now - ago * m, mode, lines: L(lines), status: 'pending', discount: null });
+    const bills = [
+      B('b1', 'T3', 'Terrasse', 'kossi', 6, 6, [['poulet', 2, 'Entier · Frites', 7500], ['poisson', 1, 'Grand · Attiéké', 8000], ['pils', 6], ['coca', 2], ['jw', 2, 'Verre 4 cl · Glaçons', 3500]], 'print'),
+      B('b4', 'E4', 'Esplanade', 'kossi', 12, 2, [['ablo', 1], ['gboma', 1, 'Bœuf'], ['flag', 2], ['bissap', 1]], 'print'),
+      B('b2', 'P1', 'Paillote', 'komla', 3, 8, [['poulet', 3, 'Entier · Attiéké', 7500], ['hennessy', 1, 'Bouteille', 55000], ['coca', 6]], 'tablet'),
+      B('b3', 'E6', 'Esplanade', 'yawa', 1, 5, [['brochettes', 4, 'Mixte'], ['heineken', 5], ['frites', 2]], 'print'),
+      B('b5', 'A-013', 'À emporter · Mme Koudawo', null, 4, 1, [['riz_gras', 2], ['coca', 2]], 'counter')
+    ];
+    const tb = ['E1', 'E3', 'T2', 'P5', 'E10', 'T6', 'E8', 'P2', 'T9', 'E13', 'E5'], ws = ['kossi', 'afi', 'komla', 'yawa'];
+    const picks = [['fufu', 2, 'Poulet'], ['pils', 3], ['poulet', 1, 'Demi · Alloco', 4000], ['coca', 2], ['brochettes', 2, 'Bœuf'], ['castel', 4], ['riz_gras', 1], ['malta', 2], ['poisson', 1, 'Moyen · Attiéké', 6500], ['guinness', 2], ['mojito', 2], ['alloco', 2]];
+    tb.forEach((t, i) => {
+      const b = B('p' + i, t, this.zoneOf(t), ws[i % 4], 215 - i * 17, 2 + (i % 5), [picks[i % 12], picks[(i * 5 + 3) % 12], picks[(i * 7 + 1) % 12]], 'print');
+      const tot = this.total(b);
+      Object.assign(b, { status: 'paid', paidAt: b.at + 4 * m, recv: Math.ceil(tot / 5000) * 5000, doc: i === 3 ? 'invoice' : 'ticket', ticket: 136 + i });
+      b.change = b.recv - tot;
+      bills.push(b);
+    });
+    this.setState({ paidLocal: bills.filter(b => b.status === 'paid'), shared: window.AVBus.ensure(), sel: 'T3', loaded: true, shift: { openedAt: now - 240 * m, float: 20000, closed: false } });
+    this.unsub = window.AVBus.sub(sh => this.setState({ shared: sh })); window.AVBus.beat('caisse'); this.hb = setInterval(() => window.AVBus.beat('caisse'), 3000);
+  }
+  select(id) { this.setState({ sel: id, recv: '', doc: 'ticket', invName: '', invNif: '' }); }
+  key(k) {
+    this.setState(s => {
+      let r = s.recv;
+      if (k === 'back') r = r.slice(0, -1);
+      else if (k === 'clear') r = '';
+      else if (r.length < 8) r = (r + k).replace(/^0+/, '');
+      return { recv: r };
+    });
+  }
+  addNote(n) { this.setState(s => ({ recv: String((parseInt(s.recv || '0', 10) || 0) + n) })); }
+  pay() {
+    const s = this.state, b = this.cur(); if (!b || b.status !== 'pending') return;
+    const tot = this.total(b), recv = parseInt(s.recv || '0', 10) || 0;
+    if (recv < tot) return this.showToast('Montant reçu insuffisant');
+    if (s.doc === 'invoice' && !s.invName.trim()) return this.showToast('Indiquez le nom du client pour la facture');
+    const patch = { status: 'paid', paidAt: Date.now(), recv, change: recv - tot, doc: s.doc, ticket: s.tno, invName: s.invName.trim(), invNif: s.invNif.trim() };
+    const pid = b.id + '-' + Date.now(), paidB = Object.assign({}, b, patch, { id: pid });
+    const s2 = window.AVBus.update(sh => { delete sh.orders[b.id]; sh.paid = (sh.paid || []).concat([paidB]); return { kind: 'pay', text: 'Encaissé · ' + (b.src.indexOf('-') > 0 ? b.src : 'Table ' + b.src) + ' · ' + this.fmt(tot) + ' F' + (b.w ? ' · apporté par ' + this.person(b.w).short : ''), who: 'Akossiwa M.' }; });
+    this.setState(st => ({ shared: s2, sel: pid, tno: st.tno + 1, recv: '', sheet: 'receipt', sd: { id: pid } }));
+  }
+
+  vCenter() {
+    const s = this.state, b = this.cur(), F = n => this.fmt(n);
+    if (!b) return { hasCur: false, noCur: true, cIsPending: false, cIsPaid: false, hasDiscountBtn: false };
+    const tot = this.total(b), p = this.person(b.w), take = b.src.indexOf('A-') === 0, pend = b.status === 'pending';
+    const recv = parseInt(s.recv || '0', 10) || 0, ok = recv >= tot, empty = !recv, inv = s.doc === 'invoice';
+    return {
+      hasCur: true, noCur: false, cIsPending: pend, cIsPaid: !pend, hasDiscountBtn: pend && !b.discount,
+      cTitle: take ? 'À emporter ' + b.src : 'Table ' + b.src,
+      cMeta: [take ? b.zone.replace('À emporter · ', 'Client : ') : b.zone, b.g + (b.g > 1 ? ' couverts' : ' couvert'), p ? 'Serveur : ' + p.short : 'Comptoir', 'demandée à ' + this.hm(b.at)].join(' · '),
+      cPill: pend ? (b.outdated ? 'Modifiée · à réimprimer' : 'À encaisser') : (b.onTab ? 'Sur ardoise' : 'Encaissée à ' + this.hm(b.paidAt)), cPillBg: pend ? '#EFEAFB' : '#E3F3EA', cPillInk: pend ? '#5A3BAF' : '#17714A',
+      cLines: b.lines.map(l => ({ qty: String(l.qty), name: l.name, detail: l.detail, hasDetail: !!l.detail, unit: F(l.unit), total: F(l.qty * l.unit) })),
+      cSub: F(this.sub(b)) + ' F', cHasDiscount: !!b.discount, cDiscLabel: b.discount ? 'Remise ' + b.discount.label + ' · ' + b.discount.reason + ' · accordée par ' + b.discount.by : '', cDisc: b.discount ? '−' + F(b.discount.amount) + ' F' : '',
+      cTotal: F(tot) + ' F', cVat: 'dont TVA 18 % : ' + F(Math.round(tot * 18 / 118)) + ' F',
+      askDiscount: () => this.setState({ sheet: 'discount', sd: { user: '', pass: '', pct: null, reason: '', err: '' } }),
+      putOnTab: () => this.setState({ sheet: 'tabs', sd: { q: '', pick: null, forBill: b.id } }),
+      reprint: () => this.setState({ sheet: 'receipt', sd: { id: b.id, reprint: true } }),
+      paidInfo: pend ? '' : (b.onTab ? 'Mise sur l’ardoise de ' + b.onTab + '.' : 'Reçu ' + F(b.recv) + ' F · rendu ' + F(b.change) + ' F · ticket n° ' + b.ticket + (b.doc === 'invoice' ? ' · facture TVA' + (b.invName ? ' au nom de ' + b.invName : '') : '')),
+      toPay: 'À payer : ' + F(tot) + ' F', recvLabel: recv ? F(recv) : '0', clearRecv: () => this.key('clear'), backKey: () => this.key('back'),
+      quick: [['Montant exact', () => this.setState({ recv: String(tot) })], ['+500', () => this.addNote(500)], ['+1 000', () => this.addNote(1000)], ['+2 000', () => this.addNote(2000)], ['+5 000', () => this.addNote(5000)], ['+10 000', () => this.addNote(10000)]].map(([label, onClick]) => ({ label, onClick })),
+      keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map(n => ({ label: n, onClick: () => this.key(n) })),
+      chLabel: empty || ok ? 'Monnaie à rendre' : 'Reste à payer', chAmount: empty ? '—' : F(Math.abs(recv - tot)) + ' F',
+      chBg: empty ? '#F6F5F2' : ok ? '#E3F3EA' : '#FBE9E7', chInk: empty ? '#8E918D' : ok ? '#17714A' : '#B3342D',
+      dtBg: inv ? 'transparent' : '#FFFFFF', dtInk: inv ? '#5E625F' : '#14201B', diBg: inv ? '#FFFFFF' : 'transparent', diInk: inv ? '#14201B' : '#5E625F',
+      setTicket: () => this.setState({ doc: 'ticket' }), setInvoice: () => this.setState({ doc: 'invoice' }), isInvoice: inv,
+      invName: s.invName, invNif: s.invNif, onInvName: e => this.setState({ invName: e.target.value }), onInvNif: e => this.setState({ invNif: e.target.value }),
+      payLabel: ok ? 'Encaisser ' + F(tot) + ' F' : 'Saisissez le montant reçu', payBg: ok ? '#14201B' : '#ECEAE5', payInk: ok ? '#FFFFFF' : '#8E918D', pay: () => this.pay()
+    };
+  }
+
+  tabsInit() {
+    return { clients: [{ name: 'M. Lawson', bal: 12500, info: '3 passages ce mois' }, { name: 'Société Agbo BTP', bal: 45000, info: 'Facture mensuelle' }, { name: 'Dr Amouzou', bal: 0, info: 'Soldée le 12 nov.' }],
+      staff: [{ name: 'Kossi Amegah', bal: 3500, info: 'Retenue sur la paie' }, { name: 'Afi Dossou', bal: 0, info: 'Retenue sur la paie' }, { name: 'Komla Mensah', bal: 6000, info: 'Retenue sur la paie' }, { name: 'Yawa Kpodar', bal: 1200, info: 'Retenue sur la paie' }] };
+  }
+  applyDiscount() {
+    const s = this.state, sd = s.sd || {}, b = this.cur(); if (!b) return;
+    const err = m => this.setState({ sd: Object.assign({}, sd, { err: m }) });
+    if (sd.user.trim().toLowerCase() !== 'selom.a') return err('Seul un compte manager peut accorder une remise.');
+    if (!sd.pass) return err('Mot de passe du manager requis.');
+    if (!sd.pct) return err('Choisissez le montant de la remise.');
+    if (!sd.reason) return err('Choisissez un motif.');
+    const amount = Math.round(this.sub(b) * sd.pct / 100);
+    const s2 = window.AVBus.update(sh => { const o = sh.orders[b.id]; if (o) o.discount = { label: sd.pct === 100 ? 'offert' : sd.pct + ' %', amount, reason: sd.reason, by: 'Sélom A.' }; return { kind: 'discount', text: 'Remise ' + (sd.pct === 100 ? 'offert' : sd.pct + ' %') + ' · ' + b.src + ' · −' + this.fmt(amount) + ' F · ' + sd.reason, who: 'Sélom A.' }; });
+    this.setState({ shared: s2, sheet: null, sd: null, recv: '' });
+    this.showToast('Remise accordée par Sélom A. · −' + this.fmt(amount) + ' F');
+  }
+  putTab(kind, i) {
+    const s = this.state, b = this.allBills().find(x => x.id === s.sd.forBill); if (!b) return;
+    const tabs = JSON.parse(JSON.stringify(s.tabs || this.tabsInit())), who = tabs[kind][i], tot = this.total(b);
+    who.bal += tot;
+    const pid = b.id + '-' + Date.now(), paidB = Object.assign({}, b, { id: pid, status: 'paid', paidAt: Date.now(), onTab: who.name, recv: 0, change: 0, ticket: s.tno });
+    const s2 = window.AVBus.update(sh => { delete sh.orders[b.id]; sh.paid = (sh.paid || []).concat([paidB]); return { kind: 'tab', text: 'Ardoise · ' + who.name + ' · ' + this.fmt(tot) + ' F', who: 'Akossiwa M.' }; });
+    this.setState(st => ({ tabs, shared: s2, sel: pid, tno: st.tno + 1, sheet: null, sd: null }));
+    this.showToast(this.fmt(tot) + ' F mis sur l’ardoise de ' + who.name + (kind === 'staff' ? ' · retenue sur la paie' : ''));
+  }
+  denoms() { return [[10000, 'Billet'], [5000, 'Billet'], [2000, 'Billet'], [1000, 'Billet'], [500, 'Billet'], [500, 'Pièce'], [250, 'Pièce'], [200, 'Pièce'], [100, 'Pièce'], [50, 'Pièce'], [25, 'Pièce']]; }
+  expectedCash() { const s = this.state; return s.shift.float + this.allBills().filter(b => b.status === 'paid' && !b.onTab).reduce((a, b) => a + this.total(b), 0); }
+  prefillCounts() {
+    let left = Math.max(0, this.expectedCash() - 500); const c = {};
+    this.denoms().forEach(([v], i) => { const n = Math.floor(left / v); c[i] = n; left -= n * v; });
+    return c;
+  }
+  closeShift(counted) {
+    const exp = this.expectedCash(), now = Date.now();
+    this.setState(st => ({ shift: Object.assign({}, st.shift, { closed: true, closedAt: now, counted, expected: exp }), sheet: 'closed', sd: { counted, exp } }));
+  }
+  vSheets() {
+    const s = this.state, sd = s.sd || {}, sh = s.sheet, F = n => this.fmt(n);
+    const close = () => this.setState({ sheet: null, sd: null });
+    const chip = on => ({ bg: on ? '#14201B' : '#FFFFFF', ink: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #D6D2CA' });
+    const setSd = p => this.setState(st => ({ sd: Object.assign({}, st.sd, p) }));
+    const v = { hasSheet: !!sh, closeSheet: close, stop: e => e.stopPropagation(), shReceipt: sh === 'receipt', shDiscount: sh === 'discount', shTabs: sh === 'tabs', shClose: sh === 'close', shClosed: sh === 'closed' };
+    if (sh === 'receipt') {
+      const b = this.allBills().find(x => x.id === sd.id);
+      if (b) {
+        const p = this.person(b.w), tot = this.total(b), d = new Date(b.paidAt || s.now), inv = b.doc === 'invoice';
+        Object.assign(v, { rTitle: sd.reprint ? 'Ticket réimprimé' : 'Encaissé · ticket imprimé',
+          rHint: sd.reprint ? 'Copie du ticket n° ' + b.ticket : (b.onTab ? 'Montant ajouté à l’ardoise de ' + b.onTab : (b.change ? 'Remettez le ticket et ' + F(b.change) + ' F de monnaie ' + (p ? 'à ' + p.short : 'au client') : 'Remettez le ticket ' + (p ? 'à ' + p.short : 'au client') + ' · aucune monnaie à rendre')),
+          rDoc: inv ? 'FACTURE' : 'TICKET DE CAISSE', rNo: 'N° ' + String(b.ticket).padStart(6, '0'),
+          rDate: d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + this.hm(d), rTable: b.src.indexOf('A-') === 0 ? 'À emporter ' + b.src : 'Table ' + b.src,
+          rWho: 'Serveur : ' + (p ? p.short : 'Comptoir') + ' · Caisse : Akossiwa M.', rIsInvoice: inv, rClient: 'Client : ' + (b.invName || '—'), rNif: 'NIF client : ' + (b.invNif || '—'),
+          rLines: b.lines.map(l => ({ text: l.qty + ' ' + l.name, detail: l.detail, hasDetail: !!l.detail, total: F(l.qty * l.unit) })),
+          rSub: F(this.sub(b)), rHasDisc: !!b.discount, rDisc: b.discount ? '−' + F(b.discount.amount) : '', rDiscLabel: b.discount ? 'Remise ' + b.discount.label : '',
+          rTotal: F(tot) + ' FCFA', rHT: F(tot - Math.round(tot * 18 / 118)), rVat: F(Math.round(tot * 18 / 118)), rRecv: F(b.recv), rChange: F(b.change), rOnTab: !!b.onTab, rNotTab: !b.onTab, rTabName: 'Sur l’ardoise de ' + (b.onTab || '') });
+      }
+    }
+    if (sh === 'discount') {
+      const b = this.cur();
+      if (b) Object.assign(v, { dBill: (b.src.indexOf('A-') === 0 ? 'À emporter ' + b.src : 'Table ' + b.src) + ' · ' + F(this.sub(b)) + ' F', dUser: sd.user, dPass: sd.pass,
+        onDUser: e => setSd({ user: e.target.value, err: '' }), onDPass: e => setSd({ pass: e.target.value, err: '' }),
+        dPcts: [5, 10, 15, 20, 100].map(p => Object.assign({ label: p === 100 ? 'Offert (100 %)' : p + ' %', onClick: () => setSd({ pct: p, err: '' }) }, chip(sd.pct === p))),
+        dReasons: ['Client fidèle', 'Erreur de service', 'Attente trop longue', 'Geste commercial'].map(r => Object.assign({ label: r, onClick: () => setSd({ reason: r, err: '' }) }, chip(sd.reason === r))),
+        dPreview: sd.pct ? 'Remise : −' + F(Math.round(this.sub(b) * sd.pct / 100)) + ' F · nouveau total ' + F(this.sub(b) - Math.round(this.sub(b) * sd.pct / 100)) + ' F' : 'Choisissez un montant',
+        dErr: sd.err || '', dHasErr: !!sd.err, dApply: () => this.applyDiscount() });
+    }
+    if (sh === 'tabs') {
+      const tabs = s.tabs || this.tabsInit(), kind = sd.kind || 'clients', b = sd.forBill ? this.allBills().find(x => x.id === sd.forBill) : null;
+      Object.assign(v, { tTitle: b ? 'Mettre sur ardoise · ' + F(this.total(b)) + ' F' : 'Ardoises', tSub: b ? 'Choisissez le client ou le membre du personnel.' : 'Soldes en cours. Les règlements se font à la caisse.',
+        tcBg: kind === 'clients' ? '#FFFFFF' : 'transparent', tsBg: kind === 'staff' ? '#FFFFFF' : 'transparent', tClients: () => setSd({ kind: 'clients' }), tStaff: () => setSd({ kind: 'staff' }),
+        tRows: tabs[kind].map((p, i) => ({ name: p.name, info: p.info, bal: F(p.bal) + ' F', balInk: p.bal ? '#14201B' : '#8E918D', canPick: !!b, onClick: () => { if (b) this.putTab(kind, i); }, cursor: b ? 'pointer' : 'default', action: b ? 'Choisir' : '' })) });
+    }
+    if (sh === 'close') {
+      const counts = sd.counts && Object.keys(sd.counts).length ? sd.counts : this.prefillCounts();
+      if (!sd.counts || !Object.keys(sd.counts).length) setTimeout(() => this.setState(st => st.sheet === 'close' ? { sd: Object.assign({}, st.sd, { counts }) } : null), 0);
+      const ds = this.denoms(), counted = ds.reduce((a, [val], i) => a + val * (counts[i] || 0), 0), exp = this.expectedCash(), gap = counted - exp;
+      const setC = (i, n) => setSd({ counts: Object.assign({}, counts, { [i]: Math.max(0, n) }) });
+      const pend = this.allBills().filter(x => x.status === 'pending' && x.w);
+      Object.assign(v, { kOpened: 'Ouverte à ' + this.hm(s.shift.openedAt) + ' par Akossiwa Mensah',
+        kRows: ds.map(([val, kind], i) => ({ label: F(val) + ' F', kind, n: String(counts[i] || 0), sub: F(val * (counts[i] || 0)) + ' F', minus: () => setC(i, (counts[i] || 0) - 1), plus: () => setC(i, (counts[i] || 0) + 1), onInput: e => setC(i, parseInt(e.target.value || '0', 10) || 0) })),
+        kFloat: F(s.shift.float) + ' F', kCash: F(exp - s.shift.float) + ' F', kExp: F(exp) + ' F', kCounted: F(counted) + ' F', kGap: (gap > 0 ? '+' : gap < 0 ? '−' : '') + F(Math.abs(gap)) + ' F',
+        kGapInk: gap === 0 ? '#17714A' : '#B3342D', kGapBg: gap === 0 ? '#E3F3EA' : '#FBE9E7', kGapNote: gap === 0 ? 'La caisse est juste.' : 'L’écart sera signalé au manager avec le rapport.',
+        kHasPend: pend.length > 0, kPend: pend.length + (pend.length > 1 ? ' additions sont' : ' addition est') + ' encore chez les serveurs (' + F(pend.reduce((a, x) => a + this.total(x), 0)) + ' F). Elles restent à leur nom.',
+        kDo: () => this.closeShift(counted) });
+    }
+    if (sh === 'closed') {
+      const gap = sd.counted - sd.exp;
+      Object.assign(v, { zExp: F(sd.exp) + ' F', zCounted: F(sd.counted) + ' F', zGap: (gap > 0 ? '+' : gap < 0 ? '−' : '') + F(Math.abs(gap)) + ' F', zGapInk: gap === 0 ? '#17714A' : '#B3342D', zTime: 'Clôturée à ' + this.hm(s.shift.closedAt),
+        zReopen: () => { const s2 = window.AVBus.update(sh => { sh.paid = []; }); this.setState({ shift: { openedAt: Date.now(), float: 20000, closed: false }, sheet: null, sd: null, paidLocal: [], shared: s2 }); } });
+    }
+    return v;
+  }
+
+  renderVals() {
+    const s = this.state, sc = s.scale, F = n => this.fmt(n);
+    const v = {
+      devW: Math.round(1960 * sc) + 'px', devH: Math.round(1120 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef,
+      showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px', clock: this.hm(s.now), hasToast: !!s.toast, toast: s.toast || '',
+      shiftLine: '', cashIn: '', expected: '', withWaiters: '', groups: [], paidRows: [], nPending: '', nPaid: ''
+    };
+    if (!s.loaded) return v;
+    const pend = this.allBills().filter(b => b.status === 'pending'), paid = this.allBills().filter(b => b.status === 'paid').sort((a, b) => b.paidAt - a.paidAt);
+    const cashIn = paid.filter(b => !b.onTab).reduce((a, b) => a + this.total(b), 0), sh = s.shift;
+    const mode = { print: 'imprimée', tablet: 'montrée sur tablette', counter: 'au comptoir' };
+    const row = b => {
+      const on = b.id === s.sel, take = b.src.indexOf('A-') === 0;
+      return { label: b.src, line1: take ? b.zone : 'Table ' + b.src + ' · ' + b.zone, line2: 'Il y a ' + this.ago(b.at) + ' · ' + (mode[b.mode] || '') + (b.outdated ? ' · modifiée, à réimprimer' : ''), amount: F(this.total(b)) + ' F',
+        bg: on ? '#F7F5FD' : '#FFFFFF', border: on ? '2px solid #6B4BC4' : '1px solid #E4E1DB', onClick: () => this.select(b.id) };
+    };
+    const ws = []; pend.forEach(b => { const k = b.w || ''; if (!ws.includes(k)) ws.push(k); });
+    Object.assign(v, {
+      shiftLine: sh.closed ? 'Caisse clôturée à ' + this.hm(sh.closedAt) : 'Ouverte à ' + this.hm(sh.openedAt) + ' · fond de caisse ' + F(sh.float) + ' F',
+      cashIn: F(cashIn) + ' F', expected: F(sh.float + cashIn) + ' F', withWaiters: F(pend.filter(b => b.w).reduce((a, b) => a + this.total(b), 0)) + ' F',
+      nPending: String(pend.length), nPaid: String(paid.length), noPending: !pend.length,
+      isPendingTab: s.tab === 'pending', isPaidTab: s.tab === 'paid',
+      tpBg: s.tab === 'pending' ? '#FFFFFF' : 'transparent', tpInk: s.tab === 'pending' ? '#14201B' : '#5E625F', tdBg: s.tab === 'paid' ? '#FFFFFF' : 'transparent', tdInk: s.tab === 'paid' ? '#14201B' : '#5E625F',
+      tabPending: () => this.setState({ tab: 'pending' }), tabPaid: () => this.setState({ tab: 'paid' }),
+      groups: ws.map(w => {
+        const bs = pend.filter(b => (b.w || '') === w), p = w ? this.person(w) : null, t = bs.reduce((a, b) => a + this.total(b), 0);
+        return { name: p ? p.name : 'Comptoir', ini: p ? p.ini : 'C', sub: p ? bs.length + (bs.length > 1 ? ' additions · ' : ' addition · ') + F(t) + ' F à remettre' : 'Payé directement à la caisse', bills: bs.map(row) };
+      }),
+      paidRows: paid.map(b => { const on = b.id === s.sel, p = this.person(b.w); return { time: this.hm(b.paidAt), line1: (b.src.indexOf('A-') === 0 ? b.src : 'Table ' + b.src) + ' · ' + (p ? p.short : 'Comptoir'), line2: b.onTab ? 'Ardoise · ' + b.onTab : 'Ticket n° ' + b.ticket + (b.doc === 'invoice' ? ' · facture TVA' : ''), docIcon: b.onTab ? 'menu_book' : b.doc === 'invoice' ? 'description' : 'receipt', amount: F(this.total(b)) + ' F', bg: on ? '#F7F5FD' : '#FFFFFF', border: on ? '2px solid #6B4BC4' : '1px solid #E4E1DB', onClick: () => this.select(b.id) }; }),
+      openTabs: () => this.setState({ sheet: 'tabs', sd: { q: '', pick: null } }),
+      openClose: () => this.setState({ sheet: 'close', sd: { counts: {} } })
+    });
+    if (this.vCenter) Object.assign(v, this.vCenter());
+    if (this.vSheets) Object.assign(v, this.vSheets());
+    return v;
+  }
+}
+</script>
+</body>
+</html>

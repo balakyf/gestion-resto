@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<script src="./au-village-data.js"></script>
+<script src="./au-village-stock.js"></script>
+<script src="./au-village-photos.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E7E5E1;font-family:Geist,system-ui,sans-serif;color:#14201B;-webkit-font-smoothing:antialiased}
+a{color:#14201B}a:hover{color:#2E5C47}
+input,button{font-family:inherit;color:inherit}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#D6D2CA;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:nowrap;align-items:stretch">
+  <sc-if value="{{ showGuide }}" hint-placeholder-val="{{ true }}">
+    <aside style="flex:0 0 300px;height:100vh;overflow-y:auto;position:sticky;top:0;padding:28px 24px;display:flex;flex-direction:column;gap:24px;font-size:13px;line-height:1.5;color:#3E4441;border-right:1px solid #DAD7D0">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Tour 5 · Stock</div>
+        <div style="font-size:22px;font-weight:600;letter-spacing:-.01em;color:#14201B">Au Village</div>
+        <p style="margin:0;color:#5E625F;text-wrap:pretty">The stock keeper’s module in the back office. Drinks only: bottles, glasses and shots from open bottles, and cocktail ingredients.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Decisions</div>
+        <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:6px;text-wrap:pretty">
+          <li>Back office on a PC or laptop, 1440 × 900. Same look as the floor screens.</li>
+          <li>Two stock locations: Magasin and Bar. Only the stock keeper moves stock out of the store.</li>
+          <li>Transfers are signed twice: sent by the store, received by the bar. Any difference is flagged.</li>
+          <li>Purchase flow: bon de commande → réception (counted) → facture et paiement.</li>
+          <li>Controls: bar count against theory, drinks served but never billed, and every offer or discount with who approved it.</li>
+          <li>Cocktails deduct their ingredients through recipes.</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Demo</div>
+        <p style="margin:0;text-wrap:pretty">Quantities, prices and suppliers are placeholders. Sending, receiving and counting update the figures.</p>
+      </div>
+    </aside>
+  </sc-if>
+  <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
+    <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
+      <div style="position:absolute;left:0;top:0;width:1440px;height:900px;transform:{{ devT }};transform-origin:0 0;border-radius:14px;overflow:hidden;background:#F6F5F2;border:1px solid #D6D2CA;box-shadow:0 30px 60px -24px rgba(20,32,27,.35);display:flex">
+        <nav style="width:240px;flex:none;background:#FFFFFF;border-right:1px solid #E4E1DB;display:flex;flex-direction:column;padding:18px 12px">
+          <div style="display:flex;align-items:center;gap:10px;padding:2px 8px 18px">
+            <div style="width:34px;height:34px;border-radius:10px;background:#14201B;color:#F6F5F2;display:grid;place-items:center;font-weight:700;font-size:13px">AV</div>
+            <div style="display:flex;flex-direction:column"><span style="font-size:15px;font-weight:600">Au Village</span><span style="font-size:12px;color:#8E918D">Back-office</span></div>
+          </div>
+          <span style="padding:6px 10px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Stock</span>
+          <sc-for list="{{ nav }}" as="n" hint-placeholder-count="5">
+            <button onClick="{{ n.onClick }}" style="height:42px;flex:none;padding:0 10px;border:0;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;text-align:left;background:{{ n.bg }};font-weight:{{ n.weight }}"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:400;color:#5E625F">{{ n.icon }}</span><span style="flex:1">{{ n.label }}</span><sc-if value="{{ n.hasBadge }}" hint-placeholder-val="{{ false }}"><span style="min-width:22px;height:22px;padding:0 6px;border-radius:11px;font-size:12px;font-weight:600;display:grid;place-items:center;background:{{ n.badgeBg }};color:{{ n.badgeInk }}">{{ n.badge }}</span></sc-if></button>
+          </sc-for>
+          <span style="padding:18px 10px 6px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Autres modules</span>
+          <span style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#9A9D99"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">monitoring</span>Ventes &amp; rapports</span>
+          <span style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#9A9D99"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">payments</span>Dépenses</span>
+          <span style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#9A9D99"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">badge</span>Personnel &amp; paie</span>
+          <span style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#9A9D99"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">groups</span>Clients</span>
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 8px;border-top:1px solid #F0EEEA">
+            <span style="width:36px;height:36px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:12.5px">KA</span>
+            <span style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Kodjo Agbeko</span><span style="font-size:12px;color:#8E918D">Magasinier</span></span>
+          </div>
+        </nav>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
+          <header style="height:76px;flex:none;display:flex;align-items:center;gap:16px;padding:0 28px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
+            <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:22px;font-weight:700;letter-spacing:-.015em">{{ pageTitle }}</span><span style="font-size:13.5px;color:#5E625F">{{ pageSub }}</span></div>
+            <div style="flex:1"></div>
+            <sc-if value="{{ isOverview }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ newTransfer }}" style="height:42px;padding:0 16px 0 12px;border:1.5px solid #D6D2CA;border-radius:11px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">swap_horiz</span>Transfert vers le bar</button>
+              <button onClick="{{ newPo }}" style="height:42px;padding:0 16px 0 12px;border:0;border-radius:11px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span>Bon de commande</button>
+            </sc-if>
+          </header>
+          <div style="flex:1;min-height:0;overflow-y:auto;padding:22px 28px 28px">
+            <sc-if value="{{ isOverview }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column;gap:18px">
+                <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+                  <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4">
+                    <button onClick="{{ k.onClick }}" style="padding:16px 18px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:6px;text-align:left;cursor:{{ k.cursor }}">
+                      <span style="font-size:13px;color:#5E625F">{{ k.label }}</span>
+                      <span style="font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:{{ k.ink }}">{{ k.value }}</span>
+                      <span style="font-size:12.5px;color:#8E918D">{{ k.sub }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <sc-for list="{{ catChips }}" as="c" hint-placeholder-count="6">
+                    <button onClick="{{ c.onClick }}" style="height:38px;padding:0 14px;border-radius:19px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button>
+                  </sc-for>
+                  <div style="flex:1"></div>
+                  <button onClick="{{ toggleLow }}" style="height:38px;padding:0 14px 0 10px;border-radius:19px;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;background:{{ lowBg }};color:{{ lowInk }};border:{{ lowBorder }}"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ lowIcon }}</span>Stock bas uniquement</button>
+                  <div style="position:relative">
+                    <span style="position:absolute;left:10px;top:9px;font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#8E918D;pointer-events:none">search</span>
+                    <input value="{{ q }}" onChange="{{ onQ }}" placeholder="Rechercher un article" style="width:240px;height:38px;border-radius:19px;border:1.5px solid #E4E1DB;padding:0 14px 0 36px;font-size:14px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                  </div>
+                </div>
+                <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                  <div style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) 150px 170px 90px 110px 120px 110px;gap:12px;align-items:center;padding:12px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Article</span><span>Catégorie</span><span style="text-align:right">Magasin</span><span style="text-align:right">Bar</span><span style="text-align:right">Seuil bar</span><span>Statut</span><span style="text-align:right">Valeur</span><span></span></div>
+                  <sc-for list="{{ rows }}" as="r" hint-placeholder-count="10">
+                    <div style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) 150px 170px 90px 110px 120px 110px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #F6F5F2;font-size:14.5px">
+                      <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                      <span style="color:#5E625F">{{ r.cat }}</span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;color:{{ r.storeInk }}">{{ r.store }}</span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">{{ r.bar }}</span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;color:#8E918D">{{ r.min }}</span>
+                      <span><span style="height:26px;padding:0 10px;border-radius:13px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;background:{{ r.pillBg }};color:{{ r.pillInk }}">{{ r.pill }}</span></span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;color:#3E4441">{{ r.value }}</span>
+                      <span style="text-align:right"><sc-if value="{{ r.canMove }}" hint-placeholder-val="{{ false }}"><button onClick="{{ r.move }}" style="height:32px;padding:0 10px;border:1.5px solid #D6D2CA;border-radius:9px;background:#FFFFFF;cursor:pointer;font-size:12.5px;font-weight:600">→ Bar</button></sc-if></span>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ noRows }}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:18px;font-size:14px;color:#8E918D">Aucun article ne correspond.</p></sc-if>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isTransfers }}" hint-placeholder-val="{{ false }}">
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start">
+                <sc-for list="{{ tGroups }}" as="g" hint-placeholder-count="3">
+                  <div style="display:flex;flex-direction:column;gap:12px">
+                    <div style="display:flex;align-items:center;gap:10px"><span style="font-size:16px;font-weight:700">{{ g.title }}</span><span style="min-width:26px;height:24px;padding:0 8px;border-radius:12px;background:#FFFFFF;border:1px solid #E4E1DB;display:grid;place-items:center;font-size:13px;font-weight:600">{{ g.count }}</span></div>
+                    <sc-for list="{{ g.cards }}" as="t" hint-placeholder-count="1">
+                      <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                        <div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #F0EEEA">
+                          <span style="font-size:16px;font-weight:700;font-family:'Geist Mono',monospace">{{ t.id }}</span>
+                          <span style="height:24px;padding:0 9px;border-radius:12px;display:flex;align-items:center;font-size:12px;font-weight:600;background:{{ t.pillBg }};color:{{ t.pillInk }}">{{ t.pill }}</span>
+                        </div>
+                        <div style="padding:6px 16px">
+                          <sc-for list="{{ t.lines }}" as="l" hint-placeholder-count="3">
+                            <div style="display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid #F6F5F2;font-size:14px">
+                              <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-weight:600">{{ l.name }}</span><span style="font-size:12.5px;color:#8E918D">{{ l.stock }}</span></span>
+                              <span style="font-variant-numeric:tabular-nums">{{ l.qty }}</span>
+                              <sc-if value="{{ l.hasRecv }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#5E625F">{{ l.recv }}</span></sc-if>
+                              <sc-if value="{{ l.hasGap }}" hint-placeholder-val="{{ false }}"><span style="height:22px;padding:0 8px;border-radius:11px;background:#FBE9E7;color:#B3342D;font-size:12px;font-weight:600;display:flex;align-items:center">{{ l.gap }}</span></sc-if>
+                            </div>
+                          </sc-for>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:10px;padding:10px 16px 14px">
+                          <span style="flex:1;font-size:12.5px;color:#8E918D">{{ t.meta }}</span>
+                          <sc-if value="{{ t.isReq }}" hint-placeholder-val="{{ false }}"><button onClick="{{ t.prepare }}" style="height:38px;padding:0 14px;border:0;border-radius:10px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:13.5px;font-weight:600">Préparer et envoyer</button></sc-if>
+                          <sc-if value="{{ t.isSent }}" hint-placeholder-val="{{ false }}"><button onClick="{{ t.receive }}" style="height:38px;padding:0 14px;border:1.5px solid #D6D2CA;border-radius:10px;background:#FFFFFF;cursor:pointer;font-size:13.5px;font-weight:600">Réception au bar (démo)</button></sc-if>
+                        </div>
+                        <sc-if value="{{ t.hasGapAny }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;align-items:center;padding:10px 16px;background:#FBE9E7;color:#8E2A24;font-size:13px"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">report</span>Écart entre envoyé et reçu · signalé au manager</div></sc-if>
+                      </div>
+                    </sc-for>
+                    <sc-if value="{{ g.empty }}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:16px;border:1.5px dashed #D6D2CA;border-radius:16px;font-size:14px;color:#8E918D">Rien pour l’instant.</p></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isPurchases }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:18px">
+                <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+                  <sc-for list="{{ sups }}" as="p" hint-placeholder-count="4">
+                    <div style="padding:16px 18px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:4px">
+                      <span style="font-size:15px;font-weight:700">{{ p.name }}</span>
+                      <span style="font-size:12.5px;color:#8E918D">{{ p.what }} · {{ p.terms }}</span>
+                      <span style="display:flex;align-items:baseline;justify-content:space-between;margin-top:8px"><span style="font-size:12.5px;color:#5E625F">{{ p.dueLabel }}</span><span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:{{ p.dueInk }}">{{ p.due }}</span></span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                  <div style="display:grid;grid-template-columns:110px minmax(0,1.6fr) 150px minmax(0,1fr) 120px 140px 190px;gap:12px;align-items:center;padding:12px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>N°</span><span>Fournisseur</span><span>Date</span><span>Livraison</span><span style="text-align:right">Montant</span><span>Statut</span><span></span></div>
+                  <sc-for list="{{ poRows }}" as="p" hint-placeholder-count="4">
+                    <div style="display:grid;grid-template-columns:110px minmax(0,1.6fr) 150px minmax(0,1fr) 120px 140px 190px;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid #F6F5F2;font-size:14.5px">
+                      <span style="font-family:'Geist Mono',monospace;font-weight:600">{{ p.id }}</span>
+                      <span style="display:flex;flex-direction:column"><span style="font-weight:600">{{ p.sup }}</span><span style="font-size:12.5px;color:#8E918D">{{ p.items }}</span></span>
+                      <span style="color:#5E625F">{{ p.date }}</span>
+                      <span style="color:#5E625F">{{ p.due }}</span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">{{ p.amount }}</span>
+                      <span><span style="height:26px;padding:0 10px;border-radius:13px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;background:{{ p.pillBg }};color:{{ p.pillInk }}">{{ p.pill }}</span></span>
+                      <span style="display:flex;justify-content:flex-end;gap:8px">
+                        <sc-if value="{{ p.canReceive }}" hint-placeholder-val="{{ false }}"><button onClick="{{ p.receive }}" style="height:36px;padding:0 12px;border:0;border-radius:10px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:13px;font-weight:600">Réceptionner</button></sc-if>
+                        <sc-if value="{{ p.canPay }}" hint-placeholder-val="{{ false }}"><button onClick="{{ p.pay }}" style="height:36px;padding:0 12px;border:1.5px solid #D6D2CA;border-radius:10px;background:#FFFFFF;cursor:pointer;font-size:13px;font-weight:600">Enregistrer le paiement</button></sc-if>
+                      </span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isControls }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:18px">
+                <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                  <div style="display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid #F0EEEA">
+                    <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:700">Inventaire du bar</span><span style="font-size:13px;color:#5E625F">{{ invLabel }} · théorique = ouverture + reçu − vendu − pertes déclarées</span></div>
+                    <span style="display:flex;flex-direction:column;align-items:flex-end"><span style="font-size:12.5px;color:#8E918D">{{ invCountGaps }} · au prix de vente</span><span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:{{ invTotalInk }}">{{ invTotal }}</span></span>
+                    <button onClick="{{ invValidate }}" style="height:40px;padding:0 16px;border:0;border-radius:11px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:14px;font-weight:600">Valider l’inventaire</button>
+                  </div>
+                  <div style="display:grid;grid-template-columns:minmax(0,1.8fr) repeat(5,minmax(0,.8fr)) 150px 100px 110px;gap:10px;align-items:center;padding:10px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Article</span><span style="text-align:right">Ouverture</span><span style="text-align:right">Reçu</span><span style="text-align:right">Vendu</span><span style="text-align:right">Pertes</span><span style="text-align:right">Théorique</span><span style="text-align:center">Compté</span><span style="text-align:right">Écart</span><span style="text-align:right">Valeur</span></div>
+                  <sc-for list="{{ invRows }}" as="r" hint-placeholder-count="8">
+                    <div style="display:grid;grid-template-columns:minmax(0,1.8fr) repeat(5,minmax(0,.8fr)) 150px 100px 110px;gap:10px;align-items:center;padding:8px 18px;border-bottom:1px solid #F6F5F2;font-size:14px;font-variant-numeric:tabular-nums">
+                      <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                      <span style="text-align:right;color:#5E625F">{{ r.open }}</span><span style="text-align:right;color:#5E625F">{{ r.inn }}</span><span style="text-align:right;color:#5E625F">{{ r.sold }}</span><span style="text-align:right;color:#5E625F">{{ r.loss }}</span><span style="text-align:right;font-weight:600">{{ r.theo }}</span>
+                      <div style="display:flex;align-items:center;justify-content:center;gap:4px"><button onClick="{{ r.minus }}" style="width:30px;height:30px;border:0;border-radius:8px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button><input value="{{ r.counted }}" onChange="{{ r.onInput }}" style="width:56px;height:32px;border-radius:8px;border:1.5px solid #D6D2CA;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;outline:none;background:#FFFFFF" style-focus="border-color:#14201B"><button onClick="{{ r.plus }}" style="width:30px;height:30px;border:0;border-radius:8px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button></div>
+                      <span style="text-align:right"><span style="padding:2px 8px;border-radius:8px;font-weight:700;background:{{ r.gapBg }};color:{{ r.gapInk }}">{{ r.gap }}</span></span>
+                      <span style="text-align:right;color:{{ r.gapInk }}">{{ r.val }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+                  <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                    <div style="display:flex;align-items:baseline;justify-content:space-between;padding:16px 18px;border-bottom:1px solid #F0EEEA"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:700">Servies au bar, non facturées</span><span style="font-size:13px;color:#5E625F">Prêtes au bar mais absentes des additions encaissées</span></span><span style="font-size:18px;font-weight:700;color:#B3342D;font-variant-numeric:tabular-nums">{{ nbTotal }}</span></div>
+                    <sc-for list="{{ nbRows }}" as="r" hint-placeholder-count="3">
+                      <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 18px;border-bottom:1px solid #F6F5F2">
+                        <span style="width:32px;height:32px;flex:none;border-radius:10px;display:grid;place-items:center;background:{{ r.bg }};color:{{ r.ink }}"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ r.icon }}</span></span>
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:600">{{ r.at }} · {{ r.text }}</span><span style="font-size:13px;color:#5E625F">{{ r.meta }}</span><span style="font-size:12.5px;color:{{ r.ink }}">{{ r.note }}</span></span>
+                        <span style="font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums">{{ r.value }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                    <div style="display:flex;align-items:baseline;justify-content:space-between;padding:16px 18px;border-bottom:1px solid #F0EEEA"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:700">Offerts et remises du jour</span><span style="font-size:13px;color:#5E625F">Uniquement accordés par le manager</span></span><span style="font-size:18px;font-weight:700;font-variant-numeric:tabular-nums">{{ compTotal }}</span></div>
+                    <sc-for list="{{ compRows }}" as="r" hint-placeholder-count="2">
+                      <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 18px;border-bottom:1px solid #F6F5F2">
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:600">{{ r.at }} · {{ r.text }}</span><span style="font-size:13px;color:#5E625F">{{ r.meta }}</span></span>
+                        <span style="font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums">{{ r.value }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isRecipes }}" hint-placeholder-val="{{ false }}">
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start">
+                <sc-for list="{{ recipes }}" as="r" hint-placeholder-count="6">
+                  <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden;display:flex;flex-direction:column">
+                    <div style="height:120px;background-color:#E9F0FB;background-size:cover;background-position:center;background-image:{{ r.bg }}"></div>
+                    <div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 16px 8px"><span style="font-size:17px;font-weight:700">{{ r.name }}</span><span style="font-size:15px;font-variant-numeric:tabular-nums;color:#3E4441">{{ r.price }}</span></div>
+                    <div style="padding:0 16px">
+                      <sc-for list="{{ r.ing }}" as="i" hint-placeholder-count="3">
+                        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #F6F5F2;font-size:13.5px"><span>{{ i.text }}</span><span style="color:#8E918D;font-variant-numeric:tabular-nums">{{ i.cost }}</span></div>
+                      </sc-for>
+                      <sc-if value="{{ r.hasExtra }}" hint-placeholder-val="{{ false }}"><div style="padding:6px 0;font-size:12.5px;color:#8E918D">{{ r.extra }}</div></sc-if>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px 14px;margin-top:auto"><span style="font-size:13.5px;color:#5E625F">Coût {{ r.cost }}</span><span style="font-size:15px;font-weight:700;color:{{ r.marginInk }}">Marge {{ r.margin }}</span></div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+        <sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+          <div onClick="{{ closeSheet }}" style="position:absolute;inset:0;z-index:20;background:rgba(20,32,27,.35);display:flex;align-items:center;justify-content:center;padding:36px">
+            <sc-if value="{{ shTransfer }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ stop }}" style="width:720px;max-height:100%;background:#FFFFFF;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                <div style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:20px 22px 14px;border-bottom:1px solid #F0EEEA"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:700">{{ trTitle }}</span><span style="font-size:13px;color:#5E625F">Sortie du magasin maintenant, entrée au bar quand le bar confirme.</span></div><button onClick="{{ closeSheet }}" style="width:40px;height:40px;border:0;border-radius:11px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button></div>
+                <div style="flex:1;min-height:0;overflow-y:auto">
+                  <sc-for list="{{ trRows }}" as="r" hint-placeholder-count="6">
+                    <div style="display:flex;align-items:center;gap:14px;padding:10px 22px;border-bottom:1px solid #F6F5F2;background:{{ r.rowBg }}">
+                      <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:14.5px;font-weight:600">{{ r.name }}</span><span style="font-size:12.5px;color:{{ r.infoInk }}">{{ r.info }}</span></span>
+                      <span style="font-size:11.5px;color:#8E918D">{{ r.stepLabel }}</span>
+                      <div style="display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:11px"><button onClick="{{ r.minus }}" style="width:38px;height:38px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button><span style="width:36px;text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">{{ r.n }}</span><button onClick="{{ r.plus }}" style="width:38px;height:38px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button></div>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="flex:none;display:flex;align-items:center;gap:12px;padding:14px 22px 18px;border-top:1px solid #E4E1DB"><span style="flex:1;font-size:14px;color:#5E625F">{{ trCount }}</span><button onClick="{{ trSend }}" style="height:46px;padding:0 20px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Envoyer au bar</button></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ shReceive }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ stop }}" style="width:760px;max-height:100%;background:#FFFFFF;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                <div style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:20px 22px 14px;border-bottom:1px solid #F0EEEA"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:700">{{ rcTitle }}</span><span style="font-size:13px;color:#5E625F">Comptez ce qui est livré. Le manquant reste en attente sur le bon.</span></div><button onClick="{{ closeSheet }}" style="width:40px;height:40px;border:0;border-radius:11px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button></div>
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) 80px 80px 140px 100px;gap:12px;padding:10px 22px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Article</span><span style="text-align:right">Commandé</span><span style="text-align:right">Déjà reçu</span><span style="text-align:center">Reçu maintenant</span><span style="text-align:right">Coût unit.</span></div>
+                <div style="flex:1;min-height:0;overflow-y:auto">
+                  <sc-for list="{{ rcRows }}" as="r" hint-placeholder-count="3">
+                    <div style="display:grid;grid-template-columns:minmax(0,1fr) 80px 80px 140px 100px;gap:12px;align-items:center;padding:10px 22px;border-bottom:1px solid #F6F5F2;font-size:14.5px">
+                      <span style="display:flex;flex-direction:column;gap:1px"><span style="font-weight:600">{{ r.name }}</span><sc-if value="{{ r.short }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#8A5A00">{{ r.shortLabel }}</span></sc-if></span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums">{{ r.ordered }}</span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;color:#8E918D">{{ r.already }}</span>
+                      <div style="display:flex;align-items:center;justify-content:center;border:1.5px solid #E4E1DB;border-radius:11px"><button onClick="{{ r.minus }}" style="width:36px;height:36px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button><span style="width:44px;text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">{{ r.n }}</span><button onClick="{{ r.plus }}" style="width:36px;height:36px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button></div>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;color:#5E625F">{{ r.cost }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="flex:none;display:flex;align-items:center;gap:12px;padding:14px 22px 18px;border-top:1px solid #E4E1DB"><span style="flex:1;font-size:15px">Montant reçu : <b style="font-variant-numeric:tabular-nums">{{ rcTotal }}</b></span><button onClick="{{ rcDo }}" style="height:46px;padding:0 20px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Valider la réception</button></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ shPo }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ stop }}" style="width:760px;max-height:100%;background:#FFFFFF;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                <div style="flex:none;display:flex;flex-direction:column;gap:12px;padding:20px 22px 14px;border-bottom:1px solid #F0EEEA">
+                  <div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:20px;font-weight:700">Nouveau bon de commande</span><button onClick="{{ closeSheet }}" style="width:40px;height:40px;border:0;border-radius:11px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button></div>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ poSups }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="height:38px;padding:0 14px;border-radius:19px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div>
+                </div>
+                <div style="flex:1;min-height:0;overflow-y:auto">
+                  <sc-for list="{{ poRowsNew }}" as="r" hint-placeholder-count="6">
+                    <div style="display:flex;align-items:center;gap:14px;padding:10px 22px;border-bottom:1px solid #F6F5F2;background:{{ r.rowBg }}">
+                      <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:14.5px;font-weight:600">{{ r.name }}</span><span style="font-size:12.5px;color:#8E918D">{{ r.info }}</span></span>
+                      <div style="display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:11px"><button onClick="{{ r.minus }}" style="width:38px;height:38px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button><span style="width:40px;text-align:center;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">{{ r.n }}</span><button onClick="{{ r.plus }}" style="width:38px;height:38px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button></div>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="flex:none;display:flex;align-items:center;gap:12px;padding:14px 22px 18px;border-top:1px solid #E4E1DB"><span style="flex:1;font-size:15px">Total estimé : <b style="font-variant-numeric:tabular-nums">{{ poTotal }}</b></span><button onClick="{{ poCreate }}" style="height:46px;padding:0 20px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Envoyer au fournisseur</button></div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;padding:14px 20px 14px 16px;border-radius:14px;background:#14201B;color:#FFFFFF;font-size:15px;font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:0 14px 30px -12px rgba(20,32,27,.5)"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#7FD3A7">check_circle</span>{{ toast }}</div>
+        </sc-if>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
+class Component extends DCLogic {
+  state = { scale: 0.6, loaded: false, page: 'overview', cat: 'all', q: '', lowOnly: false, items: [], transfers: [], pos: [], sheet: null, sd: null, toast: null };
+
+  componentDidMount() {
+    const wait = () => { if (window.AV && window.AVS) this.init(); else this.wt = setTimeout(wait, 40); };
+    wait();
+    this.onResize = () => this.fit();
+    window.addEventListener('resize', this.onResize);
+    requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
+    this.vro = new ResizeObserver(() => this.fit()); this.vro.observe(document.documentElement);
+  }
+  componentDidUpdate(prev) { if ((prev.showGuide ?? true) !== (this.props.showGuide ?? true)) this.fit(); }
+  componentWillUnmount() { if (this.vro) this.vro.disconnect(); clearTimeout(this.fitR); clearTimeout(this.wt); clearTimeout(this.tt); window.removeEventListener('resize', this.onResize); if (this.ro) this.ro.disconnect(); }
+  stageRef = el => {
+    if (!el || el === this.stageEl) return;
+    this.stageEl = el;
+    if (!this.ro) this.ro = new ResizeObserver(() => this.fit());
+    this.ro.observe(el);
+    this.fit();
+  };
+  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  fit() {
+    if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
+    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0));
+    const pad = this.guideOn() ? 40 : 12;
+    const s = Math.max(0.08, Math.min(1, (avail - pad) / 1440, (window.innerHeight - pad) / 900));
+    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+  }
+  init() {
+    const AVS = window.AVS, AV = window.AV, clone = x => JSON.parse(JSON.stringify(x));
+    this.price = {}; AV.items.forEach(i => { this.price[i.id] = i.price; });
+    this.setState({ items: clone(AVS.items), transfers: clone(AVS.transfers), pos: clone(AVS.pos), inv: clone(AVS.inventory), loaded: true });
+  }
+  fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
+  showToast(m) { clearTimeout(this.tt); this.setState({ toast: m }); this.tt = setTimeout(() => this.setState({ toast: null }), 3000); }
+  item(id) { return this.state.items.find(i => i.id === id); }
+  qtyLabel(it, n, open) { const u = it.unit === 'btl' ? 'btl' : it.unit; return n + ' ' + u + (open ? ' + ' + open + ' cl' : ''); }
+  barStatus(it) { if (it.bar === 0 && !it.open) return 'out'; if (it.bar < it.min) return 'low'; return 'ok'; }
+  value(it) { return it.cost * (it.store + it.bar + (it.size ? it.open / it.size : 0)); }
+  catName(id) { const c = window.AVS.cats.find(c => c.id === id); return c ? c.name : ''; }
+  go(page) { this.setState({ page, sheet: null, sd: null }); }
+  openTransfer(prefill) {
+    const lines = {}; (prefill || []).forEach(([id, n]) => { lines[id] = n; });
+    this.setState({ sheet: 'transfer', sd: { lines, q: '' } });
+  }
+
+  sendTransfer() {
+    const s = this.state, sd = s.sd, ids = Object.keys(sd.lines).filter(id => sd.lines[id] > 0);
+    if (!ids.length) return this.showToast('Ajoutez au moins un article');
+    const lines = ids.map(id => [id, Math.min(sd.lines[id], this.item(id).store)]);
+    this.tn = (this.tn || 31) + 1;
+    const id = sd.reqId || 'TR-0' + this.tn;
+    const t = { id, status: 'sent', at: new Date().toTimeString().slice(0, 5), by: 'Kodjo A. · magasin', lines };
+    this.setState(st => ({ items: st.items.map(i => { const l = lines.find(x => x[0] === i.id); return l ? Object.assign({}, i, { store: i.store - l[1] }) : i; }),
+      transfers: sd.reqId ? st.transfers.map(x => x.id === sd.reqId ? t : x) : [t].concat(st.transfers), sheet: null, sd: null, page: 'transfers' }));
+    this.showToast(id + ' envoyé au bar · en attente de réception');
+  }
+  receiveAtBar(id) {
+    const t = this.state.transfers.find(x => x.id === id); if (!t) return;
+    const lines = t.lines.map(l => [l[0], l[1], l[1]]);
+    this.setState(st => ({ items: st.items.map(i => { const l = lines.find(x => x[0] === i.id); return l ? Object.assign({}, i, { bar: i.bar + l[2] }) : i; }), transfers: st.transfers.map(x => x.id === id ? Object.assign({}, x, { status: 'received', recvBy: 'Edem A.', lines }) : x) }));
+    this.showToast(id + ' reçu au bar par Edem A.');
+  }
+  receivePo() {
+    const s = this.state, sd = s.sd, po = s.pos.find(p => p.id === sd.id); if (!po) return;
+    const add = {}; po.lines.forEach(l => { add[l[0]] = Math.max(0, Math.min(sd.lines[l[0]] || 0, l[1] - l[3])); });
+    const lines = po.lines.map(l => [l[0], l[1], l[2], l[3] + add[l[0]]]), done = lines.every(l => l[3] >= l[1]);
+    this.setState(st => ({ items: st.items.map(i => add[i.id] ? Object.assign({}, i, { store: i.store + add[i.id] }) : i), pos: st.pos.map(p => p.id === po.id ? Object.assign({}, p, { lines, status: done ? 'received' : 'partial', due: done ? 'À payer' : 'Reste à livrer' }) : p), sheet: null, sd: null }));
+    this.showToast('Réception ' + po.id + ' enregistrée · stock magasin mis à jour');
+  }
+  createPo() {
+    const s = this.state, sd = s.sd, ids = Object.keys(sd.lines).filter(id => sd.lines[id] > 0);
+    if (!ids.length) return this.showToast('Ajoutez au moins un article');
+    this.pn = (this.pn || 112) + 1;
+    const po = { id: 'BC-0' + this.pn, sup: sd.sup, date: 'Aujourd’hui', due: 'À confirmer', status: 'sent', lines: ids.map(id => [id, sd.lines[id], this.item(id).cost, 0]) };
+    this.setState(st => ({ pos: [po].concat(st.pos), sheet: null, sd: null, page: 'purchases' }));
+    this.showToast(po.id + ' envoyé à ' + window.AVS.suppliers.find(x => x.id === sd.sup).name);
+  }
+  vPages() {
+    const s = this.state, F = n => this.fmt(n), AVS = window.AVS, sd = s.sd || {};
+    const setLine = (id, n) => this.setState(st => ({ sd: Object.assign({}, st.sd, { lines: Object.assign({}, st.sd.lines, { [id]: Math.max(0, n) }) }) }));
+    const TS = { requested: ['Demandé par le bar', '#FFF1D6', '#8A5A00'], sent: ['Envoyé · à recevoir', '#EFEAFB', '#5A3BAF'], received: ['Reçu', '#E3F3EA', '#17714A'] };
+    const v = { hasSheet: !!s.sheet, closeSheet: () => this.setState({ sheet: null, sd: null }), stop: e => e.stopPropagation(), shTransfer: s.sheet === 'transfer', shReceive: s.sheet === 'receive', shPo: s.sheet === 'po' };
+    if (s.page === 'transfers') {
+      const card = t => ({ id: t.id, pill: TS[t.status][0], pillBg: TS[t.status][1], pillInk: TS[t.status][2], meta: t.at + ' · ' + t.by + (t.recvBy ? ' · reçu par ' + t.recvBy : ''),
+        lines: t.lines.map(l => { const it = this.item(l[0]), gap = l[2] != null ? l[2] - l[1] : 0; return { name: it.name, qty: this.qtyLabel(it, l[1], 0), recv: l[2] != null ? 'reçu ' + l[2] : '', hasRecv: l[2] != null, gap: gap ? 'écart ' + gap : '', hasGap: !!gap, stock: 'Magasin : ' + it.store }; }),
+        isReq: t.status === 'requested', isSent: t.status === 'sent', hasGapAny: t.lines.some(l => l[2] != null && l[2] !== l[1]),
+        prepare: () => this.setState({ sheet: 'transfer', sd: { reqId: t.id, lines: Object.fromEntries(t.lines.map(l => [l[0], l[1]])) } }), receive: () => this.receiveAtBar(t.id) });
+      v.tGroups = [['requested', 'À préparer'], ['sent', 'En route vers le bar'], ['received', 'Reçus aujourd’hui']].map(([k, title]) => { const list = s.transfers.filter(t => t.status === k).map(card); return { title, count: String(list.length), cards: list, empty: !list.length }; });
+    }
+    if (s.page === 'purchases') {
+      const amt = p => p.lines.reduce((a, l) => a + l[2] * (p.status === 'sent' ? l[1] : l[3]), 0);
+      const PS = { sent: ['Envoyé', '#EFEAFB', '#5A3BAF'], partial: ['Reçu en partie', '#FFF1D6', '#8A5A00'], received: ['Reçu · à payer', '#FBE9E7', '#B3342D'], paid: ['Payé', '#E3F3EA', '#17714A'] };
+      v.sups = AVS.suppliers.map(sp => { const due = s.pos.filter(p => p.sup === sp.id && (p.status === 'received' || p.status === 'partial')).reduce((a, p) => a + amt(p), 0); return { name: sp.name, what: sp.what, terms: sp.terms, tel: sp.tel, due: F(due) + ' F', dueInk: due ? '#B3342D' : '#17714A', dueLabel: due ? 'À payer' : 'Rien à payer' }; });
+      v.poRows = s.pos.map(p => ({ id: p.id, sup: AVS.suppliers.find(x => x.id === p.sup).name, date: p.date, due: p.due, amount: F(amt(p)) + ' F', items: p.lines.length + ' articles', pill: PS[p.status][0], pillBg: PS[p.status][1], pillInk: PS[p.status][2],
+        canReceive: p.status === 'sent' || p.status === 'partial', canPay: p.status === 'received',
+        receive: () => this.setState({ sheet: 'receive', sd: { id: p.id, lines: Object.fromEntries(p.lines.map(l => [l[0], l[1] - l[3]])) } }),
+        pay: () => { this.setState(st => ({ pos: st.pos.map(x => x.id === p.id ? Object.assign({}, x, { status: 'paid', due: 'Payé aujourd’hui' }) : x) })); this.showToast('Paiement de ' + F(amt(p)) + ' F enregistré · ajouté aux dépenses'); } }));
+    }
+    if (s.sheet === 'transfer') {
+      const lines = sd.lines || {}, ids = Object.keys(lines);
+      const pool = s.items.filter(i => i.store > 0).sort((a, b) => (ids.includes(b.id) - ids.includes(a.id)) || ((a.bar < a.min ? 0 : 1) - (b.bar < b.min ? 0 : 1)));
+      Object.assign(v, { trTitle: sd.reqId ? 'Préparer ' + sd.reqId : 'Nouveau transfert vers le bar', trCount: ids.filter(id => lines[id] > 0).length + ' article(s)',
+        trRows: pool.map(i => { const n = lines[i.id] || 0, step = i.unit === 'btl' && i.cat !== 'spiritueux' && i.cat !== 'vins' && !i.size ? 12 : 1; return { name: i.name, info: 'Magasin ' + i.store + ' · Bar ' + i.bar + (i.bar < i.min ? ' · sous le seuil' : ''), infoInk: i.bar < i.min ? '#8A5A00' : '#8E918D', n: String(n), on: n > 0, rowBg: n > 0 ? '#FBFAF8' : '#FFFFFF', minus: () => setLine(i.id, n - step), plus: () => setLine(i.id, Math.min(i.store, n + step)), stepLabel: step > 1 ? '±' + step : '' }; }),
+        trSend: () => this.sendTransfer() });
+    }
+    if (s.sheet === 'receive') {
+      const po = s.pos.find(p => p.id === sd.id);
+      if (po) Object.assign(v, { rcTitle: 'Réception ' + po.id + ' · ' + AVS.suppliers.find(x => x.id === po.sup).name,
+        rcRows: po.lines.map(l => { const it = this.item(l[0]), n = sd.lines[l[0]] || 0, left = l[1] - l[3]; return { name: it.name, ordered: String(l[1]), already: String(l[3]), n: String(n), cost: F(l[2]) + ' F', short: n < left, shortLabel: n < left ? 'manque ' + (left - n) : '', minus: () => setLine(l[0], n - 1), plus: () => setLine(l[0], Math.min(left, n + 1)) }; }),
+        rcTotal: F(po.lines.reduce((a, l) => a + l[2] * (sd.lines[l[0]] || 0), 0)) + ' F', rcDo: () => this.receivePo() });
+    }
+    if (s.sheet === 'po') {
+      const lines = sd.lines || {};
+      Object.assign(v, { poSups: AVS.suppliers.map(sp => ({ label: sp.name, bg: sd.sup === sp.id ? '#14201B' : '#FFFFFF', ink: sd.sup === sp.id ? '#FFFFFF' : '#14201B', border: sd.sup === sp.id ? '1.5px solid #14201B' : '1.5px solid #D6D2CA', onClick: () => this.setState(st => ({ sd: Object.assign({}, st.sd, { sup: sp.id }) })) })),
+        poRowsNew: s.items.slice().sort((a, b) => ((a.store + a.bar) / Math.max(1, a.min)) - ((b.store + b.bar) / Math.max(1, b.min))).map(i => { const n = lines[i.id] || 0, step = !i.size && i.unit === 'btl' ? 12 : 1; return { name: i.name, info: 'Stock total ' + (i.store + i.bar) + ' · coût ' + F(i.cost) + ' F', n: String(n), rowBg: n > 0 ? '#FBFAF8' : '#FFFFFF', minus: () => setLine(i.id, n - step), plus: () => setLine(i.id, n + step) }; }),
+        poTotal: F(Object.keys(lines).reduce((a, id) => a + (lines[id] || 0) * this.item(id).cost, 0)) + ' F', poCreate: () => this.createPo() });
+    }
+    if (this.vPages2) Object.assign(v, this.vPages2());
+    return v;
+  }
+
+  vPages2() {
+    const s = this.state, F = n => this.fmt(n), AVS = window.AVS, AV = window.AV, v = {};
+    if (s.page === 'controls') {
+      const inv = s.inv, isCl = id => { const it = this.item(id); return !!it.size; };
+      const glass = id => ['rouge', 'blanc', 'rose'].includes(id) ? 12 : 4;
+      let totalGap = 0;
+      v.invRows = inv.rows.map((r, i) => {
+        const [id, open, inn, sold, loss, counted] = r, it = this.item(id), theo = open + inn - sold - loss, gap = counted - theo, cl = isCl(id), u = cl ? ' cl' : '';
+        const price = this.price[id] || 0, val = cl ? Math.round(gap / glass(id) * price) : gap * price;
+        totalGap += val;
+        const setC = n => this.setState(st => ({ inv: Object.assign({}, st.inv, { rows: st.inv.rows.map((x, j) => j === i ? x.slice(0, 5).concat([Math.max(0, n)]) : x) }) }));
+        return { name: it.name, open: open + u, inn: '+' + inn + u, sold: '−' + sold + u, loss: loss ? '−' + loss + u : '—', theo: theo + u, counted: String(counted), unit: cl ? 'cl' : 'btl',
+          gap: gap === 0 ? '0' : (gap > 0 ? '+' : '') + gap + u, gapInk: gap === 0 ? '#17714A' : '#B3342D', gapBg: gap === 0 ? 'transparent' : '#FBE9E7', val: gap === 0 ? '—' : (val > 0 ? '+' : '−') + F(Math.abs(val)) + ' F',
+          onInput: e => setC(parseInt(e.target.value || '0', 10) || 0), minus: () => setC(counted - (cl ? 1 : 1)), plus: () => setC(counted + 1) };
+      });
+      Object.assign(v, { invLabel: inv.label, invTotal: (totalGap < 0 ? '−' : totalGap > 0 ? '+' : '') + F(Math.abs(totalGap)) + ' F', invTotalInk: totalGap < 0 ? '#B3342D' : '#17714A', invCountGaps: inv.rows.filter(r => r[5] !== r[1] + r[2] - r[3] - r[4]).length + ' écart(s)',
+        invValidate: () => this.showToast('Inventaire validé · écarts envoyés au manager'),
+        nbRows: AVS.nonBilled.map(x => ({ at: x.at, text: x.qty + ' × ' + x.item, meta: 'Table ' + x.table + ' · ' + x.waiter, note: x.note, value: F(x.value) + ' F', ink: x.flag ? '#B3342D' : '#5E625F', bg: x.flag ? '#FBE9E7' : '#F6F5F2', icon: x.flag ? 'report' : 'schedule' })),
+        nbTotal: F(AVS.nonBilled.filter(x => x.flag).reduce((a, x) => a + x.value, 0)) + ' F',
+        compRows: AVS.comps.map(c => ({ at: c.at, text: c.what, meta: 'Accordé par ' + c.by + ' · ' + c.reason + ' · serveur ' + c.waiter, value: '−' + F(c.value) + ' F' })),
+        compTotal: '−' + F(AVS.comps.reduce((a, c) => a + c.value, 0)) + ' F' });
+    }
+    if (s.page === 'recipes') {
+      const unitCost = (id, qty, unit) => { const it = this.item(id); if (!it) return 0; return unit === 'cl' && it.size ? it.cost / it.size * qty : it.cost * qty; };
+      v.recipes = AVS.recipes.map(r => {
+        const cost = Math.round(r.ing.reduce((a, [id, q, u]) => a + unitCost(id, q, u), 0)), margin = Math.round((r.price - cost) / r.price * 100);
+        return { name: r.name, price: F(r.price) + ' F', bg: (window.AV_PHOTOS || {})[r.id] ? 'url("' + window.AV_PHOTOS[r.id].u + '")' : 'none',
+          ing: r.ing.map(([id, q, u]) => ({ text: (String(q).replace('.', ',')) + ' ' + u + ' · ' + this.item(id).name.replace(/ \d.*$/, ''), cost: F(Math.round(unitCost(id, q, u))) + ' F' })),
+          hasExtra: !!r.extra, extra: r.extra || '', cost: F(cost) + ' F', margin: margin + ' %', marginInk: margin >= 70 ? '#17714A' : margin >= 55 ? '#8A5A00' : '#B3342D' };
+      });
+    }
+    return v;
+  }
+
+  renderVals() {
+    const s = this.state, sc = s.scale, F = n => this.fmt(n);
+    const v = { devW: Math.round(1440 * sc) + 'px', devH: Math.round(900 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef, showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px', hasToast: !!s.toast, toast: s.toast || '',
+      nav: [], kpis: [], rows: [], catChips: [], pageTitle: 'Stock', pageSub: '' };
+    if (!s.loaded) return v;
+    const AVS = window.AVS, items = s.items;
+    const low = items.filter(i => this.barStatus(i) !== 'ok'), reqT = s.transfers.filter(t => t.status === 'requested').length, openPo = s.pos.filter(p => p.status === 'sent' || p.status === 'partial').length;
+    const flags = AVS.nonBilled.filter(x => x.flag).length + (s.inv ? s.inv.rows.filter(r => r[5] - (r[1] + r[2] - r[3] - r[4]) !== 0).length : 0);
+    const pages = [['overview', 'inventory_2', 'Vue d’ensemble', low.length, 'amber'], ['transfers', 'swap_horiz', 'Transferts', reqT, 'ink'], ['purchases', 'local_shipping', 'Achats & fournisseurs', openPo, 'gray'], ['controls', 'fact_check', 'Inventaire & contrôles', flags, 'red'], ['recipes', 'local_bar', 'Recettes cocktails', 0, '']];
+    const B = { amber: ['#FFF1D6', '#8A5A00'], ink: ['#14201B', '#FFFFFF'], gray: ['#F0EEEA', '#3E4441'], red: ['#FBE9E7', '#B3342D'] };
+    v.nav = pages.map(([id, icon, label, n, tone]) => ({ icon, label, bg: s.page === id ? '#F0EEEA' : 'transparent', weight: s.page === id ? 600 : 500, hasBadge: n > 0, badge: String(n), badgeBg: tone ? B[tone][0] : '', badgeInk: tone ? B[tone][1] : '', onClick: () => this.go(id) }));
+    const titles = { overview: ['Vue d’ensemble', 'Magasin et bar · valeurs au prix d’achat'], transfers: ['Transferts magasin → bar', 'Chaque transfert est envoyé par le magasin puis reçu par le bar'], purchases: ['Achats & fournisseurs', 'Bons de commande, réceptions et soldes fournisseurs'], controls: ['Inventaire & contrôles', 'Écarts, boissons non facturées, offerts et remises'], recipes: ['Recettes cocktails', 'Ingrédients déduits du stock bar à chaque cocktail servi'] };
+    Object.assign(v, { pageTitle: titles[s.page][0], pageSub: titles[s.page][1], isOverview: s.page === 'overview', isTransfers: s.page === 'transfers', isPurchases: s.page === 'purchases', isControls: s.page === 'controls', isRecipes: s.page === 'recipes',
+      newTransfer: () => this.openTransfer(low.filter(i => i.store > 0).map(i => [i.id, Math.min(i.store, Math.max(i.min * 2 - i.bar, 1))])), newPo: () => this.setState({ sheet: 'po', sd: { sup: 'bb', lines: {} } }) });
+    if (s.page === 'overview') {
+      const valStore = items.reduce((a, i) => a + i.cost * i.store, 0), valBar = items.reduce((a, i) => a + i.cost * (i.bar + (i.size ? i.open / i.size : 0)), 0);
+      v.kpis = [
+        { label: 'Valeur du stock', value: F(valStore + valBar) + ' F', sub: 'Magasin ' + F(valStore) + ' · Bar ' + F(valBar), ink: '#14201B', cursor: 'default', onClick: () => {} },
+        { label: 'Sous le seuil au bar', value: String(low.length), sub: low.filter(i => this.barStatus(i) === 'out').length + ' en rupture', ink: low.length ? '#8A5A00' : '#14201B', cursor: 'pointer', onClick: () => this.setState({ lowOnly: true, cat: 'all' }) },
+        { label: 'Transferts à traiter', value: String(reqT), sub: 'Demandés par le bar', ink: '#14201B', cursor: 'pointer', onClick: () => this.go('transfers') },
+        { label: 'Commandes fournisseurs', value: String(openPo), sub: 'En attente de livraison', ink: '#14201B', cursor: 'pointer', onClick: () => this.go('purchases') }
+      ];
+      v.catChips = [{ id: 'all', name: 'Tout' }].concat(AVS.cats).map(c => { const on = s.cat === c.id; return { label: c.name, bg: on ? '#14201B' : '#FFFFFF', ink: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #E4E1DB', onClick: () => this.setState({ cat: c.id }) }; });
+      Object.assign(v, { lowBg: s.lowOnly ? '#FFF1D6' : '#FFFFFF', lowInk: s.lowOnly ? '#8A5A00' : '#14201B', lowBorder: s.lowOnly ? '1.5px solid #F0D9A8' : '1.5px solid #E4E1DB', lowIcon: s.lowOnly ? 'check_box' : 'check_box_outline_blank', toggleLow: () => this.setState({ lowOnly: !this.state.lowOnly }), q: s.q, onQ: e => this.setState({ q: e.target.value }) });
+      const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), q = norm(s.q.trim());
+      const P = { ok: ['OK', '#E3F3EA', '#17714A'], low: ['Bas', '#FFF1D6', '#8A5A00'], out: ['Rupture', '#FBE9E7', '#B3342D'] };
+      v.rows = items.filter(i => (s.cat === 'all' || i.cat === s.cat) && (!s.lowOnly || this.barStatus(i) !== 'ok') && (!q || norm(i.name).includes(q))).map(i => {
+        const st = P[this.barStatus(i)];
+        return { name: i.name, cat: this.catName(i.cat), store: this.qtyLabel(i, i.store, 0), storeInk: i.store === 0 ? '#B3342D' : '#3E4441', bar: this.qtyLabel(i, i.bar, i.open), min: String(i.min), pill: st[0], pillBg: st[1], pillInk: st[2], value: F(this.value(i)) + ' F',
+          canMove: this.barStatus(i) !== 'ok' && i.store > 0, move: () => this.openTransfer([[i.id, Math.min(i.store, Math.max(i.min * 2 - i.bar, 1))]]) };
+      });
+      v.noRows = !v.rows.length;
+    }
+    if (this.vPages) Object.assign(v, this.vPages());
+    return v;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<script src="./au-village-data.js"></script>
+<script src="./au-village-bus.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E7E5E1;font-family:Geist,system-ui,sans-serif;color:#14201B;-webkit-font-smoothing:antialiased}
+a{color:#14201B}a:hover{color:#2E5C47}
+button{font-family:inherit;color:inherit}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-direction:column;gap:10px;padding:12px">
+  <header style="flex:none;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:4px 6px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:32px;height:32px;border-radius:9px;background:#14201B;color:#F6F5F2;display:grid;place-items:center;font-weight:700;font-size:12px">AV</div>
+      <div style="display:flex;flex-direction:column"><span style="font-size:16px;font-weight:700">Service en direct</span><span style="font-size:12px;color:#5E625F">Les écrans sont reliés : une commande traverse tout le restaurant</span></div>
+    </div>
+    <ol style="margin:0;padding:0;list-style:none;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;font-size:12px;color:#3E4441;white-space:nowrap">
+      <li style="flex:none;padding:5px 9px;border-radius:8px;background:#FFFFFF;border:1px solid #E1DED7"><b>1</b> Tablette : ouvrez une table libre, commandez, envoyez</li>
+      <li style="flex:none;padding:5px 9px;border-radius:8px;background:#FFFFFF;border:1px solid #E1DED7"><b>2</b> Cuisine et bar : Accepter puis Prêt</li>
+      <li style="flex:none;padding:5px 9px;border-radius:8px;background:#FFFFFF;border:1px solid #E1DED7"><b>3</b> Tablette : Marquer servi, puis Addition</li>
+      <li style="flex:none;padding:5px 9px;border-radius:8px;background:#FFFFFF;border:1px solid #E1DED7"><b>4</b> Caisse : encaissez, la table se libère</li>
+      <li style="flex:none;padding:5px 9px;border-radius:8px;background:#FFFFFF;border:1px solid #E1DED7"><b>QR</b> Commande client → « À traiter » sur la tablette</li>
+    </ol>
+    <div style="flex:1"></div>
+    <button onClick="{{ reset }}" style="height:36px;padding:0 14px 0 10px;border:1.5px solid #D6D2CA;border-radius:10px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">restart_alt</span>Réinitialiser le service</button>
+  </header>
+  <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:minmax(480px,1.15fr) minmax(420px,1fr);gap:10px">
+    <section style="min-height:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#5E625F;padding-left:4px">Tablette serveur · Kossi A.</span><iframe src="Tablette Serveur.dc.html?embed=1" title="Tablette serveur" style="flex:1;width:100%;border:0;border-radius:12px;background:#E7E5E1"></iframe></section>
+    <section style="min-height:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#5E625F;padding-left:4px">Caisse</span><iframe src="Caisse.dc.html?embed=1" title="Caisse" style="flex:1;width:100%;border:0;border-radius:12px;background:#E7E5E1"></iframe></section>
+    <div style="grid-column:1 / span 2;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.45fr);gap:10px">
+      <section style="min-height:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#9E4215;padding-left:4px">Écran cuisine</span><iframe src="Ecran Cuisine et Bar.dc.html?embed=1&amp;station=cuisine" title="Cuisine" style="flex:1;width:100%;border:0;border-radius:12px;background:#E7E5E1"></iframe></section>
+      <section style="min-height:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#21509F;padding-left:4px">Écran bar</span><iframe src="Ecran Cuisine et Bar.dc.html?embed=1&amp;station=bar" title="Bar" style="flex:1;width:100%;border:0;border-radius:12px;background:#E7E5E1"></iframe></section>
+      <section style="min-height:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#5E625F;padding-left:4px">Menu QR · Table T4</span><iframe src="Menu QR.dc.html?embed=1" title="Menu QR" style="flex:1;width:100%;border:0;border-radius:12px;background:#E7E5E1"></iframe></section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      reset: () => {
+        if (window.AVBus) window.AVBus.reset();
+        document.querySelectorAll('iframe').forEach(fr => { try { fr.contentWindow.location.reload(); } catch (e) { fr.src = fr.src; } });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

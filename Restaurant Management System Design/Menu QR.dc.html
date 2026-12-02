@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<script src="./au-village-data.js"></script>
+<script src="./au-village-photos.js"></script>
+<script src="./au-village-bus.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E7E5E1;font-family:Geist,system-ui,sans-serif;color:#14201B;-webkit-font-smoothing:antialiased}
+a{color:#14201B}a:hover{color:#2E5C47}
+input,button{font-family:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+::-webkit-scrollbar{width:0;height:0}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:nowrap;align-items:stretch">
+  <sc-if value="{{ showGuide }}" hint-placeholder-val="{{ true }}">
+    <aside style="flex:0 0 300px;height:100vh;overflow-y:auto;position:sticky;top:0;padding:28px 24px;display:flex;flex-direction:column;gap:24px;font-size:13px;line-height:1.5;color:#3E4441;border-right:1px solid #DAD7D0">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Tour 4 · Menu QR</div>
+        <div style="font-size:22px;font-weight:600;letter-spacing:-.01em;color:#14201B">Au Village</div>
+        <p style="margin:0;color:#5E625F;text-wrap:pretty">The light web page a customer opens by scanning the QR code on the table. No app, no account.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Jump to</div>
+        <button onClick="{{ jHome }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">01</span>Accueil de la table</button>
+        <button onClick="{{ jMenu }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">02</span>La carte</button>
+        <button onClick="{{ jCart }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">03</span>Panier</button>
+        <button onClick="{{ jStatus }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">04</span>Suivi de la commande</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Decisions</div>
+        <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:6px;text-wrap:pretty">
+          <li>One QR code per table: the page already knows the table and the zone.</li>
+          <li>A waiter confirms each QR order before it goes to kitchen and bar, so nobody orders from an empty table. Free table: every waiter sees it and the first to accept becomes the table’s waiter. Occupied table: only its waiter gets it.</li>
+          <li>The customer can call a waiter or ask for the bill. Payment stays cash, with the waiter.</li>
+          <li>Light page for 3G: system fonts in production, small lazy-loaded photos.</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Demo</div>
+        <p style="margin:0;text-wrap:pretty">After you send, the waiter’s confirmation and the kitchen steps are simulated.</p>
+      </div>
+    </aside>
+  </sc-if>
+  <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
+    <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
+      <div style="position:absolute;left:0;top:0;width:414px;height:868px;transform:{{ devT }};transform-origin:0 0;background:#1B1D1C;border-radius:58px;padding:12px;box-shadow:0 30px 60px -24px rgba(20,32,27,.45),0 0 0 1px rgba(0,0,0,.25)">
+        <div style="position:relative;width:390px;height:844px;border-radius:46px;overflow:hidden;background:#F6F5F2">
+          <div style="position:absolute;left:0;right:0;top:0;height:44px;z-index:6;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none;color:{{ barInk }}">
+            <span>{{ clock }}</span>
+            <span style="display:flex;align-items:center;gap:4px"><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">signal_cellular_alt</span><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">battery_5_bar</span></span>
+          </div>
+          <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#F6F5F2">
+              <div style="position:relative;height:420px;flex:none;background-color:#1E2A24;background-size:cover;background-position:center;background-image:{{ heroBg }}">
+                <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,22,18,.55) 0%,rgba(14,22,18,.15) 40%,rgba(14,22,18,.85) 100%)"></div>
+                <div style="position:absolute;left:24px;right:24px;bottom:28px;display:flex;flex-direction:column;gap:8px;color:#FFFFFF">
+                  <div style="width:44px;height:44px;border-radius:13px;background:#F6F5F2;color:#14201B;display:grid;place-items:center;font-weight:700;font-size:15px">AV</div>
+                  <span style="font-size:32px;font-weight:700;letter-spacing:-.02em">Au Village</span>
+                  <span style="display:flex;align-items:center;gap:8px;font-size:16px;color:rgba(255,255,255,.9)"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">table_restaurant</span>{{ tableLine }}</span>
+                </div>
+              </div>
+              <div style="flex:1;display:flex;flex-direction:column;gap:12px;padding:22px 20px 28px">
+                <span style="font-size:17px;color:#3E4441;line-height:1.4">Bienvenue ! Consultez la carte et commandez depuis votre téléphone.</span>
+                <button onClick="{{ goMenu }}" style="height:58px;border:0;border-radius:16px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">restaurant_menu</span>Voir la carte et commander</button>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <button onClick="{{ callWaiter }}" style="height:54px;border:1.5px solid #D6D2CA;border-radius:16px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">front_hand</span>Appeler un serveur</button>
+                  <button onClick="{{ askBill }}" style="height:54px;border:1.5px solid #D6D2CA;border-radius:16px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">receipt_long</span>L’addition</button>
+                </div>
+                <div style="flex:1"></div>
+                <span style="font-size:13.5px;color:#8E918D;text-align:center">Paiement en espèces auprès de votre serveur.</span>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isMenu }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#F6F5F2">
+              <div style="flex:none;padding:48px 16px 10px;background:#FFFFFF;border-bottom:1px solid #E4E1DB;display:flex;flex-direction:column;gap:12px">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <button onClick="{{ goHome }}" style="width:44px;height:44px;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">arrow_back</span></button>
+                  <span style="flex:1;font-size:21px;font-weight:700;letter-spacing:-.01em">La carte</span>
+                  <span style="height:32px;padding:0 12px;border-radius:16px;background:#F0EEEA;display:flex;align-items:center;font-size:14px;font-weight:600">{{ tableShort }}</span>
+                </div>
+                <div style="display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 2px">
+                  <sc-for list="{{ chips }}" as="c" hint-placeholder-count="6">
+                    <button onClick="{{ c.onClick }}" style="flex:none;height:40px;padding:0 15px;border-radius:20px;cursor:pointer;font-size:14.5px;font-weight:600;white-space:nowrap;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.name }}</button>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="flex:1;min-height:0;overflow-y:auto;padding:14px 16px 110px;display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;padding:2px 2px 2px"><span style="font-size:19px;font-weight:700">{{ catName }}</span><span style="font-size:13px;color:#8E918D">{{ catDest }}</span></div>
+                <sc-for list="{{ menuItems }}" as="it" hint-placeholder-count="5">
+                  <button onClick="{{ it.onClick }}" style="display:flex;align-items:center;gap:14px;padding:10px;border:1px solid #E4E1DB;border-radius:18px;background:#FFFFFF;cursor:pointer;text-align:left;opacity:{{ it.op }}">
+                    <span style="position:relative;width:84px;height:84px;flex:none;border-radius:14px;background-color:#F0EEEA;background-size:cover;background-position:center;background-image:{{ it.bg }}"></span>
+                    <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+                      <span style="font-size:16px;font-weight:600;line-height:1.25">{{ it.name }}</span>
+                      <sc-if value="{{ it.hasSub }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#8E918D;line-height:1.3">{{ it.sub }}</span></sc-if>
+                      <span style="font-size:15px;font-weight:500;color:#3E4441;font-variant-numeric:tabular-nums">{{ it.price }}</span>
+                    </span>
+                    <span style="flex:none;min-width:40px;height:40px;padding:0 10px;border-radius:20px;display:grid;place-items:center;font-size:15px;font-weight:700;background:{{ it.btnBg }};color:{{ it.btnInk }}">{{ it.btn }}</span>
+                  </button>
+                </sc-for>
+              </div>
+              <sc-if value="{{ hasCart }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ goCart }}" style="position:absolute;left:16px;right:16px;bottom:26px;height:62px;border:0;border-radius:20px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:12px;padding:0 20px;box-shadow:0 12px 28px -10px rgba(20,32,27,.5)">
+                  <span style="min-width:30px;height:30px;padding:0 8px;border-radius:15px;background:#FFFFFF;color:#14201B;display:grid;place-items:center;font-size:14px;font-weight:700">{{ cartCount }}</span>
+                  <span style="flex:1;text-align:left;font-size:17px;font-weight:600">Voir le panier</span>
+                  <span style="font-size:17px;font-weight:600;font-variant-numeric:tabular-nums">{{ cartTotal }}</span>
+                </button>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isCart }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#F6F5F2">
+              <div style="flex:none;padding:48px 16px 12px;background:#FFFFFF;border-bottom:1px solid #E4E1DB;display:flex;align-items:center;gap:10px">
+                <button onClick="{{ goMenu }}" style="width:44px;height:44px;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">arrow_back</span></button>
+                <span style="flex:1;font-size:21px;font-weight:700;letter-spacing:-.01em">Votre panier</span>
+                <span style="height:32px;padding:0 12px;border-radius:16px;background:#F0EEEA;display:flex;align-items:center;font-size:14px;font-weight:600">{{ tableShort }}</span>
+              </div>
+              <div style="flex:1;min-height:0;overflow-y:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+                  <div style="display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #E4E1DB;border-radius:18px;background:#FFFFFF">
+                    <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+                      <span style="font-size:16px;font-weight:600">{{ l.name }}</span>
+                      <sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#5E625F">{{ l.detail }}</span></sc-if>
+                      <sc-if value="{{ l.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#B04A17">{{ l.note }}</span></sc-if>
+                      <span style="font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;color:#3E4441">{{ l.total }}</span>
+                    </span>
+                    <div style="flex:none;display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:14px">
+                      <button onClick="{{ l.minus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                      <span style="width:24px;text-align:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums">{{ l.qty }}</span>
+                      <button onClick="{{ l.plus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                    </div>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ cartEmpty }}" hint-placeholder-val="{{ false }}">
+                  <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 10px;text-align:center;color:#8E918D;font-size:15px">Votre panier est vide.<button onClick="{{ goMenu }}" style="height:48px;padding:0 18px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600;color:#14201B">Voir la carte</button></div>
+                </sc-if>
+                <sc-if value="{{ cartHas }}" hint-placeholder-val="{{ true }}">
+                  <button onClick="{{ goMenu }}" style="height:48px;border:1.5px dashed #D6D2CA;border-radius:14px;background:transparent;cursor:pointer;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span>Ajouter autre chose</button>
+                  <label style="display:flex;flex-direction:column;gap:8px;margin-top:6px">
+                    <span style="font-size:14px;font-weight:500;color:#5E625F">Votre prénom (facultatif)</span>
+                    <input value="{{ name }}" onChange="{{ onName }}" placeholder="Pour que le serveur vous trouve" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                  </label>
+                  <div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#F0EEEA;font-size:13.5px;line-height:1.45;color:#3E4441"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">verified_user</span>{{ confirmNote }}</div>
+                </sc-if>
+              </div>
+              <sc-if value="{{ cartHas }}" hint-placeholder-val="{{ true }}">
+                <div style="flex:none;padding:14px 16px 30px;background:#FFFFFF;border-top:1px solid #E4E1DB;display:flex;flex-direction:column;gap:12px">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;color:#5E625F">Total</span><span style="font-size:24px;font-weight:700;font-variant-numeric:tabular-nums">{{ cartSum }}</span></div>
+                  <button onClick="{{ send }}" style="height:58px;border:0;border-radius:16px;cursor:pointer;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;background:{{ sendBg }};color:{{ sendInk }}"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">send</span>Envoyer la commande</button>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isStatus }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#F6F5F2">
+              <sc-if value="{{ hasOrder }}" hint-placeholder-val="{{ true }}">
+                <div style="flex:1;min-height:0;overflow-y:auto;padding:62px 20px 20px;display:flex;flex-direction:column;gap:18px">
+                  <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:28px;font-weight:700;letter-spacing:-.02em">{{ oTitle }}</span><span style="font-size:15px;color:#5E625F">{{ oSub }}</span></div>
+                  <div style="padding:18px;border-radius:20px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column">
+                    <sc-for list="{{ steps }}" as="st" hint-placeholder-count="4">
+                      <div style="display:flex;gap:14px">
+                        <div style="width:30px;flex:none;display:flex;flex-direction:column;align-items:center">
+                          <span style="width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#FFFFFF;background:{{ st.dotBg }};border:{{ st.dotBorder }}"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:600">{{ st.icon }}</span></span>
+                          <sc-if value="{{ st.notLast }}" hint-placeholder-val="{{ true }}"><span style="width:2px;height:22px;margin:3px 0;border-radius:1px;background:{{ st.lineBg }}"></span></sc-if>
+                        </div>
+                        <span style="padding-top:5px;font-size:16px;color:{{ st.ink }};font-weight:{{ st.weight }}">{{ st.text }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="padding:6px 18px 14px;border-radius:20px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column">
+                    <sc-for list="{{ oLines }}" as="l" hint-placeholder-count="2">
+                      <div style="display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #F0EEEA">
+                        <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15.5px;font-weight:500;color:{{ l.ink }};text-decoration:{{ l.deco }}">{{ l.text }}</span><sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#8E918D">{{ l.detail }}</span></sc-if><sc-if value="{{ l.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;font-weight:600;color:#B3342D">{{ l.note }}</span></sc-if></span>
+                        <span style="flex:none;font-size:15.5px;font-variant-numeric:tabular-nums;color:{{ l.ink }}">{{ l.total }}</span>
+                      </div>
+                    </sc-for>
+                    <div style="display:flex;justify-content:space-between;padding-top:12px;font-size:17px;font-weight:700"><span>Total</span><span style="font-variant-numeric:tabular-nums">{{ oTotal }}</span></div>
+                  </div>
+                  <span style="font-size:13.5px;color:#8E918D;text-align:center">Le paiement se fait en espèces auprès de votre serveur.</span>
+                </div>
+                <div style="flex:none;padding:12px 16px 30px;display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#FFFFFF;border-top:1px solid #E4E1DB">
+                  <button onClick="{{ goMenu }}" style="height:56px;border:1.5px solid #D6D2CA;border-radius:16px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Commander autre chose</button>
+                  <button onClick="{{ askBill }}" style="height:56px;border:0;border-radius:16px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Demander l’addition</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ noOrder }}" hint-placeholder-val="{{ false }}">
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;color:#8E918D;font-size:15px">Aucune commande en cours.<button onClick="{{ goMenu }}" style="height:48px;padding:0 18px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600;color:#14201B">Voir la carte</button></div>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+            <div onClick="{{ closeSheet }}" style="position:absolute;inset:0;z-index:20;background:rgba(20,32,27,.45);display:flex;align-items:flex-end">
+              <div onClick="{{ stop }}" style="width:100%;max-height:92%;background:#FFFFFF;border-radius:28px 28px 0 0;display:flex;flex-direction:column;overflow:hidden">
+                <div style="position:relative;height:200px;flex:none;background-color:#F0EEEA;background-size:cover;background-position:center;background-image:{{ iBg }}">
+                  <button onClick="{{ closeSheet }}" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border:0;border-radius:20px;background:rgba(255,255,255,.92);cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                </div>
+                <div style="flex:1;min-height:0;overflow-y:auto;padding:18px 20px 10px;display:flex;flex-direction:column">
+                  <span style="font-size:22px;font-weight:700;letter-spacing:-.01em">{{ iName }}</span>
+                  <span style="font-size:15px;color:#5E625F;margin-top:4px;font-variant-numeric:tabular-nums">{{ iPrice }}</span>
+                  <sc-for list="{{ iGroups }}" as="g" hint-placeholder-count="2">
+                    <div style="display:flex;flex-direction:column;gap:10px;padding:16px 0 4px">
+                      <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:16px;font-weight:600">{{ g.label }}</span><span style="font-size:12.5px;font-weight:500;color:{{ g.hintInk }}">{{ g.hint }}</span></div>
+                      <div style="display:flex;flex-wrap:wrap;gap:8px">
+                        <sc-for list="{{ g.choices }}" as="c" hint-placeholder-count="3">
+                          <button onClick="{{ c.onClick }}" style="min-height:46px;padding:0 15px;border-radius:14px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:500;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}<sc-if value="{{ c.hasPrice }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;opacity:.75;font-variant-numeric:tabular-nums">{{ c.price }}</span></sc-if></button>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-for>
+                  <label style="display:flex;flex-direction:column;gap:8px;padding:16px 0 6px">
+                    <span style="font-size:16px;font-weight:600">Une précision ?</span>
+                    <input value="{{ iNote }}" onChange="{{ onINote }}" placeholder="ex. sans oignon" style="height:50px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                  </label>
+                </div>
+                <div style="flex:none;display:flex;align-items:center;gap:12px;padding:12px 16px 30px;border-top:1px solid #E4E1DB">
+                  <div style="flex:none;display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:14px">
+                    <button onClick="{{ iMinus }}" style="width:46px;height:52px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                    <span style="width:24px;text-align:center;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums">{{ iQty }}</span>
+                    <button onClick="{{ iPlus }}" style="width:46px;height:52px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                  </div>
+                  <button onClick="{{ iAdd }}" style="flex:1;height:54px;border:0;border-radius:16px;cursor:pointer;font-size:15.5px;font-weight:600;font-variant-numeric:tabular-nums;background:{{ iAddBg }};color:{{ iAddInk }}">{{ iAddLabel }}</button>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:16px;right:16px;top:54px;z-index:30;display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:16px;background:#14201B;color:#FFFFFF;font-size:15px;font-weight:500;pointer-events:none;box-shadow:0 12px 28px -10px rgba(20,32,27,.5)"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#7FD3A7">check_circle</span>{{ toast }}</div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;table&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;T4&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;QR&quot;},&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
+class Component extends DCLogic {
+  state = { scale: 0.8, now: Date.now(), loaded: false, screen: 'home', cat: 'grillades', cart: [], sheet: null, sd: null, toast: null, name: '', order: null };
+
+  componentDidMount() {
+    const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
+    wait();
+    this.clock = setInterval(() => this.setState({ now: Date.now() }), 15000);
+    this.onResize = () => this.fit();
+    window.addEventListener('resize', this.onResize);
+    requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
+    this.vro = new ResizeObserver(() => this.fit()); this.vro.observe(document.documentElement);
+  }
+  componentDidUpdate(prev) { if ((prev.showGuide ?? true) !== (this.props.showGuide ?? true)) this.fit(); }
+  componentWillUnmount() { if (this.vro) this.vro.disconnect(); clearTimeout(this.fitR); if (this.unsub) this.unsub(); clearTimeout(this.wt); clearTimeout(this.tt); clearInterval(this.clock); (this.tm || []).forEach(clearTimeout); window.removeEventListener('resize', this.onResize); if (this.ro) this.ro.disconnect(); }
+  stageRef = el => {
+    if (!el || el === this.stageEl) return;
+    this.stageEl = el;
+    if (!this.ro) this.ro = new ResizeObserver(() => this.fit());
+    this.ro.observe(el);
+    this.fit();
+  };
+  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  fit() {
+    if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
+    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0));
+    const pad = this.guideOn() ? 40 : 12;
+    const s = Math.max(0.08, Math.min(1.1, (avail - pad) / 414, (window.innerHeight - pad) / 868));
+    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+  }
+  init() {
+    const AV = window.AV; this.items = AV.byId;
+    this.dest = AV.destByCat;
+    this.setState({ loaded: true, shared: window.AVBus.ensure() });
+    this.unsub = window.AVBus.sub(sh => this.setState({ shared: sh }));
+  }
+  ping(kind) { const t = this.table(); window.AVBus.update(sh => { sh.inbox = (sh.inbox || []).concat([{ id: kind[0] + Date.now(), kind, table: t, at: Date.now(), status: 'new' }]); return { kind: 'qr', text: (kind === 'bill' ? 'Addition demandée' : 'Serveur appelé') + ' depuis le QR · Table ' + t, who: 'Client' }; }); }
+  liveStep(o) {
+    const sh = this.state.shared; this.confirmedBy = null; this.refused = false; if (!sh || !o.id) return o.step;
+    const e = (sh.inbox || []).find(x => x.id === o.id); if (!e) return o.step;
+    this.confirmedBy = e.by || null; this.refused = e.status === 'refused';
+    let st = e.status === 'confirmed' ? 1 : 0;
+    const ord = (sh.orders || {})[this.table()], ls = ord ? ord.lines.filter(l => l.qr === o.id && l.status !== 'cancelled') : [];
+    if (ls.some(l => ['prep', 'ready', 'served'].includes(l.status))) st = Math.max(st, 2);
+    if (ls.length && ls.every(l => ['ready', 'served'].includes(l.status))) st = Math.max(st, 3);
+    return Math.max(o.step, st);
+  }
+  fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
+  hm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  showToast(m) { clearTimeout(this.tt); this.setState({ toast: m }); this.tt = setTimeout(() => this.setState({ toast: null }), 3000); }
+  table() { return (this.props.table || 'T4').toUpperCase(); }
+  zone() { const AV = window.AV, t = AV && AV.tables.find(x => x.id === this.table()), z = t && AV.zones.find(z => z.id === t.zone); return z ? z.name : ''; }
+  photo(id) { const p = (window.AV_PHOTOS || {})[id]; return p ? 'url("' + p.u + '")' : 'none'; }
+  addToCart(id, qty, detail, unit, note) {
+    this.setState(s => {
+      const cart = s.cart.map(l => Object.assign({}, l)), same = cart.find(l => l.id === id && l.detail === detail && l.note === note);
+      if (same) same.qty += qty; else { this.u = (this.u || 0) + 1; cart.push({ uid: 'c' + this.u, id, name: this.items[id].name, qty, detail, unit, note }); }
+      return { cart };
+    });
+  }
+  bumpCart(uid, d) { this.setState(s => ({ cart: s.cart.map(l => l.uid === uid ? Object.assign({}, l, { qty: l.qty + d }) : l).filter(l => l.qty > 0) })); }
+  tapItem(it) {
+    if (it.groups.length) return this.setState({ sheet: 'item', sd: { id: it.id, sel: {}, qty: 1, note: '' } });
+    this.addToCart(it.id, 1, '', it.price, '');
+    this.showToast(it.name + ' ajouté au panier');
+  }
+
+  unitFor(it, sel) {
+    let unit = it.price; const parts = [];
+    it.groups.forEach((g, gi) => { if (g.variant && (sel[gi] || []).length) unit = g.choices[sel[gi][0]][1]; });
+    it.groups.forEach((g, gi) => (sel[gi] || []).forEach(ci => { const c = g.choices[ci]; parts.push(c[0]); if (!g.variant) unit += c[1]; }));
+    return { unit, detail: parts.join(' · ') };
+  }
+  pickOpt(gi, ci, multi, req) {
+    this.setState(s => {
+      const sel = Object.assign({}, s.sd.sel), cur = sel[gi] || [];
+      sel[gi] = multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !req ? [] : [ci]);
+      return { sd: Object.assign({}, s.sd, { sel }) };
+    });
+  }
+  addFromSheet() {
+    const sd = this.state.sd, it = this.items[sd.id], sel = sd.sel || {};
+    if (it.groups.some((g, gi) => g.req && !(sel[gi] || []).length)) return;
+    const r = this.unitFor(it, sel);
+    this.addToCart(it.id, sd.qty || 1, r.detail, r.unit, (sd.note || '').trim());
+    this.setState({ sheet: null, sd: null });
+    this.showToast(it.name + ' ajouté au panier');
+  }
+  waiter() { const sh = this.state.shared, o = sh && sh.orders && sh.orders[this.table()], AV = window.AV; if (!o || !o.w) return null; const p = (sh.staff || []).find(x => x.id === o.w) || AV.staff.find(x => x.id === o.w); return p ? p.short : null; }
+  send() {
+    const s = this.state; if (!s.cart.length) return;
+    (this.tm || []).forEach(clearTimeout); this.tm = [];
+    const id = 'q' + Date.now(), lines = s.cart.map(l => Object.assign({}, l, { dest: this.dest[this.items[l.id].cat] })), t = this.table();
+    window.AVBus.update(sh => { sh.inbox = (sh.inbox || []).concat([{ id, kind: 'qr', table: t, at: Date.now(), name: s.name.trim(), lines, status: 'new' }]); return { kind: 'qr', text: 'Commande QR reçue · Table ' + t, who: s.name.trim() || 'Client' }; });
+    this.setState({ order: { id, at: Date.now(), lines, step: 0, name: s.name.trim() }, cart: [], screen: 'status', sheet: null });
+    if (!window.AVBus.alive('tablet')) [[3500, 1], [8000, 2], [16000, 3]].forEach(([ms, st]) => this.tm.push(setTimeout(() => this.setState(x => x.order ? { order: Object.assign({}, x.order, { step: Math.max(x.order.step, st) }) } : null), ms)));
+  }
+  vMore() {
+    const s = this.state, F = n => this.fmt(n), sd = s.sd || {}, AV = window.AV;
+    const chip = on => ({ bg: on ? '#14201B' : '#FFFFFF', ink: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #D6D2CA' });
+    const v = { hasSheet: s.sheet === 'item', closeSheet: () => this.setState({ sheet: null, sd: null }), stop: e => e.stopPropagation() };
+    if (s.sheet === 'item') {
+      const it = this.items[sd.id], sel = sd.sel || {}, qty = sd.qty || 1, missing = [];
+      const groups = it.groups.map((g, gi) => {
+        const picked = sel[gi] || [];
+        if (g.req && !picked.length) missing.push(g.label.toLowerCase());
+        return { label: g.label, hint: g.multi ? 'Plusieurs choix' : g.req ? 'Obligatoire' : 'Facultatif', hintInk: g.req && !picked.length ? '#B04A17' : '#8E918D',
+          choices: g.choices.map((c, ci) => Object.assign({ label: c[0], price: g.variant ? F(c[1]) + ' F' : (c[1] ? '+' + F(c[1]) : ''), hasPrice: !!(g.variant || c[1] > 0), onClick: () => this.pickOpt(gi, ci, g.multi, g.req) }, chip(picked.includes(ci)))) };
+      });
+      const r = this.unitFor(it, sel);
+      Object.assign(v, { iName: it.name, iPrice: (it.groups.some(g => g.variant) ? 'dès ' : '') + F(it.price) + ' F', iBg: this.photo(it.id), iGroups: groups,
+        iNote: sd.note || '', onINote: e => this.setState({ sd: Object.assign({}, this.state.sd, { note: e.target.value }) }), iQty: String(qty),
+        iMinus: () => this.setState({ sd: Object.assign({}, sd, { qty: Math.max(1, qty - 1) }) }), iPlus: () => this.setState({ sd: Object.assign({}, sd, { qty: qty + 1 }) }),
+        iAddLabel: missing.length ? 'Choisir : ' + missing.join(', ') : 'Ajouter · ' + F(r.unit * qty) + ' F', iAddBg: missing.length ? '#ECEAE5' : '#14201B', iAddInk: missing.length ? '#5E625F' : '#FFFFFF', iAdd: () => this.addFromSheet() });
+    }
+    const tot = s.cart.reduce((a, l) => a + l.qty * l.unit, 0);
+    Object.assign(v, {
+      cartLines: s.cart.map(l => ({ name: l.name, detail: l.detail, hasDetail: !!l.detail, note: '« ' + l.note + ' »', hasNote: !!l.note, qty: String(l.qty), total: F(l.qty * l.unit) + ' F', minus: () => this.bumpCart(l.uid, -1), plus: () => this.bumpCart(l.uid, 1) })),
+      cartEmpty: !s.cart.length, cartHas: s.cart.length > 0, cartSum: F(tot) + ' F', name: s.name, onName: e => this.setState({ name: e.target.value }),
+      confirmNote: this.waiter() ? 'Votre serveur (' + this.waiter() + ') confirme la commande avant qu’elle parte en cuisine et au bar.' : 'Un serveur confirme la commande avant qu’elle parte en cuisine et au bar.',
+      send: () => this.send(), sendBg: s.cart.length ? '#14201B' : '#ECEAE5', sendInk: s.cart.length ? '#FFFFFF' : '#8E918D', hasOrder: !!s.order, noOrder: !s.order
+    });
+    if (s.order) {
+      const o = Object.assign({}, s.order, { step: this.liveStep(s.order) }), labels = ['Commande envoyée', 'Confirmée par ' + (this.confirmedBy || this.waiter() || 'votre serveur'), 'En préparation', 'Prête · votre serveur l’apporte'];
+      const sh = s.shared || {}, ent = (sh.inbox || []).find(x => x.id === o.id), ord = (sh.orders || {})[this.table()], skipped = (ent && ent.skip) || [];
+      const stOf = i => { if (skipped.includes(i)) return 'Retiré par votre serveur'; const m = ord && ord.lines.find(x => x.uid === o.id + '-' + i); return m && m.status === 'cancelled' ? (m.unavail ? 'Indisponible · votre serveur passe vous voir' : 'Annulé') : ''; };
+      Object.assign(v, {
+        oTitle: this.refused ? 'Votre serveur passe vous voir' : o.step >= 3 ? 'Votre commande arrive' : 'Merci' + (o.name ? ' ' + o.name : '') + ' !', oSub: 'Table ' + this.table() + ' · envoyée à ' + this.hm(o.at),
+        steps: labels.map((t, i) => ({ text: t, dotBg: i < o.step ? '#1E8A5A' : i === o.step ? '#14201B' : '#FFFFFF', dotBorder: i <= o.step ? '2px solid transparent' : '2px solid #D6D2CA', icon: i < o.step ? 'check' : i === o.step ? 'more_horiz' : '', ink: i <= o.step ? '#14201B' : '#8E918D', weight: i === o.step ? 700 : 500, lineBg: i < o.step ? '#1E8A5A' : '#E4E1DB', notLast: i < labels.length - 1 })),
+        oLines: o.lines.map((l, i) => { const n = stOf(i); return { text: l.qty + ' × ' + l.name, detail: l.detail, hasDetail: !!l.detail, total: n ? '—' : F(l.qty * l.unit) + ' F', note: n, hasNote: !!n, deco: n ? 'line-through' : 'none', ink: n ? '#8E918D' : '#14201B' }; }),
+        oTotal: F(o.lines.reduce((a, l, i) => a + (stOf(i) ? 0 : l.qty * l.unit), 0)) + ' F'
+      });
+    }
+    return v;
+  }
+
+  renderVals() {
+    const s = this.state, sc = s.scale, F = n => this.fmt(n), AV = window.AV;
+    const v = {
+      devW: Math.round(414 * sc) + 'px', devH: Math.round(868 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef,
+      showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px', clock: this.hm(s.now), hasToast: !!s.toast, toast: s.toast || '',
+      isHome: s.screen === 'home', isMenu: s.screen === 'menu', isCart: s.screen === 'cart', isStatus: s.screen === 'status',
+      barInk: s.screen === 'home' ? '#FFFFFF' : '#14201B', heroBg: (window.AV_PHOTOS || {}).__login ? 'url("' + window.AV_PHOTOS.__login.u + '")' : 'none',
+      goHome: () => this.setState({ screen: 'home' }), goMenu: () => this.setState({ screen: 'menu' }), goCart: () => this.setState({ screen: 'cart' }),
+      callWaiter: () => { this.ping('call'); this.showToast('Un serveur arrive à votre table'); },
+      askBill: () => { this.ping('bill'); this.showToast('Votre serveur arrive avec l’addition'); },
+      jHome: () => this.setState({ screen: 'home', sheet: null }), jMenu: () => this.setState({ screen: 'menu', sheet: null }),
+      jCart: () => { if (!this.state.cart.length && this.items) { this.addToCart('poulet', 1, 'Entier · Alloco · Piment doux', 7500, ''); this.addToCart('pils', 2, '', 1000, ''); } this.setState({ screen: 'cart', sheet: null }); },
+      jStatus: () => { if (!this.state.order && this.items) { this.addToCart('brochettes', 2, 'Bœuf', 2000, ''); this.addToCart('flag', 2, '', 1000, ''); setTimeout(() => this.send(), 0); } else this.setState({ screen: 'status', sheet: null }); },
+      tableLine: 'Table ' + this.table() + (AV ? ' · ' + this.zone() : ''), tableShort: 'Table ' + this.table(),
+      chips: [], menuItems: [], hasCart: false
+    };
+    if (!s.loaded) return v;
+    const qtyBy = {}; s.cart.forEach(l => { qtyBy[l.id] = (qtyBy[l.id] || 0) + l.qty; });
+    const cur = AV.cats.find(c => c.id === s.cat) || AV.cats[0];
+    v.chips = AV.cats.map(c => { const on = c.id === cur.id; return { name: c.name, bg: on ? '#14201B' : '#FFFFFF', ink: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #E4E1DB', onClick: () => this.setState({ cat: c.id }) }; });
+    v.catName = cur.name; v.catDest = cur.dest === 'cuisine' ? 'Préparé en cuisine' : 'Servi par le bar';
+    const menu = (s.shared && s.shared.menu) || {};
+    v.menuItems = AV.items.filter(i => i.cat === cur.id).map(it => {
+      const hasVar = it.groups.some(g => g.variant), q = qtyBy[it.id] || 0, out = !!(menu[it.id] && menu[it.id].out);
+      return { name: it.name, sub: it.groups.map(g => g.label).join(', ').replace(/^./, c => c.toUpperCase()) + (it.groups.length ? ' au choix' : ''), hasSub: it.groups.length > 0,
+        price: (hasVar ? 'dès ' : '') + F(it.price) + ' F', bg: this.photo(it.id), btn: out ? 'Épuisé' : q ? String(q) : '+', btnBg: out ? '#FBE9E7' : q ? '#14201B' : '#F0EEEA', btnInk: out ? '#B3342D' : q ? '#FFFFFF' : '#14201B', op: out ? '.6' : '1',
+        onClick: () => out ? this.showToast(it.name + ' est épuisé pour ce soir') : this.tapItem(it) };
+    });
+    const n = s.cart.reduce((a, l) => a + l.qty, 0), tot = s.cart.reduce((a, l) => a + l.qty * l.unit, 0);
+    Object.assign(v, { hasCart: n > 0 && !s.sheet, cartCount: String(n), cartTotal: F(tot) + ' F' });
+    if (this.vMore) Object.assign(v, this.vMore());
+    return v;
+  }
+}
+</script>
+</body>
+</html>

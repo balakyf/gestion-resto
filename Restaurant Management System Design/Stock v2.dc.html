@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<script src="./au-village-data.js"></script>
+<script src="./au-village-bus.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E7E5E1;font-family:Geist,system-ui,sans-serif;color:#14201B;-webkit-font-smoothing:antialiased}
+a{color:#14201B}a:hover{color:#2E5C47}
+input,button,textarea,select{font-family:inherit;color:inherit}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#D6D2CA;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:nowrap;align-items:stretch">
+  <sc-if value="{{ showGuide }}" hint-placeholder-val="{{ true }}">
+    <aside style="flex:0 0 300px;height:100vh;overflow-y:auto;position:sticky;top:0;padding:28px 24px;display:flex;flex-direction:column;gap:24px;font-size:13px;line-height:1.5;color:#3E4441;border-right:1px solid #DAD7D0">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Stock v2 · magasin, bar et cuisine</div>
+        <div style="font-size:22px;font-weight:600;letter-spacing:-.01em;color:#14201B">Au Village</div>
+        <p style="margin:0;color:#5E625F;text-wrap:pretty">Rebuilt stock module: one catalogue of articles, stock per location, every change recorded as a movement. The menu is linked to it through the fiches techniques set in Carte &amp; prix.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Decisions</div>
+        <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:6px;text-wrap:pretty">
+          <li>Drinks are stocked by crate and sold by the bottle. Each size is its own article: 65 cl in crates of 12, 50 cl in crates of 20, 33 cl in crates of 24.</li>
+          <li>Bar and kitchen screens take recipes out of their own location at “Prêt”. Kitchen follows the essential level: chicken, guinea fowl, fish and meat are deducted at sale; dry goods move by transfer and are checked by count.</li>
+          <li>The bar is counted every night at closing, every article. Validating writes the gaps as movements.</li>
+          <li>Stock can only change through a movement: reception, sale, transfer, loss, count.</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Coming next</div>
+        <p style="margin:0;text-wrap:pretty">Purchase orders and supplier debts, then crate and bottle deposits.</p>
+      </div>
+    </aside>
+  </sc-if>
+  <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
+    <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
+      <div style="position:absolute;left:0;top:0;width:1440px;height:900px;transform:{{ devT }};transform-origin:0 0;border-radius:14px;overflow:hidden;background:#F6F5F2;border:1px solid #D6D2CA;box-shadow:0 30px 60px -24px rgba(20,32,27,.35);display:flex">
+        <nav style="width:240px;flex:none;background:#FFFFFF;border-right:1px solid #E4E1DB;display:flex;flex-direction:column;padding:18px 12px">
+          <div style="display:flex;align-items:center;gap:10px;padding:2px 8px 18px">
+            <div style="width:34px;height:34px;border-radius:10px;background:#14201B;color:#F6F5F2;display:grid;place-items:center;font-weight:700;font-size:13px">AV</div>
+            <div style="display:flex;flex-direction:column"><span style="font-size:15px;font-weight:600">Au Village</span><span style="font-size:12px;color:#8E918D">Stock</span></div>
+          </div>
+          <sc-for list="{{ nav }}" as="n" hint-placeholder-count="4">
+            <button onClick="{{ n.onClick }}" style="height:42px;flex:none;padding:0 10px;border:0;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;text-align:left;background:{{ n.bg }};font-weight:{{ n.weight }}"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;white-space:nowrap;font-weight:400;color:#5E625F">{{ n.icon }}</span><span style="flex:1">{{ n.label }}</span><sc-if value="{{ n.hasBadge }}" hint-placeholder-val="{{ false }}"><span style="min-width:22px;height:22px;padding:0 6px;border-radius:11px;font-size:12px;font-weight:600;display:grid;place-items:center;background:#FFF1D6;color:#8A5A00">{{ n.badge }}</span></sc-if></button>
+          </sc-for>
+          <span style="padding:18px 10px 6px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Autres modules</span>
+          <a href="Back-office Manager.dc.html?page=carte" style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#3E4441;text-decoration:none;border-radius:10px" style-hover="background:#F6F5F2"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;color:#5E625F">restaurant_menu</span>Carte &amp; prix</a>
+          <a href="Back-office Manager.dc.html" style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#3E4441;text-decoration:none;border-radius:10px" style-hover="background:#F6F5F2"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;color:#5E625F">space_dashboard</span>Back-office</a>
+          <div style="flex:1"></div>
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 8px;border-top:1px solid #F0EEEA">
+            <span style="width:36px;height:36px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:12.5px">KA</span>
+            <span style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Kodjo Agbeko</span><span style="font-size:12px;color:#8E918D">Magasinier</span></span>
+          </div>
+        </nav>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
+          <header style="height:76px;flex:none;display:flex;align-items:center;gap:12px;padding:0 28px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
+            <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:22px;font-weight:700;letter-spacing:-.015em">{{ pageTitle }}</span><span style="font-size:13.5px;color:#5E625F">{{ pageSub }}</span></div>
+            <div style="flex:1"></div>
+            <sc-if value="{{ isCount }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#F0EEEA"><sc-for list="{{ cLocs }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.onClick }}" style="height:36px;padding:0 14px;border:0;border-radius:9px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ p.bg }};color:{{ p.ink }}">{{ p.label }}</button></sc-for></div>
+            </sc-if>
+            <sc-if value="{{ hasAction }}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{ action }}" style="height:42px;padding:0 16px 0 12px;border:0;border-radius:11px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;white-space:nowrap">{{ actionIcon }}</span>{{ actionLabel }}</button>
+            </sc-if>
+          </header>
+          <div style="flex:1;min-height:0;overflow-y:auto;padding:22px 28px 28px">
+            <sc-if value="{{ isArts }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column;gap:16px">
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+                  <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="3">
+                    <div style="padding:16px 18px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#5E625F">{{ k.label }}</span><span style="font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:{{ k.ink }}">{{ k.value }}</span><span style="font-size:12.5px;color:#8E918D">{{ k.sub }}</span></div>
+                  </sc-for>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <div style="position:relative;flex:none;width:240px"><span style="position:absolute;left:12px;top:10px;font-family:'Material Symbols Rounded';font-size:20px;line-height:1;color:#8E918D;pointer-events:none">search</span><input value="{{ q }}" onChange="{{ onQ }}" placeholder="Rechercher un article" style="width:100%;height:40px;border-radius:11px;border:1.5px solid #E4E1DB;padding:0 12px 0 38px;font-size:14px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></div>
+                  <sc-for list="{{ artChips }}" as="c" hint-placeholder-count="6"><button onClick="{{ c.onClick }}" style="height:34px;padding:0 12px;border-radius:17px;cursor:pointer;font-size:13px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for>
+                </div>
+                <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                  <div style="display:grid;grid-template-columns:minmax(0,1.6fr) 150px repeat(3,minmax(0,1fr)) 90px 110px;gap:12px;padding:12px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Article</span><span>Conditionnement</span><span>Magasin</span><span>Bar</span><span>Cuisine</span><span style="text-align:right">Coût</span><span style="text-align:right">Valeur</span></div>
+                  <sc-for list="{{ artRows }}" as="r" hint-placeholder-count="10">
+                    <button onClick="{{ r.onClick }}" style="width:100%;display:grid;grid-template-columns:minmax(0,1.6fr) 150px repeat(3,minmax(0,1fr)) 90px 110px;gap:12px;align-items:center;padding:9px 18px;border:0;border-bottom:1px solid #F6F5F2;background:#FFFFFF;cursor:pointer;text-align:left;font-size:14px" style-hover="background:#FAF9F7">
+                      <span style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span><span style="font-size:12px;color:#8E918D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.sub }}</span></span>
+                      <span style="font-size:13px;color:#5E625F">{{ r.pack }}</span>
+                      <sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="3"><span style="justify-self:start;padding:3px 8px;border-radius:8px;font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap;background:{{ c.bg }};color:{{ c.ink }}">{{ c.t }}</span></sc-for>
+                      <span style="text-align:right;color:#5E625F;font-variant-numeric:tabular-nums">{{ r.cost }}</span>
+                      <span style="text-align:right;font-weight:600;font-variant-numeric:tabular-nums">{{ r.value }}</span>
+                    </button>
+                  </sc-for>
+                  <sc-if value="{{ artEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:16px 18px;font-size:14px;color:#8E918D">Aucun article ne correspond.</p></sc-if>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isMoves }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <sc-for list="{{ mvTypes }}" as="c" hint-placeholder-count="6"><button onClick="{{ c.onClick }}" style="height:34px;padding:0 12px;border-radius:17px;cursor:pointer;font-size:13px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for>
+                  <div style="flex:1"></div>
+                  <div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#E8E5DF"><sc-for list="{{ mvLocs }}" as="p" hint-placeholder-count="4"><button onClick="{{ p.onClick }}" style="height:32px;padding:0 12px;border:0;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;background:{{ p.bg }};color:{{ p.ink }}">{{ p.label }}</button></sc-for></div>
+                </div>
+                <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                  <div style="display:grid;grid-template-columns:92px 132px minmax(0,1.3fr) 84px 150px 96px 84px minmax(0,1fr);gap:12px;padding:12px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Heure</span><span>Type</span><span>Article</span><span>Lieu</span><span style="text-align:right">Quantité</span><span style="text-align:right">Valeur</span><span>Par</span><span>Référence</span></div>
+                  <sc-for list="{{ mvRows }}" as="m" hint-placeholder-count="10">
+                    <div style="display:grid;grid-template-columns:92px 132px minmax(0,1.3fr) 84px 150px 96px 84px minmax(0,1fr);gap:12px;align-items:center;padding:9px 18px;border-bottom:1px solid #F6F5F2;font-size:13.5px">
+                      <span style="color:#5E625F;font-variant-numeric:tabular-nums">{{ m.at }}</span>
+                      <span><span style="height:24px;padding:0 9px;border-radius:12px;display:inline-flex;align-items:center;font-size:12px;font-weight:600;white-space:nowrap;background:{{ m.bg }};color:{{ m.ink }}">{{ m.type }}</span></span>
+                      <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.art }}</span>
+                      <span style="color:#5E625F">{{ m.loc }}</span>
+                      <span style="text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:{{ m.qInk }}">{{ m.qty }}</span>
+                      <span style="text-align:right;color:#5E625F;font-variant-numeric:tabular-nums">{{ m.val }}</span>
+                      <span style="color:#5E625F">{{ m.by }}</span>
+                      <span style="color:#5E625F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.ref }}</span>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ mvEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:16px 18px;font-size:14px;color:#8E918D">Aucun mouvement pour ce filtre.</p></sc-if>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isTr }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <sc-for list="{{ trCards }}" as="t" hint-placeholder-count="3">
+                  <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                    <div style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #F0EEEA">
+                      <span style="font-size:16px;font-weight:700;font-variant-numeric:tabular-nums">{{ t.id }}</span>
+                      <span style="height:26px;padding:0 10px;border-radius:13px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;background:{{ t.pillBg }};color:{{ t.pillInk }}">{{ t.pill }}</span>
+                      <span style="flex:1;min-width:0;font-size:13.5px;color:#5E625F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.meta }}</span>
+                      <sc-if value="{{ t.canSend }}" hint-placeholder-val="{{ false }}"><button onClick="{{ t.send }}" style="height:38px;padding:0 14px 0 10px;border:0;border-radius:10px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1">local_shipping</span>Envoyer au {{ t.toName }}</button></sc-if>
+                      <sc-if value="{{ t.canRecv }}" hint-placeholder-val="{{ false }}"><button onClick="{{ t.recv }}" style="height:38px;padding:0 14px 0 10px;border:0;border-radius:10px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1">inventory</span>Confirmer la réception</button></sc-if>
+                    </div>
+                    <div style="display:grid;grid-template-columns:minmax(0,1.5fr) 160px 200px 200px;gap:12px;padding:10px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F6F5F2"><span>Article</span><span>Demandé</span><span>Envoyé</span><span>Reçu</span></div>
+                    <sc-for list="{{ t.lines }}" as="l" hint-placeholder-count="3">
+                      <div style="display:grid;grid-template-columns:minmax(0,1.5fr) 160px 200px 200px;gap:12px;align-items:center;padding:8px 18px;border-bottom:1px solid #F6F5F2;font-size:14px">
+                        <span style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600">{{ l.name }}</span><span style="font-size:12px;color:#8E918D">{{ l.sub }}</span></span>
+                        <span style="font-variant-numeric:tabular-nums">{{ l.ask }}</span>
+                        <span>
+                          <sc-if value="{{ l.editSent }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:4px;border:1.5px solid #E4E1DB;border-radius:10px;padding:2px"><button onClick="{{ l.sMinus }}" style="width:30px;height:30px;border:0;border-radius:8px;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1">remove</span></button><span style="min-width:110px;text-align:center;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums">{{ l.sentText }}</span><button onClick="{{ l.sPlus }}" style="width:30px;height:30px;border:0;border-radius:8px;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1">add</span></button></span></sc-if>
+                          <sc-if value="{{ l.showSent }}" hint-placeholder-val="{{ true }}"><span style="font-variant-numeric:tabular-nums;color:#3E4441">{{ l.sentText }}</span></sc-if>
+                        </span>
+                        <span>
+                          <sc-if value="{{ l.editRecv }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:4px;border:1.5px solid #E4E1DB;border-radius:10px;padding:2px"><button onClick="{{ l.rMinus }}" style="width:30px;height:30px;border:0;border-radius:8px;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1">remove</span></button><span style="min-width:110px;text-align:center;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums">{{ l.recvText }}</span><button onClick="{{ l.rPlus }}" style="width:30px;height:30px;border:0;border-radius:8px;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1">add</span></button></span></sc-if>
+                          <sc-if value="{{ l.showRecv }}" hint-placeholder-val="{{ true }}"><span style="font-variant-numeric:tabular-nums;color:{{ l.recvInk }}">{{ l.recvText }}</span></sc-if>
+                        </span>
+                      </div>
+                    </sc-for>
+                    <sc-if value="{{ t.hasNote }}" hint-placeholder-val="{{ false }}"><div style="padding:10px 18px;font-size:13px;color:#5E625F">{{ t.note }}</div></sc-if>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ trEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin:0;font-size:14px;color:#8E918D">Aucun transfert.</p></sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isCount }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:14px">
+                <div style="display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB">
+                  <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-size:16px;font-weight:700">{{ cTitle }}</span><span style="font-size:13px;color:#5E625F">{{ cSub }}</span></div>
+                  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span style="font-size:13px;color:#5E625F">{{ cProgress }}</span><span style="font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:{{ cGapInk }}">{{ cGap }}</span></div>
+                  <button onClick="{{ cValidate }}" style="height:44px;padding:0 18px;border:0;border-radius:12px;cursor:pointer;font-size:14px;font-weight:600;background:{{ cBtnBg }};color:{{ cBtnInk }}">{{ cBtn }}</button>
+                </div>
+                <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                  <div style="display:grid;grid-template-columns:minmax(0,1.5fr) 170px 230px 150px 110px;gap:12px;padding:12px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Article</span><span>Théorique</span><span>Compté</span><span>Écart</span><span style="text-align:right">Valeur</span></div>
+                  <sc-for list="{{ cRows }}" as="r" hint-placeholder-count="10">
+                    <div style="display:grid;grid-template-columns:minmax(0,1.5fr) 170px 230px 150px 110px;gap:12px;align-items:center;padding:7px 18px;border-bottom:1px solid #F6F5F2;font-size:14px;background:{{ r.bg }}">
+                      <span style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span><span style="font-size:12px;color:#8E918D">{{ r.sub }}</span></span>
+                      <span style="color:#5E625F;font-variant-numeric:tabular-nums">{{ r.theo }}</span>
+                      <span style="display:flex;align-items:center;gap:6px">
+                        <input value="{{ r.e.v1 }}" onChange="{{ r.e.on1 }}" inputmode="decimal" placeholder="0" style="width:64px;height:36px;border-radius:10px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14px;font-variant-numeric:tabular-nums;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:12.5px;color:#5E625F">{{ r.e.l1 }}</span>
+                        <sc-if value="{{ r.e.two }}" hint-placeholder-val="{{ false }}"><input value="{{ r.e.v2 }}" onChange="{{ r.e.on2 }}" inputmode="decimal" placeholder="0" style="width:56px;height:36px;border-radius:10px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14px;font-variant-numeric:tabular-nums;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:12.5px;color:#5E625F">{{ r.e.l2 }}</span></sc-if>
+                      </span>
+                      <span style="font-weight:600;font-variant-numeric:tabular-nums;color:{{ r.gapInk }}">{{ r.gap }}</span>
+                      <span style="text-align:right;font-variant-numeric:tabular-nums;color:{{ r.gapInk }}">{{ r.val }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+        <sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+          <div onClick="{{ closeSheet }}" style="position:absolute;inset:0;z-index:20;background:rgba(20,32,27,.35);display:flex;align-items:center;justify-content:center;padding:28px">
+            <div onClick="{{ stop }}" style="width:{{ sheetW }};max-height:100%;overflow-y:auto;background:#FFFFFF;border-radius:22px;padding:22px 24px 24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:20px;font-weight:700">{{ sTitle }}</span><button onClick="{{ closeSheet }}" style="width:40px;height:40px;flex:none;border:0;border-radius:11px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1">close</span></button></div>
+              <sc-if value="{{ shArt }}" hint-placeholder-val="{{ false }}">
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nom de l’article</span><input value="{{ aName }}" onChange="{{ onAName }}" placeholder="ex. Pils 50 cl" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Catégorie</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ aCats }}" as="c" hint-placeholder-count="8"><button onClick="{{ c.onClick }}" style="height:34px;padding:0 12px;border-radius:17px;cursor:pointer;font-size:13px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Fournisseur habituel</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ aSups }}" as="c" hint-placeholder-count="5"><button onClick="{{ c.onClick }}" style="height:34px;padding:0 12px;border-radius:17px;cursor:pointer;font-size:13px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px">
+                  <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Unité de stock · ce qu’on compte</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ aUnits }}" as="c" hint-placeholder-count="8"><button onClick="{{ c.onClick }}" style="height:34px;padding:0 12px;border-radius:17px;cursor:pointer;font-size:13px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                  <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Acheté par · conditionnement</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ aBuys }}" as="c" hint-placeholder-count="7"><button onClick="{{ c.onClick }}" style="height:34px;padding:0 12px;border-radius:17px;cursor:pointer;font-size:13px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div>
+                    <sc-if value="{{ aHasBuy }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#3E4441">1 {{ aBuyU }} contient<input value="{{ aBuyN }}" onChange="{{ onABuyN }}" inputmode="numeric" style="width:70px;height:38px;border-radius:10px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14px;font-variant-numeric:tabular-nums;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">{{ aUnitPl }}</div><div style="display:flex;gap:6px"><sc-for list="{{ aCrates }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.onClick }}" style="height:30px;padding:0 10px;border-radius:15px;cursor:pointer;font-size:12.5px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></sc-if>
+                  </div>
+                </div>
+                <sc-if value="{{ aCanGlass }}" hint-placeholder-val="{{ false }}">
+                  <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#F6F5F2">
+                    <button onClick="{{ aToggleGlass }}" style="display:flex;align-items:center;gap:8px;border:0;background:transparent;cursor:pointer;font-size:14px;font-weight:500;padding:0"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1">{{ aGlassIcon }}</span>Servi au verre, mesuré en cl</button>
+                    <sc-if value="{{ aGlass }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:8px;font-size:14px;color:#3E4441">· contenance<input value="{{ aCl }}" onChange="{{ onACl }}" inputmode="numeric" style="width:64px;height:36px;border-radius:10px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">cl</span></sc-if>
+                  </div>
+                </sc-if>
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px;align-items:start">
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Coût d’achat par {{ aUnit }} (F)</span><input value="{{ aCost }}" onChange="{{ onACost }}" inputmode="numeric" placeholder="0" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;font-variant-numeric:tabular-nums;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:12.5px;color:#8E918D">{{ aCostHint }}</span></label>
+                  <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Seuil minimum ({{ aUnitPl }}) · alerte en dessous</span><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><sc-for list="{{ aMins }}" as="m" hint-placeholder-count="3"><label style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;color:#8E918D">{{ m.label }}</span><input value="{{ m.v }}" onChange="{{ m.on }}" inputmode="decimal" placeholder="0" style="height:42px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:14px;font-variant-numeric:tabular-nums;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label></sc-for></div></div>
+                </div>
+                <sc-if value="{{ aIsNew }}" hint-placeholder-val="{{ true }}">
+                  <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Stock de départ</span><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><sc-for list="{{ aInits }}" as="m" hint-placeholder-count="3"><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;color:#8E918D">{{ m.label }}</span><span style="display:flex;align-items:center;gap:6px"><input value="{{ m.e.v1 }}" onChange="{{ m.e.on1 }}" inputmode="decimal" placeholder="0" style="width:60px;height:40px;border-radius:10px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:12.5px;color:#5E625F">{{ m.e.l1 }}</span><sc-if value="{{ m.e.two }}" hint-placeholder-val="{{ false }}"><input value="{{ m.e.v2 }}" onChange="{{ m.e.on2 }}" inputmode="decimal" placeholder="0" style="width:52px;height:40px;border-radius:10px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:12.5px;color:#5E625F">{{ m.e.l2 }}</span></sc-if></span></div></sc-for></div></div>
+                </sc-if>
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px">
+                  <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Suivi</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ aTracks }}" as="c" hint-placeholder-count="2"><button onClick="{{ c.onClick }}" style="height:34px;padding:0 12px;border-radius:17px;cursor:pointer;font-size:13px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                  <sc-if value="{{ aHasBuy }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Consigne</span><div style="display:flex;align-items:center;gap:10px"><button onClick="{{ aToggleDep }}" style="display:flex;align-items:center;gap:8px;border:0;background:transparent;cursor:pointer;font-size:14px;font-weight:500;padding:0"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1">{{ aDepIcon }}</span>{{ aBuyU }} consigné</button><sc-if value="{{ aDep }}" hint-placeholder-val="{{ false }}"><input value="{{ aDepF }}" onChange="{{ onADepF }}" inputmode="numeric" style="width:84px;height:36px;border-radius:10px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:13px;color:#5E625F">F</span></sc-if></div></div></sc-if>
+                </div>
+                <sc-if value="{{ aIsEdit }}" hint-placeholder-val="{{ false }}">
+                  <div style="display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;background:#F6F5F2">
+                    <span style="font-size:13px;font-weight:600">{{ aNow }}</span>
+                    <sc-for list="{{ aHist }}" as="h" hint-placeholder-count="4"><div style="display:flex;gap:10px;font-size:13px"><span style="width:84px;flex:none;color:#8E918D;font-variant-numeric:tabular-nums">{{ h.at }}</span><span style="flex:1;min-width:0;color:#3E4441">{{ h.text }}</span><span style="flex:none;font-weight:600;font-variant-numeric:tabular-nums;color:{{ h.ink }}">{{ h.qty }}</span></div></sc-for>
+                    <sc-if value="{{ aNoHist }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#8E918D">Aucun mouvement récent.</span></sc-if>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ hasErr }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#B3342D">{{ err }}</span></sc-if>
+                <div style="display:flex;gap:10px"><sc-if value="{{ aIsEdit }}" hint-placeholder-val="{{ false }}"><button onClick="{{ aArchive }}" style="height:50px;padding:0 18px;border:1.5px solid #E8C4C1;border-radius:12px;background:#FFFFFF;color:#B3342D;cursor:pointer;font-size:14px;font-weight:600">Retirer du stock</button></sc-if><button onClick="{{ aSave }}" style="flex:1;height:50px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">{{ aSaveLabel }}</button></div>
+              </sc-if>
+              <sc-if value="{{ shMove }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#F0EEEA;align-self:flex-start"><sc-for list="{{ mDirs }}" as="p" hint-placeholder-count="2"><button onClick="{{ p.onClick }}" style="height:38px;padding:0 16px;border:0;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;background:{{ p.bg }};color:{{ p.ink }}">{{ p.label }}</button></sc-for></div>
+                <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Motif</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ mWhys }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="height:36px;padding:0 13px;border-radius:18px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Emplacement</span><div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#F0EEEA;align-self:flex-start"><sc-for list="{{ mLocs }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.onClick }}" style="height:36px;padding:0 14px;border:0;border-radius:9px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ p.bg }};color:{{ p.ink }}">{{ p.label }}</button></sc-for></div></div>
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Article</span><select value="{{ mArt }}" onChange="{{ onMArt }}" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:15px;background:#FFFFFF;outline:none"><option value="">Choisir un article</option><sc-for list="{{ artGroups }}" as="g" hint-placeholder-count="3"><optgroup label="{{ g.name }}"><sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="4"><option value="{{ o.id }}">{{ o.label }}</option></sc-for></optgroup></sc-for></select></label>
+                <sc-if value="{{ mHasArt }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Quantité · en stock ici : {{ mStock }}</span><span style="display:flex;align-items:center;gap:8px"><input value="{{ mE.v1 }}" onChange="{{ mE.on1 }}" inputmode="decimal" placeholder="0" style="width:84px;height:44px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:14px;color:#5E625F">{{ mE.l1 }}</span><sc-if value="{{ mE.two }}" hint-placeholder-val="{{ false }}"><input value="{{ mE.v2 }}" onChange="{{ mE.on2 }}" inputmode="decimal" placeholder="0" style="width:72px;height:44px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:14px;color:#5E625F">{{ mE.l2 }}</span></sc-if></span></div></sc-if>
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Note (facultatif)</span><input value="{{ mNote }}" onChange="{{ onMNote }}" placeholder="{{ mNotePh }}" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                <sc-if value="{{ hasErr }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#B3342D">{{ err }}</span></sc-if>
+                <button onClick="{{ mSave }}" style="height:50px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">{{ mSaveLabel }}</button>
+              </sc-if>
+              <sc-if value="{{ shTr }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Du magasin vers</span><div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#F0EEEA;align-self:flex-start"><sc-for list="{{ tTos }}" as="p" hint-placeholder-count="2"><button onClick="{{ p.onClick }}" style="height:36px;padding:0 16px;border:0;border-radius:9px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ p.bg }};color:{{ p.ink }}">{{ p.label }}</button></sc-for></div></div>
+                <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap">
+                  <label style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Article</span><select value="{{ mArt }}" onChange="{{ onMArt }}" style="height:44px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:14.5px;background:#FFFFFF;outline:none"><option value="">Choisir un article</option><sc-for list="{{ artGroups }}" as="g" hint-placeholder-count="3"><optgroup label="{{ g.name }}"><sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="4"><option value="{{ o.id }}">{{ o.label }}</option></sc-for></optgroup></sc-for></select></label>
+                  <sc-if value="{{ mHasArt }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;height:44px"><input value="{{ mE.v1 }}" onChange="{{ mE.on1 }}" inputmode="decimal" placeholder="0" style="width:64px;height:44px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14.5px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:13px;color:#5E625F">{{ mE.l1 }}</span><sc-if value="{{ mE.two }}" hint-placeholder-val="{{ false }}"><input value="{{ mE.v2 }}" onChange="{{ mE.on2 }}" inputmode="decimal" placeholder="0" style="width:56px;height:44px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 10px;font-size:14.5px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"><span style="font-size:13px;color:#5E625F">{{ mE.l2 }}</span></sc-if></span></sc-if>
+                  <button onClick="{{ tAdd }}" style="height:44px;padding:0 14px;border:1.5px solid #14201B;border-radius:11px;background:#FFFFFF;cursor:pointer;font-size:14px;font-weight:600">Ajouter</button>
+                </div>
+                <div style="display:flex;flex-direction:column;border-top:1px solid #F0EEEA">
+                  <sc-for list="{{ tLines }}" as="l" hint-placeholder-count="2"><div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F0EEEA;font-size:14px"><span style="flex:1;min-width:0;font-weight:600">{{ l.name }}</span><span style="font-variant-numeric:tabular-nums">{{ l.qty }}</span><button onClick="{{ l.remove }}" style="width:32px;height:32px;border:0;border-radius:9px;background:transparent;cursor:pointer;display:grid;place-items:center;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1">delete</span></button></div></sc-for>
+                  <sc-if value="{{ tNone }}" hint-placeholder-val="{{ true }}"><span style="padding:10px 0;font-size:13.5px;color:#8E918D">Ajoutez les articles à envoyer.</span></sc-if>
+                </div>
+                <sc-if value="{{ hasErr }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#B3342D">{{ err }}</span></sc-if>
+                <button onClick="{{ tSave }}" style="height:50px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Créer le transfert</button>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;padding:14px 20px 14px 16px;border-radius:14px;background:#14201B;color:#FFFFFF;font-size:15px;font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:0 14px 30px -12px rgba(20,32,27,.5)"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;color:#7FD3A7">check_circle</span>{{ toast }}</div>
+        </sc-if>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
+class Component extends DCLogic {
+  state = { scale: 0.6, loaded: false, page: 'arts', shared: null, q: '', cat: 'all', mvType: 'all', mvLoc: 'all', cLoc: 'bar', ent: {}, tx: {}, sheet: null, sd: null, toast: null };
+  componentDidMount() {
+    const wait = () => { if (window.AV && window.AVBus && window.AV.stockSeed) this.init(); else this.wt = setTimeout(wait, 40); };
+    wait();
+    this.onResize = () => this.fit(); window.addEventListener('resize', this.onResize);
+    requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
+    this.vro = new ResizeObserver(() => this.fit()); this.vro.observe(document.documentElement);
+  }
+  componentDidUpdate(prev) { if ((prev.showGuide ?? true) !== (this.props.showGuide ?? true)) this.fit(); }
+  componentWillUnmount() { if (this.vro) this.vro.disconnect(); clearTimeout(this.fitR); clearTimeout(this.wt); clearTimeout(this.tt); clearTimeout(this.fitT); window.removeEventListener('resize', this.onResize); if (this.unsub) this.unsub(); }
+  stageRef = el => { this.stageEl = el; };
+  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  fit() {
+    if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
+    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0)), pad = this.guideOn() ? 40 : 12;
+    const s = Math.max(0.08, Math.min(1, (avail - pad) / 1440, (window.innerHeight - pad) / 900));
+    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+  }
+  init() {
+    const p = window.AVBus.param('page');
+    this.setState({ shared: window.AVBus.ensure(), loaded: true, page: ['arts', 'moves', 'transfers', 'count'].includes(p) ? p : 'arts' });
+    this.unsub = window.AVBus.sub(sh => this.setState({ shared: sh }));
+  }
+  fmt(n) { return (n < 0 ? '−' : '') + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
+  hm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  when(t) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const k = d0.getTime(); return t >= k ? this.hm(t) : t >= k - 86400000 ? 'Hier ' + this.hm(t) : new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); }
+  showToast(m) { clearTimeout(this.tt); this.setState({ toast: m }); this.tt = setTimeout(() => this.setState({ toast: null }), 3200); }
+  st() { return (this.state.shared && this.state.shared.stock) || { arts: [], moves: [], transfers: [], counts: [], seq: { tr: 0, inv: 0 } }; }
+  art(id) { return this.st().arts.find(a => a.id === id); }
+  qt(a, v) { return window.AVBus.qtyText(a, v); }
+  pl(u, v) { return window.AVBus.unitPl(u, v); }
+  locName(l) { return { mag: 'Magasin', bar: 'Bar', cui: 'Cuisine' }[l] || l; }
+  pack(a) { return a.buy ? (a.buy.unit + ' de ' + a.buy.n) : a.use ? a.unit + ' de ' + a.use.n + ' cl' : 'au ' + a.unit; }
+  chip(on) { return { bg: on ? '#14201B' : '#FFFFFF', ink: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #D6D2CA' }; }
+  seg(on) { return { bg: on ? '#FFFFFF' : 'transparent', ink: on ? '#14201B' : '#5E625F' }; }
+  num(x) { return parseFloat(String(x == null ? '' : x).replace(',', '.').replace(/\s/g, '')) || 0; }
+  kind(a) { return a.buy && a.buy.unit === 'casier' && a.buy.n > 1 ? 'crate' : a.use && a.use.unit === 'cl' ? 'cl' : 'one'; }
+  ent(key) { return this.state.ent[key] || { a: '', b: '' }; }
+  setEnt(key, p) { this.setState(s => ({ ent: Object.assign({}, s.ent, { [key]: Object.assign({ a: '', b: '' }, s.ent[key], p) }) })); }
+  entVal(a, key) { const e = this.ent(key), k = this.kind(a); if (e.a === '' && e.b === '') return null; return k === 'crate' ? this.num(e.a) * a.buy.n + this.num(e.b) : k === 'cl' ? this.num(e.a) + this.num(e.b) / a.use.n : this.num(e.a); }
+  entProps(a, key) { const e = this.ent(key), k = this.kind(a); return { two: k !== 'one', l1: k === 'crate' ? 'casiers' : k === 'cl' ? a.unit : this.pl(a.unit, 2), l2: k === 'crate' ? a.unit : 'cl', v1: e.a, v2: e.b, on1: ev => this.setEnt(key, { a: ev.target.value }), on2: ev => this.setEnt(key, { b: ev.target.value }) }; }
+  // the only way stock changes: a movement
+  mv(st, type, a, qty, loc, by, ref, extra) {
+    a.qty[loc] = window.AVBus.r3((a.qty[loc] || 0) + qty);
+    st.moves.push(Object.assign({ id: 'mv' + Date.now() + Math.random().toString(36).slice(2, 6), at: Date.now(), type, art: a.id, qty, loc, by, ref: ref || '' }, extra || {}));
+    st.moves = st.moves.slice(-600);
+  }
+  stUpdate(fn) { const s2 = window.AVBus.update(sh => fn(sh.stock, sh)); this.setState({ shared: s2 }); return s2; }
+  go(page) { this.setState({ page, sheet: null, sd: null }); }
+  low(a, l) { return (a.min[l] || 0) > 0 && (a.qty[l] || 0) < a.min[l]; }
+  artGroups(loc) {
+    const AV = window.AV, act = this.st().arts.filter(a => a.active !== false);
+    return AV.stockCats.map(c => ({ name: c.name, opts: act.filter(a => a.cat === c.id).map(a => ({ id: a.id, label: a.name + (loc ? ' · ' + this.qt(a, a.qty[loc] || 0) : '') })) })).filter(g => g.opts.length);
+  }
+
+  openArt(id) {
+    const a = id ? this.art(id) : null, S = x => (x == null || x === 0 ? '' : String(x));
+    this.setState({ sheet: 'art', ent: {}, sd: a
+      ? { id: a.id, name: a.name, cat: a.cat, sup: a.sup, unit: a.unit, buyU: a.buy ? a.buy.unit : '', buyN: a.buy ? String(a.buy.n) : '', glass: !!(a.use && a.use.unit === 'cl'), cl: a.use ? String(a.use.n) : '70', cost: String(a.cost), min: { mag: S(a.min.mag), bar: S(a.min.bar), cui: S(a.min.cui) }, track: a.track, dep: !!a.dep, depF: a.dep ? String(a.dep.n) : '3000', err: '' }
+      : { id: null, name: '', cat: 'bieres', sup: 'bb', unit: 'btl', buyU: 'casier', buyN: '20', glass: false, cl: '70', cost: '', min: { mag: '', bar: '', cui: '' }, track: 'v', dep: true, depF: '3000', err: '' } });
+  }
+  draft(sd) { const buy = sd.buyU ? { unit: sd.buyU, n: Math.max(1, Math.round(this.num(sd.buyN))) } : null; return { unit: sd.unit, buy, use: sd.glass && ['btl', 'brique'].includes(sd.unit) ? { unit: 'cl', n: this.num(sd.cl) || 70 } : null }; }
+  saveArt() {
+    const sd = this.state.sd, err = m => this.setState({ sd: Object.assign({}, sd, { err: m }) }), d = this.draft(sd), AV = window.AV;
+    if (!sd.name.trim()) return err('Indiquez le nom de l’article.');
+    if (sd.buyU && this.num(sd.buyN) < 1) return err('Indiquez combien de ' + this.pl(sd.unit, 2) + ' contient un ' + sd.buyU + '.');
+    if (!this.num(sd.cost)) return err('Indiquez le coût d’achat.');
+    if (this.st().arts.some(a => a.active !== false && a.id !== sd.id && a.name.toLowerCase() === sd.name.trim().toLowerCase())) return err('Un article porte déjà ce nom.');
+    const rec = { name: sd.name.trim(), cat: sd.cat, sup: sd.sup, unit: sd.unit, buy: d.buy, use: d.use, cost: Math.round(this.num(sd.cost)), min: { mag: this.num(sd.min.mag), bar: this.num(sd.min.bar), cui: this.num(sd.min.cui) }, track: sd.track, dep: sd.dep && d.buy ? { unit: d.buy.unit, n: Math.round(this.num(sd.depF)) } : null };
+    if (sd.id) {
+      this.stUpdate(st => { const a = st.arts.find(x => x.id === sd.id); if (a) Object.assign(a, rec); return { kind: 'stock', text: 'Article modifié · ' + rec.name, who: 'Kodjo A.' }; });
+      this.setState({ sheet: null, sd: null }); return this.showToast(rec.name + ' mis à jour');
+    }
+    const id = rec.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').slice(0, 18) + '_' + Date.now().toString(36).slice(-4);
+    const q = {}; ['mag', 'bar', 'cui'].forEach(l => { q[l] = this.entVal(d, 'init_' + l) || 0; });
+    this.stUpdate(st => {
+      const a = Object.assign({ id, qty: { mag: 0, bar: 0, cui: 0 }, active: true }, rec); st.arts.push(a);
+      ['mag', 'bar', 'cui'].forEach(l => { if (q[l]) this.mv(st, 'ouverture', a, q[l], l, 'Kodjo A.', 'Stock de départ'); });
+      return { kind: 'stock', text: 'Article créé · ' + rec.name, who: 'Kodjo A.' };
+    });
+    this.setState({ sheet: null, sd: null, ent: {} });
+    this.showToast(rec.name + ' ajouté au stock · à relier à la carte dans Carte & prix');
+  }
+  archiveArt() {
+    const sd = this.state.sd;
+    this.stUpdate(st => { const a = st.arts.find(x => x.id === sd.id); if (a) a.active = false; return { kind: 'stock', text: 'Article retiré du stock · ' + sd.name, who: 'Kodjo A.' }; });
+    this.setState({ sheet: null, sd: null }); this.showToast(sd.name + ' retiré de la liste');
+  }
+  openMove(dir) { this.setState({ sheet: 'move', ent: {}, sd: { dir: dir || 'out', why: dir === 'in' ? 'reception' : 'casse', loc: 'bar', art: '', note: '', err: '' } }); }
+  saveMove() {
+    const sd = this.state.sd, err = m => this.setState({ sd: Object.assign({}, sd, { err: m }) }), a = this.art(sd.art);
+    if (!a) return err('Choisissez l’article.');
+    const q = this.entVal(a, 'mv'); if (!q || q <= 0) return err('Indiquez la quantité.');
+    const out = sd.dir === 'out', W = this.WHY[sd.dir].find(w => w[0] === sd.why), ref = sd.note.trim() || W[1];
+    this.stUpdate(st => { const x = st.arts.find(y => y.id === a.id); this.mv(st, sd.why, x, out ? -q : q, sd.loc, 'Kodjo A.', ref); return { kind: 'stock', text: W[1] + ' · ' + this.qt(a, q) + ' ' + a.name + ' · ' + this.locName(sd.loc), who: 'Kodjo A.' }; });
+    this.setState({ sheet: null, sd: null, ent: {} });
+    this.showToast(W[1] + ' enregistrée · ' + (out ? '−' : '+') + this.qt(a, q) + ' ' + a.name);
+  }
+  txGet(tid, key, def) { const t = this.state.tx[tid]; return t && t[key] != null ? t[key] : def; }
+  txSet(tid, key, v) { this.setState(s => ({ tx: Object.assign({}, s.tx, { [tid]: Object.assign({}, s.tx[tid], { [key]: Math.max(0, v) }) }) })); }
+  sendTr(t) {
+    let ok = true;
+    this.stUpdate(st => {
+      const tr = st.transfers.find(x => x.id === t.id); if (!tr || tr.status !== 'requested') { ok = false; return; }
+      tr.lines.forEach(l => { const a = st.arts.find(x => x.id === l.art); if (!a) return; l.sent = this.txGet(t.id, 's' + l.art, Math.min(l.ask, Math.max(0, a.qty.mag || 0))); if (l.sent) this.mv(st, 'envoi', a, -l.sent, 'mag', 'Kodjo A.', tr.id); });
+      Object.assign(tr, { status: 'sent', sentBy: 'Kodjo A.', sentAt: Date.now() });
+      return { kind: 'stock', text: 'Transfert envoyé · ' + tr.id + ' · magasin → ' + this.locName(tr.to).toLowerCase(), who: 'Kodjo A.' };
+    });
+    if (ok) this.showToast(t.id + ' envoyé · ' + (t.to === 'bar' ? 'le bar' : 'la cuisine') + ' doit confirmer la réception');
+  }
+  recvTr(t) {
+    const who = t.to === 'bar' ? 'Edem A.' : 'Ama K.'; let gaps = 0;
+    this.stUpdate(st => {
+      const tr = st.transfers.find(x => x.id === t.id); if (!tr || tr.status !== 'sent') return;
+      tr.lines.forEach(l => { const a = st.arts.find(x => x.id === l.art); if (!a) return; l.recv = this.txGet(t.id, 'r' + l.art, l.sent || 0);
+        if (l.sent) this.mv(st, 'transfert', a, l.sent, tr.to, who, tr.id, { from: 'mag' });
+        if (l.recv < (l.sent || 0)) { gaps += 1; this.mv(st, 'ecart', a, -(l.sent - l.recv), tr.to, who, tr.id + ' · ' + l.recv + ' reçu(s) sur ' + l.sent); } });
+      Object.assign(tr, { status: 'received', recvBy: who, recvAt: Date.now() });
+      return { kind: 'stock', text: 'Transfert reçu · ' + tr.id + (gaps ? ' · ' + gaps + ' écart(s)' : ''), who };
+    });
+    this.showToast(t.id + ' reçu par ' + who + (gaps ? ' · ' + gaps + ' écart(s) enregistré(s)' : ''));
+  }
+  saveTr() {
+    const sd = this.state.sd; if (!sd.lines.length) return this.setState({ sd: Object.assign({}, sd, { err: 'Ajoutez au moins un article.' }) });
+    let id = '';
+    this.stUpdate(st => { st.seq.tr += 1; id = 'TR-' + String(st.seq.tr).padStart(3, '0'); st.transfers.unshift({ id, status: 'requested', at: Date.now(), by: 'Kodjo A.', to: sd.to, lines: sd.lines.map(l => ({ art: l.art, ask: l.qty })) }); return { kind: 'stock', text: 'Transfert préparé · ' + id, who: 'Kodjo A.' }; });
+    this.setState({ sheet: null, sd: null, ent: {}, page: 'transfers' }); this.showToast(id + ' prêt à envoyer');
+  }
+  validateCount(rows, loc) {
+    if (rows.some(r => r.counted == null)) return this.showToast('Comptez tous les articles avant de valider');
+    const who = { bar: 'Edem A.', cui: 'Ama K.', mag: 'Kodjo A.' }[loc]; let id = '', gaps = 0, value = 0;
+    this.stUpdate(st => {
+      st.seq.inv += 1; id = 'INV-' + st.seq.inv;
+      rows.forEach(r => { const a = st.arts.find(x => x.id === r.id); if (!a) return; const g = window.AVBus.r3(r.counted - (a.qty[loc] || 0)); if (Math.abs(g) > 1e-6) { gaps += 1; value += g * a.cost; this.mv(st, 'inventaire', a, g, loc, who, id); } });
+      st.counts.unshift({ id, loc, at: Date.now(), by: who, n: rows.length, gaps, value: Math.round(value) });
+      return { kind: 'stock', text: 'Inventaire ' + this.locName(loc).toLowerCase() + ' validé · ' + gaps + ' écart(s) · ' + this.fmt(value) + ' F', who };
+    });
+    const ent = Object.assign({}, this.state.ent); Object.keys(ent).forEach(k => { if (k.indexOf('c_' + loc + '_') === 0) delete ent[k]; });
+    this.setState({ ent }); this.showToast(id + ' validé · ' + gaps + ' écart(s) · ' + this.fmt(value) + ' F');
+  }
+  WHY = { out: [['casse', 'Casse'], ['perime', 'Périmé ou abîmé'], ['repas', 'Repas du personnel'], ['offert', 'Offert']], in: [['reception', 'Réception fournisseur'], ['marche', 'Achat au marché'], ['retour', 'Retour en stock']] };
+  MT = { vente: ['Vente', '#E9F0FB', '#21509F'], reception: ['Réception', '#E3F3EA', '#17714A'], marche: ['Achat marché', '#E3F3EA', '#17714A'], retour: ['Retour', '#E3F3EA', '#17714A'], ouverture: ['Stock de départ', '#E3F3EA', '#17714A'],
+    envoi: ['Envoi', '#F0EEEA', '#3E4441'], transfert: ['Transfert reçu', '#F0EEEA', '#3E4441'], ecart: ['Écart transfert', '#FFF1D6', '#8A5A00'], inventaire: ['Inventaire', '#FFF1D6', '#8A5A00'],
+    casse: ['Casse', '#FBE9E7', '#B3342D'], perime: ['Périmé', '#FBE9E7', '#B3342D'], repas: ['Repas personnel', '#FBEEE6', '#9E4215'], offert: ['Offert', '#FBEEE6', '#9E4215'] };
+
+  vArts(v) {
+    const s = this.state, st = this.st(), F = n => this.fmt(n), AV = window.AV, norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), q = norm(s.q.trim());
+    const act = st.arts.filter(a => a.active !== false), isLow = a => ['mag', 'bar', 'cui'].some(l => this.low(a, l)), nLow = act.filter(isLow).length;
+    const list = act.filter(a => (s.cat === 'all' || (s.cat === 'low' ? isLow(a) : a.cat === s.cat)) && (!q || norm(a.name).includes(q)));
+    v.artChips = [['all', 'Tous', act.length], ['low', 'Sous le seuil', nLow]].concat(AV.stockCats.map(c => [c.id, c.name, act.filter(a => a.cat === c.id).length])).filter(x => x[2] > 0 || x[0] === 'low')
+      .map(([id, label, n]) => Object.assign({ label: label + ' · ' + n, onClick: () => this.setState({ cat: id }) }, id === 'low' && s.cat !== 'low' && n ? { bg: '#FBE9E7', ink: '#B3342D', border: '1.5px solid #FBE9E7' } : this.chip(s.cat === id)));
+    const tot = act.reduce((x, a) => x + ((a.qty.mag || 0) + (a.qty.bar || 0) + (a.qty.cui || 0)) * a.cost, 0), last = (st.counts || []).find(c => c.loc === 'bar');
+    v.kpis = [{ label: 'Valeur du stock', value: F(tot) + ' F', sub: 'au coût d’achat · magasin, bar et cuisine', ink: '#14201B' }, { label: 'Sous le seuil', value: String(nLow), sub: nLow ? 'articles à réapprovisionner' : 'rien à réapprovisionner', ink: nLow ? '#B3342D' : '#14201B' },
+      { label: 'Dernier inventaire du bar', value: last ? F(last.value) + ' F' : '—', sub: last ? this.when(last.at) + ' · ' + last.by + ' · ' + last.gaps + ' écart(s)' : 'pas encore fait', ink: last && last.value < 0 ? '#B3342D' : '#14201B' }];
+    const sup = id => (AV.suppliers.find(x => x.id === id) || {}).name || '', cat = id => (AV.stockCats.find(c => c.id === id) || {}).name || '';
+    v.artRows = list.map(a => ({ name: a.name, sub: cat(a.cat) + ' · ' + sup(a.sup) + (a.track === 'i' ? ' · compté à l’inventaire' : ''), pack: this.pack(a),
+      cells: ['mag', 'bar', 'cui'].map(l => { const qv = a.qty[l] || 0, lw = this.low(a, l), none = !qv && !a.min[l]; return { t: none ? '—' : this.qt(a, qv), bg: lw ? '#FBE9E7' : 'transparent', ink: lw || qv < 0 ? '#B3342D' : none ? '#B9B5AD' : '#14201B' }; }),
+      cost: F(a.cost), value: F(((a.qty.mag || 0) + (a.qty.bar || 0) + (a.qty.cui || 0)) * a.cost) + ' F', onClick: () => this.openArt(a.id) }));
+    v.artEmpty = !list.length; v.q = s.q; v.onQ = e => this.setState({ q: e.target.value });
+  }
+  vMoves(v) {
+    const s = this.state, st = this.st(), F = n => this.fmt(n);
+    const G = { all: null, vente: ['vente'], in: ['reception', 'marche', 'retour', 'ouverture'], tr: ['envoi', 'transfert', 'ecart'], loss: ['casse', 'perime', 'repas', 'offert'], inv: ['inventaire'] };
+    v.mvTypes = [['all', 'Tous'], ['vente', 'Ventes'], ['in', 'Entrées'], ['tr', 'Transferts'], ['loss', 'Pertes et repas'], ['inv', 'Inventaires']].map(([id, label]) => Object.assign({ label, onClick: () => this.setState({ mvType: id }) }, this.chip(s.mvType === id)));
+    v.mvLocs = [['all', 'Tous'], ['mag', 'Magasin'], ['bar', 'Bar'], ['cui', 'Cuisine']].map(([id, label]) => Object.assign({ label, onClick: () => this.setState({ mvLoc: id }) }, this.seg(s.mvLoc === id)));
+    const list = st.moves.filter(m => (!G[s.mvType] || G[s.mvType].includes(m.type)) && (s.mvLoc === 'all' || m.loc === s.mvLoc)).slice().reverse().slice(0, 150);
+    v.mvRows = list.map(m => { const a = this.art(m.art) || { name: m.art, unit: '', cost: 0 }, T = this.MT[m.type] || [m.type, '#F0EEEA', '#3E4441'];
+      return { at: this.when(m.at), type: T[0], bg: T[1], ink: T[2], art: a.name, loc: this.locName(m.loc), qty: (m.qty > 0 ? '+' : '') + this.qt(a, m.qty), qInk: m.qty < 0 ? '#B3342D' : '#17714A', val: F(m.qty * (a.cost || 0)) + ' F', by: m.by || '', ref: m.ref || '' }; });
+    v.mvEmpty = !list.length;
+  }
+  vTransfers(v) {
+    const st = this.st(), P = { requested: ['Demandé', '#FFF1D6', '#8A5A00'], sent: ['Envoyé · en route', '#E9F0FB', '#21509F'], received: ['Reçu', '#E3F3EA', '#17714A'] };
+    v.trCards = st.transfers.slice(0, 12).map(t => {
+      const p = P[t.status], toName = t.to === 'bar' ? 'bar' : 'cuisine';
+      const meta = 'Magasin → ' + this.locName(t.to) + ' · demandé par ' + t.by + ' ' + this.when(t.at) + (t.sentAt ? ' · envoyé par ' + t.sentBy + ' ' + this.when(t.sentAt) : '') + (t.recvAt ? ' · reçu par ' + t.recvBy + ' ' + this.when(t.recvAt) : '');
+      let short = 0;
+      const lines = t.lines.map(l => {
+        const a = this.art(l.art) || { name: l.art, unit: 'btl', qty: {} }, step = this.kind(a) === 'crate' ? a.buy.n : 1;
+        const sv = t.status === 'requested' ? this.txGet(t.id, 's' + l.art, Math.min(l.ask, Math.max(0, a.qty.mag || 0))) : (l.sent || 0);
+        const rv = t.status === 'sent' ? this.txGet(t.id, 'r' + l.art, l.sent || 0) : l.recv;
+        if (t.status === 'requested' && sv < l.ask) short += 1;
+        return { name: a.name, sub: 'Magasin : ' + this.qt(a, a.qty.mag || 0) + ' · ' + this.locName(t.to) + ' : ' + this.qt(a, a.qty[t.to] || 0), ask: this.qt(a, l.ask),
+          editSent: t.status === 'requested', showSent: t.status !== 'requested', sentText: t.status === 'requested' || l.sent != null ? this.qt(a, sv) : '—',
+          sMinus: () => this.txSet(t.id, 's' + l.art, sv - step), sPlus: () => this.txSet(t.id, 's' + l.art, sv + step),
+          editRecv: t.status === 'sent', showRecv: t.status !== 'sent', recvText: rv == null ? '—' : this.qt(a, rv), recvInk: rv != null && rv < (l.sent || 0) ? '#B3342D' : '#3E4441',
+          rMinus: () => this.txSet(t.id, 'r' + l.art, rv - 1), rPlus: () => this.txSet(t.id, 'r' + l.art, Math.min(l.sent || 0, rv + 1)) };
+      });
+      return { id: t.id, pill: p[0], pillBg: p[1], pillInk: p[2], meta, toName, lines, canSend: t.status === 'requested', canRecv: t.status === 'sent', send: () => this.sendTr(t), recv: () => this.recvTr(t),
+        hasNote: t.status === 'requested' && short > 0, note: short + ' article(s) ne peuvent pas être envoyés en entier : le magasin n’en a pas assez. Réduisez la quantité ou commandez au fournisseur.' };
+    });
+    v.trEmpty = !st.transfers.length;
+  }
+  vCount(v) {
+    const s = this.state, st = this.st(), loc = s.cLoc, F = n => this.fmt(n), cat = id => (window.AV.stockCats.find(c => c.id === id) || {}).name || '';
+    v.cLocs = [['bar', 'Bar'], ['cui', 'Cuisine'], ['mag', 'Magasin']].map(([id, label]) => Object.assign({ label, onClick: () => this.setState({ cLoc: id }) }, this.seg(loc === id)));
+    const arts = st.arts.filter(a => a.active !== false && ((a.qty[loc] || 0) !== 0 || (a.min[loc] || 0) > 0));
+    let n = 0, gv = 0;
+    const rows = arts.map(a => { const key = 'c_' + loc + '_' + a.id, c = this.entVal(a, key), theo = a.qty[loc] || 0, g = c == null ? null : window.AVBus.r3(c - theo);
+      if (c != null) { n += 1; gv += g * a.cost; }
+      return { id: a.id, counted: c, name: a.name, sub: cat(a.cat), theo: this.qt(a, theo), e: this.entProps(a, key), gap: g == null ? '—' : Math.abs(g) < 1e-6 ? 'juste' : (g > 0 ? '+' : '') + this.qt(a, g), gapInk: g == null || Math.abs(g) < 1e-6 ? '#8E918D' : g < 0 ? '#B3342D' : '#17714A', val: g == null || Math.abs(g) < 1e-6 ? '' : F(g * a.cost) + ' F', bg: c == null ? '#FFFFFF' : '#FBFAF8' }; });
+    const last = (st.counts || []).find(x => x.loc === loc), all = n === rows.length && rows.length > 0;
+    Object.assign(v, { cRows: rows, cTitle: 'Inventaire · ' + this.locName(loc) + (loc === 'bar' ? ' · chaque soir à la fermeture' : ''), cSub: (loc === 'bar' ? 'Tous les articles du bar. ' : '') + (last ? 'Dernier : ' + last.id + ', ' + this.when(last.at) + ' par ' + last.by + ' · ' + last.gaps + ' écart(s) · ' + F(last.value) + ' F' : 'Aucun inventaire validé ici.'),
+      cProgress: n + ' / ' + rows.length + ' comptés', cGap: n ? F(gv) + ' F' : '', cGapInk: gv < 0 ? '#B3342D' : '#17714A', cBtn: all ? 'Valider l’inventaire' : 'Encore ' + (rows.length - n) + ' à compter', cBtnBg: all ? '#14201B' : '#ECEAE5', cBtnInk: all ? '#FFFFFF' : '#5E625F', cValidate: () => this.validateCount(rows, loc) });
+  }
+  vSheet(v) {
+    const s = this.state, sd = s.sd || {}, AV = window.AV, setSd = p => this.setState(x => ({ sd: Object.assign({}, x.sd, p, { err: '' }) }));
+    Object.assign(v, { hasSheet: !!s.sheet, closeSheet: () => this.setState({ sheet: null, sd: null }), stop: e => e.stopPropagation(), shArt: s.sheet === 'art', shMove: s.sheet === 'move', shTr: s.sheet === 'tr', err: sd.err || '', hasErr: !!sd.err, sheetW: s.sheet === 'art' ? '820px' : '640px' });
+    if (s.sheet === 'art') {
+      const d = this.draft(sd), up = this.pl(sd.unit, 2), a0 = sd.id ? this.art(sd.id) : null;
+      Object.assign(v, { sTitle: sd.id ? sd.name : 'Nouvel article de stock', aName: sd.name, onAName: e => setSd({ name: e.target.value }),
+        aCats: AV.stockCats.map(c => Object.assign({ label: c.name, onClick: () => setSd({ cat: c.id }) }, this.chip(sd.cat === c.id))),
+        aSups: AV.suppliers.map(c => Object.assign({ label: c.name, onClick: () => setSd({ sup: c.id }) }, this.chip(sd.sup === c.id))),
+        aUnits: ['btl', 'brique', 'pièce', 'kg', 'L', 'botte', 'sac', 'bouteille'].map(u => Object.assign({ label: u, onClick: () => setSd({ unit: u }) }, this.chip(sd.unit === u))),
+        aBuys: [['', 'À l’unité'], ['casier', 'Casier'], ['carton', 'Carton'], ['pack', 'Pack'], ['sac', 'Sac'], ['bidon', 'Bidon'], ['régime', 'Régime']].map(([u, l]) => Object.assign({ label: l, onClick: () => setSd({ buyU: u }) }, this.chip(sd.buyU === u))),
+        aHasBuy: !!sd.buyU, aBuyU: sd.buyU, aBuyN: sd.buyN, onABuyN: e => setSd({ buyN: e.target.value }), aUnit: sd.unit, aUnitPl: up,
+        aCrates: sd.buyU === 'casier' ? [['12', '12 · 65 cl'], ['20', '20 · 50 cl'], ['24', '24 · 33 cl']].map(([n, l]) => Object.assign({ label: 'Casier de ' + l, onClick: () => setSd({ buyN: n }) }, this.chip(sd.buyN === n))) : [],
+        aCanGlass: ['btl', 'brique'].includes(sd.unit), aGlass: !!sd.glass, aGlassIcon: sd.glass ? 'check_box' : 'check_box_outline_blank', aToggleGlass: () => setSd({ glass: !sd.glass }), aCl: sd.cl, onACl: e => setSd({ cl: e.target.value }),
+        aCost: sd.cost, onACost: e => setSd({ cost: e.target.value }), aCostHint: d.buy && this.num(sd.cost) ? 'soit ' + this.fmt(this.num(sd.cost) * d.buy.n) + ' F le ' + d.buy.unit : d.use && this.num(sd.cost) ? 'soit ' + this.fmt(this.num(sd.cost) / d.use.n * 4) + ' F le verre de 4 cl' : ' ',
+        aMins: [['mag', 'Magasin'], ['bar', 'Bar'], ['cui', 'Cuisine']].map(([l, label]) => ({ label, v: sd.min[l], on: e => setSd({ min: Object.assign({}, this.state.sd.min, { [l]: e.target.value }) }) })),
+        aIsNew: !sd.id, aIsEdit: !!sd.id, aInits: [['mag', 'Magasin'], ['bar', 'Bar'], ['cui', 'Cuisine']].map(([l, label]) => ({ label, e: this.entProps(d, 'init_' + l) })),
+        aTracks: [['v', 'Déduit à chaque vente'], ['i', 'Compté à l’inventaire']].map(([t, l]) => Object.assign({ label: l, onClick: () => setSd({ track: t }) }, this.chip(sd.track === t))),
+        aDep: !!sd.dep, aDepIcon: sd.dep ? 'check_box' : 'check_box_outline_blank', aToggleDep: () => setSd({ dep: !sd.dep }), aDepF: sd.depF, onADepF: e => setSd({ depF: e.target.value }),
+        aNow: a0 ? 'En stock : ' + ['mag', 'bar', 'cui'].map(l => this.locName(l) + ' ' + this.qt(a0, a0.qty[l] || 0)).join(' · ') : '',
+        aHist: a0 ? this.st().moves.filter(m => m.art === a0.id).slice(-8).reverse().map(m => ({ at: this.when(m.at), text: (this.MT[m.type] || [m.type])[0] + ' · ' + this.locName(m.loc) + (m.ref ? ' · ' + m.ref : ''), qty: (m.qty > 0 ? '+' : '') + this.qt(a0, m.qty), ink: m.qty < 0 ? '#B3342D' : '#17714A' })) : [],
+        aSave: () => this.saveArt(), aSaveLabel: sd.id ? 'Enregistrer' : 'Créer l’article', aArchive: () => this.archiveArt() });
+      v.aNoHist = !v.aHist.length;
+    }
+    if (s.sheet === 'move' || s.sheet === 'tr') {
+      const a = this.art(sd.art), loc = s.sheet === 'tr' ? 'mag' : sd.loc;
+      Object.assign(v, { artGroups: this.artGroups(loc), mArt: sd.art, onMArt: e => { setSd({ art: e.target.value }); this.setState({ ent: {} }); }, mHasArt: !!a, mE: a ? this.entProps(a, 'mv') : { two: false }, mStock: a ? this.qt(a, a.qty[loc] || 0) : '' });
+    }
+    if (s.sheet === 'move') {
+      Object.assign(v, { sTitle: sd.dir === 'out' ? 'Déclarer une sortie' : 'Enregistrer une entrée',
+        mDirs: [['out', 'Sortie'], ['in', 'Entrée']].map(([id, label]) => Object.assign({ label, onClick: () => setSd({ dir: id, why: this.WHY[id][0][0] }) }, this.seg(sd.dir === id))),
+        mWhys: this.WHY[sd.dir].map(([id, label]) => Object.assign({ label, onClick: () => setSd({ why: id }) }, this.chip(sd.why === id))),
+        mLocs: [['mag', 'Magasin'], ['bar', 'Bar'], ['cui', 'Cuisine']].map(([id, label]) => Object.assign({ label, onClick: () => setSd({ loc: id }) }, this.seg(sd.loc === id))),
+        mNote: sd.note, onMNote: e => setSd({ note: e.target.value }), mNotePh: sd.dir === 'out' ? 'ex. bouteille tombée au service' : 'ex. Brasserie BB, bon de livraison 4471',
+        mSave: () => this.saveMove(), mSaveLabel: sd.dir === 'out' ? 'Enregistrer la sortie' : 'Enregistrer l’entrée' });
+    }
+    if (s.sheet === 'tr') {
+      Object.assign(v, { sTitle: 'Nouveau transfert', tTos: [['bar', 'Bar'], ['cui', 'Cuisine']].map(([id, label]) => Object.assign({ label, onClick: () => setSd({ to: id }) }, this.seg(sd.to === id))),
+        tLines: sd.lines.map((l, i) => { const a = this.art(l.art); return { name: a ? a.name : l.art, qty: a ? this.qt(a, l.qty) : '', remove: () => setSd({ lines: sd.lines.filter((x, j) => j !== i) }) }; }), tNone: !sd.lines.length,
+        tAdd: () => { const a = this.art(sd.art), q = a ? this.entVal(a, 'mv') : 0; if (!a || !q) return setSd({ err: 'Choisissez un article et une quantité.' }); setSd({ lines: sd.lines.filter(l => l.art !== a.id).concat([{ art: a.id, qty: q }]), art: '' }); this.setState({ ent: {} }); },
+        tSave: () => this.saveTr() });
+    }
+  }
+  renderVals() {
+    const s = this.state, sc = s.scale;
+    const v = { devW: Math.round(1440 * sc) + 'px', devH: Math.round(900 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef, showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px',
+      hasToast: !!s.toast, toast: s.toast || '', nav: [], pageTitle: 'Stock', pageSub: '', hasSheet: false, isArts: s.page === 'arts', isMoves: s.page === 'moves', isTr: s.page === 'transfers', isCount: s.page === 'count', hasAction: s.page !== 'count', actionLabel: '', actionIcon: '', action: () => {} };
+    if (!s.loaded) return v;
+    const st = this.st(), req = st.transfers.filter(t => t.status !== 'received').length;
+    v.nav = [['arts', 'inventory_2', 'Articles', 0], ['moves', 'swap_vert', 'Mouvements', 0], ['transfers', 'move_up', 'Transferts', req], ['count', 'fact_check', 'Inventaire', 0]].map(([id, icon, label, n]) => ({ icon, label, bg: s.page === id ? '#F0EEEA' : 'transparent', weight: s.page === id ? 600 : 500, hasBadge: n > 0, badge: String(n), onClick: () => this.go(id) }));
+    const T = { arts: ['Articles', 'Catalogue du stock · ce qu’on achète et range', 'Nouvel article', 'add', () => this.openArt(null)], moves: ['Mouvements', 'Chaque entrée et sortie, datée et signée', 'Déclarer une sortie', 'remove_circle', () => this.openMove('out')],
+      transfers: ['Transferts', 'Du magasin vers le bar et la cuisine', 'Nouveau transfert', 'add', () => this.setState({ sheet: 'tr', ent: {}, sd: { to: 'bar', lines: [], art: '', err: '' } })], count: ['Inventaire', 'Comptage et écarts par emplacement', '', '', null] }[s.page];
+    Object.assign(v, { pageTitle: T[0], pageSub: T[1], actionLabel: T[2], actionIcon: T[3], action: T[4] || (() => {}) });
+    if (s.page === 'arts') this.vArts(v);
+    if (s.page === 'moves') this.vMoves(v);
+    if (s.page === 'transfers') this.vTransfers(v);
+    if (s.page === 'count') this.vCount(v);
+    this.vSheet(v);
+    return v;
+  }
+}
+</script>
+</body>
+</html>

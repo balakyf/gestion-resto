@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F6F5F2;font-family:Geist,system-ui,sans-serif;color:#14201B;-webkit-font-smoothing:antialiased}
+a{color:#14201B;text-underline-offset:3px}a:hover{color:#2E5C47}
+</style>
+</helmet>
+<div style="max-width:1040px;margin:0 auto;padding:48px 28px 80px;display:flex;flex-direction:column;gap:40px">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <span style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Au Village · revue du projet · 20 novembre 2026</span>
+    <h1 style="margin:0;font-size:36px;line-height:1.15;font-weight:700;letter-spacing:-.02em;text-wrap:pretty">Gestion du stock et éléments manquants</h1>
+    <p style="margin:0;max-width:720px;font-size:16px;line-height:1.55;color:#3E4441;text-wrap:pretty">Première partie : ce qui vient d’être ajouté. Deuxième partie : comment fonctionnent les logiciels de stock pour restaurant, et la nouvelle organisation proposée pour Au Village. Troisième partie : les autres manques relevés en relisant tous les écrans.</p>
+  </header>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="margin:0;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">1 · Ajouté aujourd’hui</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
+      <a href="Ecran Cuisine et Bar.dc.html" style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;text-decoration:none;display:flex;flex-direction:column;gap:6px" style-hover="border-color:#14201B">
+        <span style="font-size:16px;font-weight:600">Cuisine et bar · articles indisponibles</span>
+        <span style="font-size:14px;line-height:1.5;color:#5E625F;text-wrap:pretty">Chaque nouveau bon liste tous les articles, cochés « Disponible ». On touche ce qui manque, puis Accepter. La serveuse reçoit l’alerte, l’article sort de l’addition et passe « Épuisé » sur les tablettes et le menu QR jusqu’à sa remise en vente.</span>
+      </a>
+      <a href="Back-office Manager.dc.html" style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;text-decoration:none;display:flex;flex-direction:column;gap:6px" style-hover="border-color:#14201B">
+        <span style="font-size:16px;font-weight:600">Back-office · Commandes en cours</span>
+        <span style="font-size:14px;line-height:1.5;color:#5E625F;text-wrap:pretty">Le manager voit toutes les commandes ouvertes et peut ajouter un article, changer une quantité, retirer avec un motif, déplacer la table, la confier à un autre serveur, valider les demandes d’annulation. Chaque changement est historisé.</span>
+      </a>
+      <a href="Back-office Manager.dc.html" style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;text-decoration:none;display:flex;flex-direction:column;gap:6px" style-hover="border-color:#14201B">
+        <span style="font-size:16px;font-weight:600">Back-office · Équipe et comptes</span>
+        <span style="font-size:14px;line-height:1.5;color:#5E625F;text-wrap:pretty">Créer un membre du personnel : poste, téléphone, salaire, écrans autorisés, droits. L’identifiant, le mot de passe provisoire et le PIN de pointage sont générés ; la tablette les accepte tout de suite. Suspendre ou réinitialiser un compte.</span>
+      </a>
+      <a href="Tablette Serveur.dc.html" style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;text-decoration:none;display:flex;flex-direction:column;gap:6px" style-hover="border-color:#14201B">
+        <span style="font-size:16px;font-weight:600">Tablette · commandes QR</span>
+        <span style="font-size:14px;line-height:1.5;color:#5E625F;text-wrap:pretty">Pour une table libre, la commande QR apparaît chez tous les serveurs ; le premier qui touche « Prendre la table et envoyer » devient son serveur, les autres voient « Prise par … ». Pour une table déjà servie, seul son serveur la reçoit.</span>
+      </a>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="margin:0;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">2 · Comment fonctionne un logiciel de stock de restaurant</h2>
+    <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:18px;overflow:hidden">
+      <sc-for list="{{ principles }}" as="p" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:18px 22px;border-bottom:1px solid #F0EEEA">
+          <span style="width:32px;height:32px;border-radius:10px;background:#14201B;color:#FFFFFF;display:grid;place-items:center;font-size:14px;font-weight:700">{{ p.n }}</span>
+          <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:16px;font-weight:600">{{ p.title }}</span><span style="font-size:14.5px;line-height:1.55;color:#3E4441;text-wrap:pretty">{{ p.text }}</span></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="padding:18px 22px;border-radius:18px;background:#FBEEE6;display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:15px;font-weight:600;color:#9E4215">Ce qui ne va pas dans l’écran Stock actuel</span>
+      <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14.5px;line-height:1.5;color:#5A2A10;text-wrap:pretty">
+        <li>Aucun écran pour créer ou modifier un article : la liste est figée.</li>
+        <li>Seulement les boissons et les ingrédients des cocktails. Rien pour la cuisine (poulets, poissons, riz, huile, gaz).</li>
+        <li>Pas d’unité d’achat : on ne peut pas recevoir « 5 casiers de 24 » et compter des bouteilles.</li>
+        <li>Pas de journal des mouvements, pas de déclaration de casse, de perte ou de repas du personnel.</li>
+        <li>La carte (plats, boissons, prix, options) est écrite dans le programme : le manager ne peut rien ajouter.</li>
+        <li>Le lien vente → stock n’existe qu’au bar, et l’écran bar garde son propre compteur, séparé de l’écran Stock.</li>
+        <li>Pas de suivi des casiers et bouteilles consignés.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="margin:0;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">3 · Organisation proposée</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:stretch;gap:12px">
+      <div style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:8px">
+        <span style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Ce qu’on vend</span>
+        <span style="font-size:18px;font-weight:700">Carte &amp; prix</span>
+        <span style="font-size:14px;line-height:1.5;color:#3E4441;text-wrap:pretty">Plats et boissons, catégories, options (portion, accompagnement, format), photo, prix, poste qui reçoit la commande (cuisine ou bar), disponibilité.</span>
+        <span style="margin-top:auto;font-size:13px;color:#5E625F">Ex. Poulet braisé · Entier · 7 500 F</span>
+      </div>
+      <div style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:8px">
+        <span style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">→ Ce que consomme une vente</span>
+        <span style="font-size:18px;font-weight:700">Fiches techniques</span>
+        <span style="font-size:14px;line-height:1.5;color:#3E4441;text-wrap:pretty">Une fiche par produit et par option. Une Pils = 1 bouteille. Un verre de whisky = 4 cl. Un mojito = 5 cl de rhum, menthe, citron. Le coût de revient et la marge se calculent tout seuls.</span>
+        <span style="margin-top:auto;font-size:13px;color:#5E625F">Ex. 1 poulet bicyclette + 250 g d’attiéké</span>
+      </div>
+      <div style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:8px">
+        <span style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">→ Ce qu’on achète et range</span>
+        <span style="font-size:18px;font-weight:700">Articles de stock</span>
+        <span style="font-size:14px;line-height:1.5;color:#3E4441;text-wrap:pretty">Unités d’achat, de stock et d’usage, coût moyen, fournisseurs, stock minimum par emplacement, date limite pour les produits frais, consigne éventuelle.</span>
+        <span style="margin-top:auto;font-size:13px;color:#5E625F">Ex. Pils · casier de 12 → bouteille</span>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
+      <div style="padding:16px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:10px">
+        <span style="font-size:15px;font-weight:600">Trois emplacements</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span style="height:30px;padding:0 12px;border-radius:15px;background:#F0EEEA;display:flex;align-items:center;font-size:13.5px;font-weight:600">Magasin</span>
+          <span style="height:30px;padding:0 12px;border-radius:15px;background:#E9F0FB;color:#21509F;display:flex;align-items:center;font-size:13.5px;font-weight:600">Bar</span>
+          <span style="height:30px;padding:0 12px;border-radius:15px;background:#FBEEE6;color:#9E4215;display:flex;align-items:center;font-size:13.5px;font-weight:600">Cuisine · chambre froide</span>
+        </div>
+        <span style="font-size:13.5px;line-height:1.5;color:#5E625F;text-wrap:pretty">Chaque article a un stock et un seuil dans chaque emplacement. Le bar et la cuisine se réapprovisionnent par transfert depuis le magasin.</span>
+      </div>
+      <div style="padding:16px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:10px">
+        <span style="font-size:15px;font-weight:600">Tout changement est un mouvement</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <sc-for list="{{ moves }}" as="m" hint-placeholder-count="8"><span style="height:28px;padding:0 10px;border-radius:14px;background:#F6F5F2;border:1px solid #E4E1DB;display:flex;align-items:center;font-size:13px;font-weight:500">{{ m }}</span></sc-for>
+        </div>
+        <span style="font-size:13.5px;line-height:1.5;color:#5E625F;text-wrap:pretty">Daté, signé, avec un motif. Le stock affiché est la somme des mouvements ; rien ne se corrige sans laisser de trace.</span>
+      </div>
+    </div>
+
+    <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:18px;overflow:hidden">
+      <div style="padding:16px 22px;border-bottom:1px solid #F0EEEA;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap"><span style="font-size:16px;font-weight:700">Écrans du nouveau module Stock</span><span style="font-size:13px;color:#8E918D">Carte &amp; prix dans le back-office, le reste dans Stock</span></div>
+      <sc-for list="{{ screens }}" as="x" hint-placeholder-count="8">
+        <div style="display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:16px;padding:13px 22px;border-bottom:1px solid #F6F5F2">
+          <span style="display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;color:#5E625F">{{ x.icon }}</span>{{ x.name }}</span>
+          <span style="font-size:14px;line-height:1.5;color:#3E4441;text-wrap:pretty">{{ x.text }}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:18px;overflow:hidden">
+      <div style="padding:16px 22px;border-bottom:1px solid #F0EEEA;font-size:16px;font-weight:700">Exemple : une soirée pour la Pils 65 cl</div>
+      <sc-for list="{{ example }}" as="e" hint-placeholder-count="6">
+        <div style="display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr) minmax(0,120px) minmax(0,90px);gap:14px;align-items:baseline;padding:11px 22px;border-bottom:1px solid #F6F5F2;font-size:14px">
+          <span style="font-weight:600">{{ e.kind }}</span>
+          <span style="color:#3E4441;text-wrap:pretty">{{ e.text }}</span>
+          <span style="color:#5E625F">{{ e.where }}</span>
+          <span style="text-align:right;font-weight:600;font-variant-numeric:tabular-nums;color:{{ e.ink }}">{{ e.qty }}</span>
+        </div>
+      </sc-for>
+      <div style="padding:12px 22px;font-size:13.5px;line-height:1.5;color:#5E625F;text-wrap:pretty">Le soir, l’inventaire du bar trouve 35 bouteilles pour 36 attendues : l’écart de −1 (650 F) s’affiche au nom du service, à expliquer ou à valider par le manager.</div>
+    </div>
+    <div style="padding:16px 20px;border-radius:16px;background:#EEF0EF;font-size:14.5px;line-height:1.55;color:#3E4441;text-wrap:pretty"><b>Une décision à prendre pour la cuisine.</b> Les plats du pays changent un peu d’une marmite à l’autre et beaucoup de produits viennent du marché. Trois niveaux de suivi sont possibles, de « chaque plat déduit tous ses ingrédients » à « on ne suit que les sorties du magasin ». La question est posée dans le formulaire.</div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="margin:0;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">4 · Autres manques relevés</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px">
+      <sc-for list="{{ gaps }}" as="g" hint-placeholder-count="5">
+        <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+          <div style="padding:14px 20px;border-bottom:1px solid #F0EEEA;font-size:15px;font-weight:700">{{ g.module }}</div>
+          <sc-for list="{{ g.items }}" as="i" hint-placeholder-count="3">
+            <div style="display:flex;flex-direction:column;gap:3px;padding:11px 20px;border-bottom:1px solid #F6F5F2"><span style="font-size:14.5px;font-weight:600">{{ i.t }}</span><span style="font-size:13.5px;line-height:1.5;color:#5E625F;text-wrap:pretty">{{ i.d }}</span></div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+    <div style="padding:16px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:15px;font-weight:600">Ordre proposé</span>
+      <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:14.5px;line-height:1.5;color:#3E4441">
+        <li>Carte &amp; prix et nouveau module Stock (les deux sont liés par les fiches techniques).</li>
+        <li>Consignes casiers et bouteilles.</li>
+        <li>Corrections de caisse : ticket encaissé, retraits et apports, ardoises.</li>
+        <li>Tablette : séparer ou transférer une addition, passation des tables.</li>
+        <li>Plan de salle modifiable, journal d’activité, paramètres de l’établissement.</li>
+        <li>Fonctionnement hors connexion.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:#8E918D">
+    <span style="font-weight:600;color:#5E625F">Sources consultées</span>
+    <span><a href="https://misekit.com/en/resources/how-to-manage-restaurant-inventory-effectively">Misekit · inventaire, seuils et écarts</a> · <a href="https://www.adoria.com/logiciel-de-gestion-de-stock-pour-la-restauration.html">Adoria · zones, réceptions et pertes</a> · <a href="https://miampos.com/solutions/gestion-stocks">MiamPOS · unités d’achat et d’usage</a> · <a href="https://koust.net/en/logiciel-de-gestion-de-restaurant-comment-optimiser-ses-couts-ses-stocks-et-ses-marges/">Koust · stock théorique et stock réel</a></span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      principles: [
+        ['Deux catalogues reliés', 'D’un côté les articles de stock, ce qu’on achète : casier de Pils, poulet, sac de riz. De l’autre les produits de la carte, ce qu’on vend : Pils 65 cl, Poulet braisé. Une fiche technique dit ce que chaque vente consomme.'],
+        ['Trois unités par article', 'Unité d’achat (casier de 12, carton, sac de 25 kg), unité de stock (bouteille, kg) et unité d’usage (cl, g, portion). Le logiciel convertit de l’une à l’autre.'],
+        ['Tout passe par un mouvement', 'Réception, vente, transfert, perte ou casse, repas du personnel, offert, ajustement d’inventaire. Le stock est la somme de ces mouvements, chacun daté et signé.'],
+        ['Stock théorique contre stock compté', 'Les ventes multipliées par les fiches techniques donnent la consommation théorique ; l’inventaire physique donne la consommation réelle. L’écart montre les pertes, les portions trop généreuses ou le vol.'],
+        ['Seuils et commandes', 'Chaque article a un stock minimum par emplacement. En dessous, le logiciel propose la commande au bon fournisseur, avec les quantités habituelles.']
+      ].map(([title, text], i) => ({ n: String(i + 1), title, text })),
+      moves: ['Réception fournisseur', 'Vente', 'Transfert', 'Casse', 'Perte · périmé', 'Repas du personnel', 'Offert', 'Ajustement d’inventaire', 'Retour de consigne'],
+      screens: [
+        ['restaurant_menu', 'Carte & prix', 'Créer et modifier plats et boissons : catégorie, options, photo, prix, poste cuisine ou bar, fiche technique, disponibilité.'],
+        ['inventory_2', 'Articles', 'Le catalogue de stock : unités et conversions, coût moyen, fournisseurs, seuils par emplacement. Chaque fiche montre son historique.'],
+        ['swap_vert', 'Mouvements', 'Le journal complet, filtrable par article, emplacement, type et personne. Saisie rapide d’une casse, d’une perte ou d’un repas du personnel.'],
+        ['local_shipping', 'Achats', 'Bon de commande, réception avec contrôle des quantités, facture, paiement. Suggestions de commande à partir des seuils.'],
+        ['move_up', 'Transferts', 'Magasin vers bar ou cuisine, avec demande, envoi et réception signée. Existe déjà, à brancher sur les nouveaux articles.'],
+        ['fact_check', 'Inventaires', 'Comptage par emplacement sur tablette, stock théorique en regard, écarts valorisés en francs, validation par le manager.'],
+        ['recycling', 'Consignes', 'Casiers et bouteilles vides : dus au fournisseur, rendus, consignes prises aux clients à emporter.'],
+        ['monitoring', 'Rapports', 'Coût matière en % du chiffre d’affaires, consommation, écarts, valeur du stock, articles qui ne tournent pas.']
+      ].map(([icon, name, text]) => ({ icon, name, text })),
+      example: [
+        ['Réception', '5 casiers de 24 livrés par la Brasserie BB, bon BC-0112', 'Magasin', '+120', '#17714A'],
+        ['Consigne', '5 casiers vides dus au fournisseur', 'Magasin', '5 casiers', '#5E625F'],
+        ['Transfert', 'Demandé par Edem A., envoyé par Kodjo A.', 'Magasin → Bar', '48', '#14201B'],
+        ['Vente', '2 Pils · Table E7 · retirées au « Prêt » du bar', 'Bar', '−2', '#B3342D'],
+        ['Casse', '1 bouteille tombée · déclarée par Edem A.', 'Bar', '−1', '#B3342D'],
+        ['Inventaire', 'Compté 35 · attendu 36', 'Bar', '−1', '#B3342D']
+      ].map(([kind, text, where, qty, ink]) => ({ kind, text, where, qty, ink })),
+      gaps: [
+        { module: 'Tablette serveur', items: [['Séparer ou transférer une addition', 'Payer à plusieurs, déplacer des articles vers une autre table, fusionner deux tables.'], ['Passation des tables', 'En fin de service, confier ses tables ouvertes à un collègue sans passer par le manager.'], ['Pointage par code PIN', 'Annoncé dans le back-office, pas encore construit.']] },
+        { module: 'Cuisine et bar', items: [['Marquer épuisé à l’avance', 'Aujourd’hui un article passe « Épuisé » seulement quand il manque sur un bon.'], ['Bons imprimés de secours', 'Si l’écran tombe en panne pendant le service.']] },
+        { module: 'Caisse', items: [['Annuler un ticket encaissé', 'Remboursement ou correction, validé par le manager et tracé.'], ['Retraits et apports', 'Sortie pour le marché, dépôt à la banque, appoint de monnaie en cours de service.'], ['Paiement des ardoises', 'Encaisser tout ou partie de la dette d’un client ou d’un employé.']] },
+        { module: 'Back-office', items: [['Plan de salle modifiable et journal d’activité', 'Déjà prévus.'], ['Paramètres de l’établissement', 'Nom, NIF, en-tête et pied du ticket, horaires, imprimantes.'], ['Fournisseurs', 'Dettes, échéances et paiements par fournisseur.'], ['Réservations', 'Aujourd’hui visibles seulement sur la tablette.']] },
+        { module: 'Technique', items: [['Fonctionnement hors connexion', 'Continuer à prendre les commandes pendant une coupure d’internet ou d’électricité, puis tout synchroniser au retour.']] }
+      ].map(g => ({ module: g.module, items: g.items.map(([t, d]) => ({ t, d })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
