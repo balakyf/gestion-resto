@@ -105,18 +105,23 @@ export function recipeOf(item: MenuItem | undefined, detail: string, variant?: u
   }
   const d = parts(detail);
   const sizes = (item.groups || []).find(g => g.variant)?.choices || [];
-  const fits = keys.filter(k => {
-    const kp = parts(k);
+  // every size of the menu counts, with a recipe or not; without the menu's sizes (a recipe kept after the
+  // size was renamed), the recipe labels alone decide
+  const cands: [string, number | undefined][] = sizes.length ? sizes.map(c => [c[0], Number(c[1])]) : keys.map(k => [k, undefined]);
+  const fits = cands.filter(([label, price]) => {
+    const kp = parts(label);
+    if (!kp.length) return false;
     for (let i = 0; i + kp.length <= d.length; i++) {
       if (!kp.every((w, j) => d[i + j] === w)) continue;
-      const choice = sizes.find(c => tidy(c[0]) === tidy(k));
-      const extra = typeof unit === 'number' && choice ? unit - Number(choice[1]) : undefined;
-      // without the menu's sizes (a recipe kept after the size was renamed), the label alone decides
+      const extra = typeof unit === 'number' && price !== undefined ? unit - price : undefined;
       if (!sizes.length || addOnsFit(item, d.slice(0, i).concat(d.slice(i + kp.length)), extra)) return true;
     }
     return false;
   });
-  if (fits.length === 1) { const x = ings(r.v![fits[0]]); if (x.length) return x; }
+  if (fits.length === 1) {
+    const k = keys.find(k => tidy(k) === tidy(fits[0][0]));
+    if (k !== undefined) { const x = ings(r.v![k]); if (x.length) return x; }
+  }
   return ings(r.base);
 }
 

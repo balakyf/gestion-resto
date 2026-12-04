@@ -102,7 +102,15 @@ describe('stock', () => {
       await c.query('BEGIN');
       await c.query('SELECT 1 FROM stock_articles WHERE id = $1 FOR UPDATE', [lo]);
       const send = call(keeper, '/api/stock/transfers/TR-001/send', {});
-      await new Promise(r => setTimeout(r, 300));
+      // wait until PostgreSQL shows the transfer waiting on the first article
+      const until = Date.now() + 5000;
+      for (;;) {
+        const w = await pool.query(`SELECT 1 FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+          WHERE NOT l.granted AND l.locktype = 'transactionid' AND a.datname = current_database() AND a.pid <> $1`, [(c as any).processID]);
+        if (w.rows[0]) break;
+        if (Date.now() > until) throw new Error('the transfer never waited on the first article');
+        await new Promise(r => setTimeout(r, 20));
+      }
       // the transfer waits on the first article without holding the second, so the sale goes on
       await c.query("SET LOCAL lock_timeout = '3s'");
       await c.query('SELECT 1 FROM stock_articles WHERE id = $1 FOR UPDATE', [hi]);
@@ -176,6 +184,10 @@ describe('stock', () => {
     // same price both ways: nothing tells which size was sold
     const tie = { ...it, groups: [it.groups[0], { choices: [['50 cl', 500]] }] };
     expect(recipeOf(tie, 'Grand · 50 cl', undefined, 1500)).toEqual([['b', 1]]);
+    // a size without a recipe of its own still counts as a way to read the line
+    const bare = { ...tie, recipe: { base: [['b', 1]], v: { 'Grand · 50 cl': [['g50', 1]] } } };
+    expect(recipeOf(bare, 'Grand · 50 cl', undefined, 1500)).toEqual([['b', 1]]);
+    expect(recipeOf(bare, 'Grand', undefined, 1000)).toEqual([['b', 1]]);
   });
 
   describe('sales', () => {
