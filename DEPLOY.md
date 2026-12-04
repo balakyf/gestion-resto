@@ -84,8 +84,9 @@ To restore a backup (this replaces the current data):
 
 ```sh
 cd gestion-resto/deploy
+docker compose stop app
 gunzip -c backups/auvillage-20261206-0400.sql.gz | docker compose exec -T db psql -U auvillage auvillage
-docker compose restart app
+docker compose start app
 ```
 
 ## 7. Updating
@@ -105,11 +106,13 @@ The app is down for about a minute. Database changes are applied automatically o
 - `docker compose logs -f app` shows the app's log, `docker compose logs caddy` the certificate log.
 - "Le serveur ne répond pas" on a screen: check the restaurant's internet first, then `docker compose ps` on the VPS.
 - A forgotten password: the manager opens the person in Équipe & comptes and clicks "Nouveau mot de passe".
+- "Trop d’essais. Réessayez dans quelques minutes.": 5 wrong passwords for one account lock it for 10 minutes (30 wrong tries from one address lock that address). Wait, or run `docker compose restart app` to clear it at once.
+- A cancelled ticket: its bill comes back in "À encaisser" as the table name followed by `-R` and the ticket number (for example `E2-R2`), to be paid again.
 - A forgotten manager password: create another manager account with the command in step 3.
 
 ## For developers
 
 - `server/`: Node 22, Fastify, PostgreSQL. `npm test` runs the API tests against a local database (`DATABASE_URL`, default `postgres://postgres@127.0.0.1:5433/av_test`).
 - `web/`: the screens, served by the app. `npm run vendor` (in `server/`) copies React, Babel and the fonts into `web/vendor` so no device loads anything from the internet.
-- `e2e/`: browser tests of a whole service (`node e2e/service.mjs`, `E2E_BUILT=1` to test the compiled server).
+- `e2e/`: browser tests of a whole service (`node e2e/service.mjs`) and of edits queued on a slow connection (`node e2e/sync.mjs`); `E2E_BUILT=1` tests the compiled server.
 - `npm run seed-demo` fills a **test** database with the prototype's menu, floor and staff (password `demo1234`). Never run it on the real server.
