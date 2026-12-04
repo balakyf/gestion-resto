@@ -7,7 +7,7 @@ import { liveRoutes } from './live.js';
 import { webRoutes } from './web.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: process.env.NODE_ENV === 'production' });
+  const app = Fastify({ logger: process.env.NODE_ENV === 'production', trustProxy: true });
   await app.register(cookie);
   authRoutes(app);
   changeRoutes(app);

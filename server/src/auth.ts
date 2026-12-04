@@ -2,6 +2,9 @@ import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { pool, type Client } from './db.js';
+import { isLocked, recordFailure, recordSuccess, TOO_MANY } from './throttle.js';
+
+export const MIN_PASSWORD = 8;
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -52,10 +55,24 @@ async function findByUsername(user: string) {
   return r.rows[0] as { id: string; password_hash: string; record: StaffRecord; status: string } | undefined;
 }
 
-export async function verifyCredentials(user: string, password: string, perm?: string): Promise<User | null> {
+// compared against when the username is unknown, so a wrong username takes as long as a wrong password
+let dummy: Promise<string> | null = null;
+async function passwordMatches(row: { password_hash: string } | undefined, password: string): Promise<boolean> {
+  const ok = await checkSecret(String(password || ''), row ? row.password_hash : await (dummy ||= hashSecret(randomBytes(16).toString('hex'))));
+  return !!row && ok;
+}
+
+export class LockedError extends Error {}
+
+/** checks a username and password, counting failures; throws LockedError after too many */
+export async function verifyCredentials(user: string, password: string, perm?: string, ip?: string): Promise<User | null> {
+  user = String(user || '');
+  if (isLocked(user, ip)) throw new LockedError(TOO_MANY);
   const row = await findByUsername(user);
-  if (!row || row.status !== 'active' || !(await checkSecret(String(password || ''), row.password_hash))) return null;
-  const u = toUser(publicRecord(row.record, row.status));
+  if (!(await passwordMatches(row, password))) { recordFailure(user, ip); return null; }
+  recordSuccess(user);
+  if (row!.status !== 'active') return null;
+  const u = toUser(publicRecord(row!.record, row!.status));
   if (perm && !u.perms.includes(perm)) return null;
   return u;
 }
@@ -79,8 +96,12 @@ export async function requireUser(req: FastifyRequest, reply: FastifyReply): Pro
 export function authRoutes(app: FastifyInstance): void {
   app.post('/api/auth/login', async (req, reply) => {
     const { user, password } = (req.body || {}) as { user?: string; password?: string };
-    const row = await findByUsername(String(user || ''));
-    if (!row || !(await checkSecret(String(password || ''), row.password_hash))) return reply.code(401).send({ error: 'Identifiant ou mot de passe incorrect' });
+    const name = String(user || '');
+    if (isLocked(name, req.ip)) return reply.code(429).send({ error: TOO_MANY });
+    const row = await findByUsername(name);
+    if (!(await passwordMatches(row, String(password || '')))) { recordFailure(name, req.ip); return reply.code(401).send({ error: 'Identifiant ou mot de passe incorrect' }); }
+    recordSuccess(name);
+    if (!row) return reply.code(401).send({ error: 'Identifiant ou mot de passe incorrect' });
     if (row.status !== 'active') return reply.code(403).send({ error: 'Compte suspendu, adressez-vous au manager' });
     const token = randomBytes(32).toString('hex');
     await pool.query('INSERT INTO sessions(token, staff_id) VALUES ($1,$2)', [token, row.id]);
@@ -98,13 +119,15 @@ export function authRoutes(app: FastifyInstance): void {
     const { old, password } = (req.body || {}) as { old?: string; password?: string };
     const r = await pool.query('SELECT password_hash FROM staff WHERE id = $1', [req.user!.id]);
     if (!(await checkSecret(String(old || ''), r.rows[0]?.password_hash))) return reply.code(400).send({ error: 'Le mot de passe actuel est incorrect.' });
-    if (String(password || '').length < 6) return reply.code(400).send({ error: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' });
+    if (String(password || '').length < MIN_PASSWORD) return reply.code(400).send({ error: 'Le nouveau mot de passe doit contenir au moins ' + MIN_PASSWORD + ' caractères.' });
     await pool.query('UPDATE staff SET password_hash = $2 WHERE id = $1', [req.user!.id, await hashSecret(String(password))]);
     return { ok: true };
   });
-  app.post('/api/auth/verify', { preHandler: requireUser }, async req => {
+  app.post('/api/auth/verify', { preHandler: requireUser }, async (req, reply) => {
     const { user, password, perm } = (req.body || {}) as { user?: string; password?: string; perm?: string };
-    const u = await verifyCredentials(String(user || ''), String(password || ''), perm);
+    let u: User | null;
+    try { u = await verifyCredentials(String(user || ''), String(password || ''), perm, req.ip); }
+    catch (e) { if (e instanceof LockedError) return reply.code(429).send({ error: TOO_MANY }); throw e; }
     return u ? { ok: true, name: u.short } : { ok: false };
   });
 }

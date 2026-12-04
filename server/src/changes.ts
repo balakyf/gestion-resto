@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { pool, tx, type Client } from './db.js';
-import { requireUser, verifyCredentials, type User } from './auth.js';
+import { requireUser, verifyCredentials, LockedError, type User } from './auth.js';
 import { ruleFor } from './rules/index.js';
 import { HttpError, type Changeset, type Ctx, type Current } from './rules/types.js';
 
@@ -31,7 +31,7 @@ function normalise(body: any): Changeset {
   };
 }
 
-export async function applyChangeset(user: User, raw: unknown): Promise<{ revs: Record<string, number>; assigned: Record<string, unknown> }> {
+export async function applyChangeset(user: User, raw: unknown, ip?: string): Promise<{ revs: Record<string, number>; assigned: Record<string, unknown> }> {
   const cs = normalise(raw);
   const keys = [...new Set([...Object.keys(cs.set), ...cs.del])].sort();
   for (const k of keys) if (!ruleFor(k)) throw new HttpError(400, 'Donnée inconnue : ' + k);
@@ -53,7 +53,7 @@ export async function applyChangeset(user: User, raw: unknown): Promise<{ revs: 
     let authCache: Promise<User | null> | null = null;
     const ctx: Ctx = {
       c, user, cs, assigned: {}, touched: new Set(keys), next: {}, current,
-      authUser: perm => (authCache ||= verifyCredentials(String(cs.auth?.user || ''), String(cs.auth?.password || ''))).then(u => (u && (!perm || u.perms.includes(perm)) ? u : null)),
+      authUser: perm => (authCache ||= verifyCredentials(String(cs.auth?.user || ''), String(cs.auth?.password || ''), undefined, ip).catch(e => { throw e instanceof LockedError ? new HttpError(429, e.message) : e; })).then(u => (u && (!perm || u.perms.includes(perm)) ? u : null)),
     };
     const values: Record<string, unknown> = {};
     for (const k of keys) {
@@ -104,7 +104,7 @@ export async function applyChangeset(user: User, raw: unknown): Promise<{ revs: 
 export function changeRoutes(app: FastifyInstance): void {
   app.post('/api/changes', { preHandler: requireUser }, async (req, reply) => {
     try {
-      return await applyChangeset(req.user!, req.body);
+      return await applyChangeset(req.user!, req.body, req.ip);
     } catch (e) {
       if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message, ...e.extra });
       throw e;

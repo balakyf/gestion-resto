@@ -88,3 +88,46 @@ describe('changing one’s own password', () => {
     await login(app, 'kossi', 'nouveau1');
   });
 });
+
+describe('password strength and sign-in throttling (C3)', () => {
+  beforeEach(async () => { await resetDb(); });
+  const tryLogin = (app: any, user: string, password: string, ip = '10.0.0.1') =>
+    app.inject({ method: 'POST', url: '/api/auth/login', payload: { user, password }, headers: { 'x-forwarded-for': ip } });
+
+  it('after 5 wrong passwords the account is locked for a few minutes, even with the right one', async () => {
+    const app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    for (let i = 0; i < 5; i++) expect((await tryLogin(app, 'kossi', 'wrong' + i)).statusCode).toBe(401);
+    const r = await tryLogin(app, 'kossi', 'secret123');
+    expect(r.statusCode).toBe(429);
+    expect(r.json().error).toBe('Trop d’essais. Réessayez dans quelques minutes.');
+  });
+
+  it('a manager password check is locked the same way', async () => {
+    const app = await appForTest();
+    await mkStaff('kossi', ['caisse']);
+    await mkStaff('selom', ALL_ACCESS, ALL_PERMS);
+    const cookie = await login(app, 'kossi');
+    const verify = (password: string) => app.inject({ method: 'POST', url: '/api/auth/verify', headers: { cookie }, payload: { user: 'selom', password, perm: 'remise' } });
+    for (let i = 0; i < 5; i++) expect((await verify('nope' + i)).json().ok).toBe(false);
+    const r = await verify('secret123');
+    expect(r.statusCode).toBe(429);
+  });
+
+  it('one address trying many usernames is slowed down, other addresses are not', async () => {
+    const app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    for (let i = 0; i < 30; i++) await tryLogin(app, 'user' + i, 'x', '10.0.0.9');
+    expect((await tryLogin(app, 'kossi', 'secret123', '10.0.0.9')).statusCode).toBe(429);
+    expect((await tryLogin(app, 'kossi', 'secret123', '10.0.0.10')).statusCode).toBe(200);
+  });
+
+  it('a new password must have at least 8 characters', async () => {
+    const app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    const cookie = await login(app, 'kossi');
+    const r = await app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie }, payload: { old: 'secret123', password: 'abc1234' } });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+  });
+});

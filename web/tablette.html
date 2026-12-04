@@ -528,7 +528,7 @@ button{-webkit-tap-highlight-color:transparent}
                         <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nouveau mot de passe</span><input type="password" value="{{ pw1 }}" onChange="{{ onPw1 }}" style="height:54px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:17px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
                         <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Confirmer le nouveau mot de passe</span><input type="password" value="{{ pw2 }}" onChange="{{ onPw2 }}" style="height:54px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:17px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
                         <div style="display:flex;flex-direction:column;gap:6px;font-size:13.5px">
-                          <span style="display:flex;align-items:center;gap:7px;color:{{ r1Color }}"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ r1Icon }}</span>Au moins 6 caractères</span>
+                          <span style="display:flex;align-items:center;gap:7px;color:{{ r1Color }}"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ r1Icon }}</span>Au moins 8 caractères</span>
                           <span style="display:flex;align-items:center;gap:7px;color:{{ r2Color }}"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ r2Icon }}</span>Les deux nouveaux mots de passe sont identiques</span>
                         </div>
                         <sc-if value="{{ pwHasErr }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ pwErr }}</div></sc-if>
@@ -1306,7 +1306,7 @@ class Component extends DCLogic {
   savePw() {
     const s = this.state;
     if (!s.pw0) return this.setState({ pwErr: 'Saisissez votre mot de passe actuel.' });
-    if ((s.pw1 || '').length < 6) return this.setState({ pwErr: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' });
+    if ((s.pw1 || '').length < 8) return this.setState({ pwErr: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
     if (s.pw1 !== s.pw2) return this.setState({ pwErr: 'Les deux nouveaux mots de passe ne correspondent pas.' });
     if (s.pw1 === s.pw0) return this.setState({ pwErr: 'Choisissez un mot de passe différent de l’actuel.' });
     window.AVBus.call('POST', '/api/auth/password', { old: s.pw0, password: s.pw1 }).then(r => {
@@ -1360,7 +1360,7 @@ class Component extends DCLogic {
         hNext: h.sched.next.map(n => ({ day: this.dayName(n.day), time: this.hm(n.start) + ' – ' + this.hm(n.end), zone: n.zone })) });
     }
     if (tab === 'account') {
-      const ok1 = (s.pw1 || '').length >= 6, ok2 = !!s.pw1 && s.pw1 === s.pw2;
+      const ok1 = (s.pw1 || '').length >= 8, ok2 = !!s.pw1 && s.pw1 === s.pw2;
       Object.assign(v, { pw0: s.pw0 || '', pw1: s.pw1 || '', pw2: s.pw2 || '', onPw0: e => this.setState({ pw0: e.target.value, pwErr: '' }), onPw1: e => this.setState({ pw1: e.target.value, pwErr: '' }), onPw2: e => this.setState({ pw2: e.target.value, pwErr: '' }),
         pwErr: s.pwErr || '', pwHasErr: !!s.pwErr, pwSave: () => this.savePw(),
         r1Icon: ok1 ? 'check_circle' : 'radio_button_unchecked', r1Color: ok1 ? '#17714A' : '#8E918D', r2Icon: ok2 ? 'check_circle' : 'radio_button_unchecked', r2Color: ok2 ? '#17714A' : '#8E918D' });

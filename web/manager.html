@@ -744,8 +744,9 @@ class Component extends DCLogic {
     this.setState({ shared: s2, ordSel: ok ? to : this.state.ordSel, os: {} });
     if (ok) this.showToast('Table ' + tid + ' déplacée vers ' + to + ' · cuisine, bar, tablette et caisse à jour');
   }
-  genPw() { const w = ['bissap', 'baobab', 'koliko', 'akpan', 'ademe', 'gboma', 'tilapia', 'sodabi']; return w[Math.floor(Math.random() * w.length)] + (10 + Math.floor(Math.random() * 90)); }
-  genPin() { return String(1000 + Math.floor(Math.random() * 9000)); }
+  rnd(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+  genPw() { const w = ['bissap', 'baobab', 'koliko', 'akpan', 'ademe', 'gboma', 'tilapia', 'sodabi', 'fufu', 'piron', 'kluiklui', 'ablo', 'yovo', 'mango', 'gari', 'agouti']; return w[this.rnd(16)] + '-' + w[this.rnd(16)] + '-' + String(this.rnd(10000)).padStart(4, '0'); }
+  genPin() { return String(1000 + this.rnd(9000)); }
   userFor(name, selfId) {
     const p = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').trim().split(/\s+/); if (!p[0]) return '';
     const base = p[0] + (p[1] ? '.' + p[1][0] : ''); let u = base, n = 2;

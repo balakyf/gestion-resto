@@ -1,6 +1,6 @@
 import { HttpError, has, type Rule } from './types.js';
 import { forbid } from './basic.js';
-import { hashSecret, publicRecord } from '../auth.js';
+import { hashSecret, publicRecord, MIN_PASSWORD } from '../auth.js';
 
 export const staffRule: Rule = {
   prefix: 'staff:',
@@ -13,6 +13,7 @@ export const staffRule: Rule = {
     if (after === undefined) throw new HttpError(403, 'Un compte ne se supprime pas : suspendez-le');
     if (!after || !String(after.name || '').trim() || !String(after.user || '').trim()) throw new HttpError(400, 'Nom et identifiant obligatoires');
     if (after.id && after.id !== key.slice(6)) throw new HttpError(400, 'Compte invalide');
+    if (after.pw && String(after.pw).length < MIN_PASSWORD) throw new HttpError(400, 'Le mot de passe doit contenir au moins ' + MIN_PASSWORD + ' caractères');
   },
   async save(ctx, key, v, before) {
     const id = key.slice(6), username = String(v.user).trim().toLowerCase();

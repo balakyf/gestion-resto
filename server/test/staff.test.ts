@@ -50,6 +50,12 @@ describe('staff accounts', () => {
     expect(l.statusCode).toBe(403);
   });
 
+  it('an account password must have at least 8 characters', async () => {
+    const r = await post(app, manager, cs({ 'staff:mnew': rec({ pw: 'bleu12' }) }, { 'staff:mnew': null }));
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('Le mot de passe doit contenir au moins 8 caractères');
+  });
+
   it('resetting the password replaces the old one', async () => {
     const s = await state(app, manager);
     const k = s.data.staff.find((x: any) => x.id === 'kossi');
