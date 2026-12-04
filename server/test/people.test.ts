@@ -132,6 +132,8 @@ describe('team, suppliers and customers', () => {
 
   it('a paid payroll becomes an expense and takes the staff tab, when those modules are installed', async () => {
     await pool.query(`UPDATE staff SET record = record || '{"base": 26000}'::jsonb WHERE id = 'kossi'`);
+    // the real tables come from the expenses and tabs migrations once merged: create stand-ins only when missing
+    const had = (await pool.query(`SELECT to_regclass('public.expenses') IS NOT NULL AS e, to_regclass('public.tab_entries') IS NOT NULL AS t`)).rows[0];
     await pool.query(`CREATE TABLE IF NOT EXISTS expenses (id text PRIMARY KEY, day date, cat text, label text, amount int, src text, who text, staff_id text, status text, ref text)`);
     await pool.query(`CREATE TABLE IF NOT EXISTS tab_entries (id bigserial PRIMARY KEY, tab_id text NOT NULL, kind text NOT NULL, amount int NOT NULL, payment_id text, shift_id int, method text, ref text, who text, staff_id text, note text, at timestamptz DEFAULT now())`);
     try {
@@ -140,12 +142,13 @@ describe('team, suppliers and customers', () => {
       const p = await ok(manager, '/api/team/pay?month=2026-10');
       expect(p.rows[0]).toMatchObject({ gross: 26000, tab: 2500, net: 23500 });
       await ok(manager, '/api/team/pay/close', { month: '2026-10', src: 'caisse' });
-      const e = await pool.query(`SELECT cat, amount, src, ref FROM expenses`);
+      const e = await pool.query(`SELECT cat, amount, src, ref FROM expenses WHERE ref = 'paie:2026-10'`);
       expect(e.rows).toEqual([{ cat: 'salaires', amount: 23500, src: 'caisse', ref: 'paie:2026-10' }]);
-      const t = await pool.query(`SELECT kind, amount, method FROM tab_entries WHERE kind = 'deduction'`);
+      const t = await pool.query(`SELECT kind, amount, method FROM tab_entries WHERE kind = 'deduction' AND tab_id = 'staff:kossi'`);
       expect(t.rows).toEqual([{ kind: 'deduction', amount: 2500, method: 'payroll' }]);
     } finally {
-      await pool.query('DROP TABLE expenses; DROP TABLE tab_entries');
+      if (had.e) await pool.query(`DELETE FROM expenses WHERE ref = 'paie:2026-10'`); else await pool.query('DROP TABLE expenses');
+      if (had.t) await pool.query(`DELETE FROM tab_entries WHERE tab_id = 'staff:kossi'`); else await pool.query('DROP TABLE tab_entries');
     }
   });
 
