@@ -38,10 +38,10 @@ function rowToArt(r: any): Article {
   return { ...r.record, id: r.id, active: r.active, qty: { mag: Number(r.qty_mag), bar: Number(r.qty_bar), cui: Number(r.qty_cui) } };
 }
 
-/** locks articles in id order, as sales do, so two transactions never wait on each other */
+/** locks articles one by one in the order sales use (JavaScript's sort, whatever the database collation),
+ *  so two transactions never wait on each other */
 async function lockAll(c: Client, ids: string[]): Promise<void> {
-  const u = [...new Set(ids.map(String))].sort();
-  if (u.length) await c.query('SELECT id FROM stock_articles WHERE id = ANY($1) ORDER BY id FOR UPDATE', [u]);
+  for (const id of [...new Set(ids.map(String))].sort()) await c.query('SELECT 1 FROM stock_articles WHERE id = $1 FOR UPDATE', [id]);
 }
 
 async function lockArt(c: Client, id: string): Promise<Article | null> {

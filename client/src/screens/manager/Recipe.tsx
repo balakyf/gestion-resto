@@ -14,7 +14,7 @@ export const rowsToIngs = (rows: RecipeRow[] | undefined): Ing[] => (rows || [])
 export const ingsToRows = (ings: Ing[] | undefined): RecipeRow[] => (ings || []).map(([art, q]) => ({ art, q: String(q).replace('.', ',') }));
 
 export function RecipeEditor({ variants, base, value, onChange, dest }: { variants: { key: string; label: string; price: number }[] | null; base: number; value: RecipeDraft; onChange: (v: RecipeDraft) => void; dest: Dest }) {
-  const { data } = useStock();
+  const { data, error } = useStock();
   const arts = data?.arts || [];
   const blocks: [string, string, number][] = variants ? variants.map((v, i) => [v.key, v.label || 'Choix ' + (i + 1), v.price || 0]) : [['base', 'Pour une vente', base]];
   const where = dest === 'bar' ? 'du bar' : 'de la cuisine';
@@ -23,7 +23,7 @@ export function RecipeEditor({ variants, base, value, onChange, dest }: { varian
   return (
     <div className="dish-groups recipe">
       <div className="kv"><span className="section-label">Fiche technique · stock</span><span className="faint small">Sort du stock {where} quand c’est prêt</span></div>
-      {!data && <span className="faint small">Chargement du stock…</span>}
+      {!data && <span className="faint small">{error || 'Chargement du stock…'}</span>}
       {data && !arts.some(a => a.active) && (
         <div className="recipe-empty"><Icon name="inventory_2" /><span>Créez d’abord vos articles dans <b>Stock</b> (bières, poulets, spiritueux…) : vous pourrez ensuite dire ici ce que chaque vente consomme.</span></div>
       )}

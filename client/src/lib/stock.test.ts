@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { entryValue, qtyText, readRecipe, recipeCost, type Article } from './stock';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { EARLIER_DONE, NO_ANSWER, entryValue, newRid, qtyText, readRecipe, recipeCost, stockPost, type Article } from './stock';
 
 const pils = { unit: 'btl', buy: { unit: 'casier', n: 12 }, use: null };
 const jw = { unit: 'btl', buy: null, use: { unit: 'cl' as const, n: 70 } };
@@ -28,5 +28,48 @@ describe('stock quantities', () => {
     expect(r.v).toEqual({ Grand: [['jw', 4]] });
     const arts = [{ id: 'jw', cost: 28000, use: { unit: 'cl', n: 70 } }, { id: 'a', cost: 100, use: null }] as unknown as Article[];
     expect(recipeCost([['jw', 4], ['a', 2]], arts)).toBe(1600 + 200);
+  });
+});
+
+describe('stock writes after a lost answer', () => {
+  // a server that records each request id once, and a network that can drop the answer after the server acted
+  let applied: Map<string, unknown>, recorded: unknown[], drop: boolean;
+  beforeEach(() => {
+    applied = new Map(); recorded = []; drop = false;
+    vi.stubGlobal('fetch', async (_url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) => {
+      const res = (data: unknown) => ({ status: 200, json: async () => data });
+      if (init.method !== 'POST') return res({ articles: [], moves: [], transfers: [], counts: [] });
+      const rid = init.headers!['x-request-id'];
+      if (!applied.has(rid)) { recorded.push(JSON.parse(init.body!)); applied.set(rid, { ok: true, n: recorded.length }); }
+      if (drop) { drop = false; throw new TypeError('network'); }
+      return res(applied.get(rid));
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('sent again unchanged, it is recorded once', async () => {
+    const rid = newRid();
+    drop = true;
+    expect(await stockPost('/moves', { qty: 12 }, rid)).toEqual({ ok: false, error: NO_ANSWER });
+    expect(await stockPost('/moves', { qty: 12 }, rid)).toMatchObject({ ok: true });
+    expect(recorded).toEqual([{ qty: 12 }]);
+  });
+
+  it('the sheet closed and opened again: the lost write is settled first, the new one held back', async () => {
+    drop = true;
+    expect((await stockPost('/moves', { qty: 12 }, newRid())).ok).toBe(false);
+    expect(await stockPost('/moves', { qty: 12 }, newRid())).toEqual({ ok: false, error: EARLIER_DONE });
+    expect(recorded).toEqual([{ qty: 12 }]);
+  });
+
+  it('the quantity changed before trying again: no success is shown for a quantity the server did not take', async () => {
+    const rid = newRid();
+    drop = true;
+    expect((await stockPost('/moves', { qty: 12 }, rid)).ok).toBe(false);
+    expect(await stockPost('/moves', { qty: 10 }, rid)).toEqual({ ok: false, error: EARLIER_DONE });
+    expect(recorded).toEqual([{ qty: 12 }]);
+    // sent once more after checking: a new action, recorded as typed
+    expect(await stockPost('/moves', { qty: 10 }, rid)).toMatchObject({ ok: true });
+    expect(recorded).toEqual([{ qty: 12 }, { qty: 10 }]);
   });
 });

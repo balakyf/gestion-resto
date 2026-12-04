@@ -128,17 +128,63 @@ export function useStock(): Snap {
 
 export const newRid = (): string => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
-/** POST to the stock API; reloads the stock when it worked. `rid` names the action: sent again after a lost
- *  answer, the server recognises it and records nothing twice. */
-export async function stockPost(path: string, body: unknown, rid: string): Promise<{ ok: true; data: any } | { ok: false; error: string }> {
+/** a write that got no answer: it may or may not be recorded, so it is sent again, as it was, before any other */
+export type Unsure = { key: string; path: string; body: string };
+const UNSURE = 'av-stock-unsure';
+const readUnsure = (): Unsure[] => { try { const v = JSON.parse(localStorage.getItem(UNSURE) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const writeUnsure = (l: Unsure[]) => { try { if (l.length) localStorage.setItem(UNSURE, JSON.stringify(l)); else localStorage.removeItem(UNSURE); } catch { /* private mode */ } };
+let unsure: Unsure[] = typeof localStorage === 'undefined' ? [] : readUnsure();
+const keep = (l: Unsure[]) => { unsure = l; writeUnsure(l); };
+
+/** FNV-1a, enough to tell two payloads apart */
+function hash(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+
+/** no answer, or the proxy gave up waiting: the server may have recorded it */
+const lost = (status: number) => status === 0 || status === 502 || status === 503 || status === 504;
+
+async function send(u: Unsure): Promise<{ status: number; data: any }> {
   let status = 0, data: any = null;
   try {
-    const r = await fetch('/api/stock' + path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-request-id': rid }, body: JSON.stringify(body ?? {}) });
+    const r = await fetch('/api/stock' + u.path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-request-id': u.key }, body: u.body });
     status = r.status;
     try { data = await r.json(); } catch { /* empty */ }
   } catch { /* network */ }
-  if (status === 200) { await reloadStock(); return { ok: true, data }; }
-  return { ok: false, error: status === 0 ? 'Pas de réponse du serveur : vérifiez le réseau et réessayez, ce ne sera pas enregistré deux fois.' : (data && data.error) || 'Erreur du serveur' };
+  return { status, data };
+}
+
+export const NO_ANSWER = 'Pas de réponse du serveur : vérifiez le réseau et réessayez, ce ne sera pas enregistré deux fois.';
+export const EARLIER_DONE = 'Une saisie restée sans réponse vient d’être enregistrée. Vérifiez le stock avant de refaire celle-ci.';
+export const EARLIER_WAITING = 'Une saisie précédente attend encore la réponse du serveur : vérifiez le réseau et réessayez.';
+
+/**
+ * POST to the stock API; reloads the stock when it worked. `rid` names the action, and the request id sent
+ * also names the payload: sent again unchanged after a lost answer, the server recognises it and records
+ * nothing twice; changed, it is a new action. A write that got no answer is kept (across reloads too) and
+ * sent again, unchanged, before any other: if it turns out recorded, the new one is held back for a check.
+ */
+export async function stockPost(path: string, body: unknown, rid: string): Promise<{ ok: true; data: any } | { ok: false; error: string }> {
+  const json = JSON.stringify(body ?? {});
+  const me: Unsure = { key: (rid.slice(0, 40) + '.' + hash(path + '\u0000' + json)).slice(0, 80), path, body: json };
+  let earlier = false;
+  for (const u of unsure.filter(x => x.key !== me.key)) {
+    const r = await send(u);
+    if (lost(r.status)) return { ok: false, error: EARLIER_WAITING };
+    keep(unsure.filter(x => x.key !== u.key));
+    if (r.status === 200) earlier = true;
+  }
+  if (earlier) { await reloadStock(); return { ok: false, error: EARLIER_DONE }; }
+  const r = await send(me);
+  if (lost(r.status)) {
+    if (!unsure.some(x => x.key === me.key)) keep(unsure.concat(me));
+    return { ok: false, error: NO_ANSWER };
+  }
+  keep(unsure.filter(x => x.key !== me.key));
+  if (r.status === 200) { await reloadStock(); return { ok: true, data: r.data }; }
+  return { ok: false, error: (r.data && r.data.error) || 'Erreur du serveur' };
 }
 
 /** movements matching a filter, reloaded whenever the stock changes */
