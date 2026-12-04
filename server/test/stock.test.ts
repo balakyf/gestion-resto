@@ -93,6 +93,25 @@ describe('stock', () => {
     expect(gap).toMatchObject({ art: pils, qty: -1 });
   });
 
+  it('a transfer locks its articles in the order sales use, whatever order its lines are in', async () => {
+    const [lo, hi] = [await mkArt({ name: 'Pils 65 cl', init: { mag: 48 } }), await mkArt({ name: 'Coca 33 cl', init: { mag: 48 } })].sort();
+    expect((await call(keeper, '/api/stock/transfers', { to: 'bar', lines: [{ art: hi, qty: 6 }, { art: lo, qty: 6 }] })).statusCode).toBe(200);
+    // a sale in progress holds the first article and is about to take the second
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT 1 FROM stock_articles WHERE id = $1 FOR UPDATE', [lo]);
+      const send = call(keeper, '/api/stock/transfers/TR-001/send', {});
+      await new Promise(r => setTimeout(r, 300));
+      // the transfer waits on the first article without holding the second, so the sale goes on
+      await c.query("SET LOCAL lock_timeout = '3s'");
+      await c.query('SELECT 1 FROM stock_articles WHERE id = $1 FOR UPDATE', [hi]);
+      await c.query('COMMIT');
+      expect((await send).statusCode).toBe(200);
+    } finally { c.release(); }
+    expect((await art(hi)).qty.mag).toBe(42);
+  });
+
   it('a retry with the same request id is recorded once', async () => {
     const id = await mkArt({ name: 'Flag 65 cl' });
     const rec = () => app.inject({ method: 'POST', url: '/api/stock/moves', headers: { cookie: keeper, 'x-request-id': 'rq-1' }, payload: { dir: 'in', why: 'reception', loc: 'mag', art: id, qty: 24 } });
