@@ -1,0 +1,5 @@
+# HTTPS certificate from Let's Encrypt for $DOMAIN, then everything (pages, API, live WebSocket) to the app.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:3000
+}

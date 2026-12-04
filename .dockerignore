@@ -1,0 +1,10 @@
+.git
+.superpowers
+**/node_modules
+server/dist
+web/vendor
+e2e
+docs
+deploy/.env
+deploy/backups
+Restaurant Management System Design

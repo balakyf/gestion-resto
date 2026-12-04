@@ -28,7 +28,9 @@ export function cli(script, args = []) {
 }
 let proc = null;
 export async function startServer() {
-  proc = spawn(tsx, [path.join(server, 'src/index.ts')], { env, cwd: server, stdio: ['ignore', 'pipe', 'pipe'] });
+  // E2E_BUILT=1 runs the compiled server (npm run build), as in production
+  const cmd = process.env.E2E_BUILT ? ['node', [path.join(server, 'dist/src/index.js')]] : [tsx, [path.join(server, 'src/index.ts')]];
+  proc = spawn(cmd[0], cmd[1], { env, cwd: server, stdio: ['ignore', 'pipe', 'pipe'] });
   proc.stderr.on('data', d => process.stderr.write('[server] ' + d));
   for (let i = 0; i < 100; i++) {
     try { const r = await fetch(BASE + '/api/health'); if (r.ok) return; } catch {}

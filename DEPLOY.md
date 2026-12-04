@@ -1,0 +1,115 @@
+# Deploying Au Village
+
+One VPS runs everything: the database (PostgreSQL 16), the app (API + all screens) and Caddy, which gets the HTTPS certificate. Staff devices only need a browser and the restaurant's internet connection.
+
+The screens need the internet to reach the server. If the connection drops for a moment, a red banner appears and what staff typed is kept on the device and sent when the connection is back. A long outage stops the service, so a 4G backup router is worth having.
+
+## 1. What you need
+
+- A VPS with Ubuntu 24.04 (or any Linux with Docker), 1 vCPU and 2 GB RAM are enough, with ports 80 and 443 open.
+- A domain name, for example `caisse.auvillage.tg`, with a DNS **A record** pointing to the VPS's IP address. Wait until `ping caisse.auvillage.tg` answers with that IP before starting, or the certificate can't be issued.
+- Docker on the VPS: `curl -fsSL https://get.docker.com | sh`
+
+## 2. Install
+
+```sh
+git clone https://github.com/balakyf/gestion-resto.git
+cd gestion-resto/deploy
+cp .env.example .env
+nano .env            # DOMAIN=your domain, DB_PASSWORD=$(openssl rand -hex 16)
+docker compose up -d --build
+docker compose ps    # app, db and caddy should be "running" (app "healthy" after ~20 s)
+```
+
+Open `https://YOUR-DOMAIN/api/health`: it should show `{"ok":true}`.
+
+## 3. Create the first manager account
+
+```sh
+docker compose exec app node dist/src/cli/create-manager.js jack.m 'a-strong-password' Jack Mensah
+```
+
+The username goes first, then a password of 8 characters or more, then the first and last name. This account can open every screen. Create the other accounts from the back-office.
+
+## 4. Enter the restaurant's data (back-office)
+
+Open `https://YOUR-DOMAIN/manager` and sign in with the manager account, then fill in, in this order:
+
+1. **Établissement**: name, address, phone, NIF, RCCM and the footer line. They are printed on every ticket and VAT invoice.
+2. **Salle**: create the zones (Esplanade, Terrasse, Paillote…), then their tables with the number of seats.
+3. **Carte & prix**: categories first (each one is sent to the kitchen or the bar), then dishes and drinks with their options. A group marked "Fixe le prix" sets the price per choice (Petit / Grand…).
+4. **Équipe & comptes**: one account per person. Pick the role, and the screens and rights it needs. The temporary password is shown once: give it to the person, who can change it on the tablet (Mon profil › Compte). "Suspendre le compte" signs the person out of every device at once.
+
+## 5. Set up each device
+
+| Device | Address | Signs in with |
+| --- | --- | --- |
+| Waiter tablets | `https://YOUR-DOMAIN/tablette` | each waiter's account. "Verrouiller" hands the tablet to the next waiter. |
+| Kitchen screen | `https://YOUR-DOMAIN/cuisine` | a kitchen account |
+| Bar screen | `https://YOUR-DOMAIN/bar` | a bar account |
+| Cashier | `https://YOUR-DOMAIN/caisse` | the cashier's account |
+| Manager | `https://YOUR-DOMAIN/manager` | a manager account |
+
+- Tablets (Android): open the address in Chrome, then menu › "Add to home screen". It opens full screen from the icon.
+- Kitchen and bar TVs or PCs: open the address in Chrome and press F11 for full screen. The screen scales to fill any size.
+- Sessions last 90 days on a device, so each screen is signed in once.
+
+### Cashier printing (80 mm thermal printer)
+
+1. Install the printer's driver on the cashier PC and make it the **default printer**, with 80 mm paper and no margins.
+2. Start Chrome with silent printing so tickets print without a dialog. On Windows, make a desktop shortcut with this target:
+
+   ```
+   "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --kiosk-printing https://YOUR-DOMAIN/caisse
+   ```
+
+   Close every other Chrome window before using the shortcut, or the options are ignored. Without `--kiosk-printing` the print dialog appears: pick the thermal printer, set margins to "None" and print.
+3. The ticket prints by itself after each payment, "Réimprimer" prints a copy, and closing the till prints the Z report.
+
+Each service: the cashier opens the till with the float ("Ouvrir la caisse"), and at the end counts the drawer note by note in "Clôturer la caisse". The gap is shown to the manager on the dashboard.
+
+## 6. Backups
+
+`deploy/backup.sh` saves the database to `deploy/backups/` and keeps 14 days. Run it every night at 4 AM:
+
+```sh
+crontab -e
+# add this line (adapt the path):
+0 4 * * * /root/gestion-resto/deploy/backup.sh >> /root/gestion-resto/deploy/backups/backup.log 2>&1
+```
+
+Copy the backups off the VPS from time to time (for example `scp` to a laptop), since a backup on the same server doesn't help if the server is lost.
+
+To restore a backup (this replaces the current data):
+
+```sh
+cd gestion-resto/deploy
+gunzip -c backups/auvillage-20261206-0400.sql.gz | docker compose exec -T db psql -U auvillage auvillage
+docker compose restart app
+```
+
+## 7. Updating
+
+Outside service hours:
+
+```sh
+cd gestion-resto
+git pull
+cd deploy && docker compose up -d --build
+```
+
+The app is down for about a minute. Database changes are applied automatically on start. Screens reconnect by themselves.
+
+## 8. When something goes wrong
+
+- `docker compose logs -f app` shows the app's log, `docker compose logs caddy` the certificate log.
+- "Le serveur ne répond pas" on a screen: check the restaurant's internet first, then `docker compose ps` on the VPS.
+- A forgotten password: the manager opens the person in Équipe & comptes and clicks "Nouveau mot de passe".
+- A forgotten manager password: create another manager account with the command in step 3.
+
+## For developers
+
+- `server/`: Node 22, Fastify, PostgreSQL. `npm test` runs the API tests against a local database (`DATABASE_URL`, default `postgres://postgres@127.0.0.1:5433/av_test`).
+- `web/`: the screens, served by the app. `npm run vendor` (in `server/`) copies React, Babel and the fonts into `web/vendor` so no device loads anything from the internet.
+- `e2e/`: browser tests of a whole service (`node e2e/service.mjs`, `E2E_BUILT=1` to test the compiled server).
+- `npm run seed-demo` fills a **test** database with the prototype's menu, floor and staff (password `demo1234`). Never run it on the real server.
