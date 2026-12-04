@@ -20,7 +20,7 @@ export function Carte() {
   return (
     <div className="carte">
       <aside className="card carte-cats">
-        <div className="carte-cats-head"><span className="section-label">Catégories</span><Btn variant="soft" size="sm" icon="add" onClick={() => setCat({ id: null })}>Nouvelle catégorie</Btn></div>
+        <div className="carte-cats-head"><span className="section-label">Catégories</span><span className="faint small tnum">{cats.length}</span></div>
         {(['cuisine', 'bar'] as Dest[]).map(d => {
           const cs = cats.filter(c => (c.dest === 'bar' ? 'bar' : 'cuisine') === d);
           return (
@@ -31,10 +31,11 @@ export function Carte() {
                   <span className="grow ellipsis">{c.name}</span><span className="faint tnum">{items.filter(i => i.cat === c.id).length}</span>
                 </button>
               ))}
-              {!cs.length && <span className="faint small carte-none">Aucune catégorie</span>}
+              {!cs.length && <span className="faint small carte-none">Aucune catégorie {d === 'bar' ? 'au bar' : 'en cuisine'}</span>}
             </div>
           );
         })}
+        <button type="button" className="carte-add" onClick={() => setCat({ id: null })}><Icon name="add" />Nouvelle catégorie</button>
       </aside>
       <section className="carte-main">
         {sel ? (
@@ -56,7 +57,7 @@ export function Carte() {
                   const vg = it.groups.find(g => g.variant), price = vg ? Math.min(...vg.choices.map(c => c[1])) : it.price, off = it.active === false;
                   return (
                     <button key={it.id} type="button" className={cx('dish', off && 'off')} onClick={() => setDish({ id: it.id })}>
-                      <span className="dish-photo" style={it.photo ? { backgroundImage: 'url("' + it.photo + '")' } : undefined}>{!it.photo && <Icon name={cu ? 'restaurant' : 'local_bar'} />}</span>
+                      <span className={cx('dish-photo', !it.photo && (cu ? 'ph cui' : 'ph bar'))} style={it.photo ? { backgroundImage: 'url("' + it.photo + '")' } : undefined}>{!it.photo && <span className="dish-ph-ic"><Icon name={cu ? 'restaurant' : 'local_bar'} /></span>}</span>
                       <span className="dish-body">
                         <b className="ellipsis">{it.name}</b>
                         <span className="muted small ellipsis">{it.groups.length ? it.groups.map(g => g.label + ' (' + g.choices.length + ')').join(' · ') : 'Sans option'}</span>
@@ -69,10 +70,10 @@ export function Carte() {
                   );
                 })}
               </div>
-            ) : <div className="card"><Empty icon="restaurant_menu">Aucun article dans cette catégorie.</Empty></div>}
+            ) : <div className="card"><Empty icon="restaurant_menu" title="Aucun article dans cette catégorie" action={<Btn variant="primary" size="md" icon="add" onClick={() => setDish({ id: null })}>Ajouter le premier article</Btn>}>Ajoutez un plat ou une boisson : il apparaît tout de suite sur les tablettes.</Empty></div>}
           </>
         ) : (
-          <div className="card"><Empty icon="restaurant_menu">Commencez par créer une catégorie, par exemple « Grillades » en cuisine ou « Bières » au bar.</Empty></div>
+          <div className="card"><Empty icon="restaurant_menu" title="Votre carte est vide" action={<Btn variant="primary" size="md" icon="add" onClick={() => setCat({ id: null })}>Créer une catégorie</Btn>}>Commencez par une catégorie, par exemple « Grillades » en cuisine ou « Bières » au bar, puis ajoutez-y vos plats et boissons.</Empty></div>
         )}
       </section>
       {dish && <DishSheet id={dish.id} defaultCat={sel?.id || cats[0]?.id || ''} onClose={() => setDish(null)} onSaved={c => setCcat(c)} />}

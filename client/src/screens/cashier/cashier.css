@@ -33,10 +33,10 @@
 .cash-list-body:has(.cash-row.paid) { gap: 8px; }
 .cash-row {
   width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface);
-  text-align: left; cursor: pointer; transition: border-color .12s, background .12s;
+  text-align: left; cursor: pointer; transition: border-color .12s, background .12s, box-shadow .12s; box-shadow: var(--shadow-xs);
 }
 .cash-row:hover { border-color: var(--line-2); background: var(--soft-3); }
-.cash-row.on { border: 2px solid var(--bill); padding: 11px 13px; background: var(--bill-soft); }
+.cash-row.on { border: 2px solid var(--bill); padding: 11px 13px; background: var(--bill-soft); box-shadow: 0 6px 16px -8px rgba(91, 61, 196, .35); }
 .cash-row .lab { min-width: 52px; height: 44px; padding: 0 8px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
 .cash-row .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cash-row b { font-size: 14.5px; font-weight: 600; }
@@ -67,9 +67,10 @@
 .cash-sums .total { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin-top: 4px; }
 .cash-sums .faint { font-size: 13px; text-align: right; }
 .cash-bill-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.cash-none { display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--canvas); color: var(--faint); font-size: 16px; grid-column: span 2; }
-.cash-none > div { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 0 20px; }
-.cash-none .ic { font-size: 40px; color: var(--ghost); }
+.cash-none { display: grid; place-content: center; justify-items: center; background: var(--canvas); grid-column: span 2; padding: 24px; }
+.cash-none .empty { font-size: 15px; }
+.cash-none .empty > .ic { width: 64px; height: 64px; font-size: 30px; background: var(--surface); box-shadow: var(--shadow-card); color: var(--muted); }
+.cash-none .empty-title { font-size: 18px; }
 
 /* payment */
 .cash-pay { min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; border-left: 1px solid var(--line); background: var(--surface); overflow-y: auto; }
@@ -94,7 +95,7 @@
 .cash-keys button:hover { background: #E8E5DF; }
 .cash-change { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 14px; font-size: 15px; font-weight: 500; }
 .cash-change b { font-size: 24px; font-weight: 700; }
-.cash-change.empty { background: var(--canvas); color: var(--faint); }
+.cash-change.blank { background: var(--canvas); color: var(--faint); }
 .cash-change.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .cash-change.bad { background: var(--bad-bg); color: var(--bad-ink); }
 .cash-doc button { height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }

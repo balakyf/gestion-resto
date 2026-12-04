@@ -11,6 +11,13 @@ const FIELDS: [keyof Settings, string, string, string?][] = [
   ['nif', 'NIF', 'NIF', 'Numéro d’identification fiscale'], ['rccm', 'RCCM', 'RCCM', 'Registre du commerce'], ['footer', 'Bas du ticket', 'Message en bas du ticket'],
 ];
 
+const GROUPS: { title: string; sub: string; keys: (keyof Settings)[] }[] = [
+  { title: 'Identité', sub: 'Le nom et les coordonnées en tête de chaque ticket.', keys: ['name', 'address', 'phone'] },
+  { title: 'Mentions légales', sub: 'Obligatoires sur les tickets de caisse au Togo.', keys: ['nif', 'rccm'] },
+  { title: 'Message', sub: 'Une phrase de remerciement en bas du ticket.', keys: ['footer'] },
+];
+const WIDE: (keyof Settings)[] = ['name', 'footer'];
+
 export function Etab() {
   const st = useAppState();
   const cur = st.settings || {};
@@ -32,10 +39,17 @@ export function Etab() {
   return (
     <div className="etab">
       <section className="card etab-form">
-        {FIELDS.map(([k, label, ph, hint]) => (
-          <Field key={k} label={label} hint={hint}>
-            <TextInput value={String(d[k] || '')} placeholder={ph} onChange={e => { setEdits({ ...edits, [k]: e.target.value }); setErr(''); }} />
-          </Field>
+        {GROUPS.map(g => (
+          <div key={g.title} className="etab-group">
+            <div className="etab-group-head"><h3>{g.title}</h3><span className="muted small">{g.sub}</span></div>
+            <div className="etab-grid">
+              {FIELDS.filter(([k]) => g.keys.includes(k)).map(([k, label, ph, hint]) => (
+                <Field key={k} label={label} hint={hint} className={WIDE.includes(k) ? 'wide' : undefined}>
+                  <TextInput value={String(d[k] || '')} placeholder={ph} onChange={e => { setEdits({ ...edits, [k]: e.target.value }); setErr(''); }} />
+                </Field>
+              ))}
+            </div>
+          </div>
         ))}
         {err && <ErrorLine>{err}</ErrorLine>}
         <div className="etab-foot">
@@ -45,7 +59,7 @@ export function Etab() {
         </div>
       </section>
       <aside className="etab-preview">
-        <span className="section-label">Aperçu du haut du ticket</span>
+        <span className="section-label">Aperçu du ticket</span>
         <div className="etab-paper">
           <b>{(d.name || 'Au Village').toUpperCase()}</b>
           {(d.address || d.phone) && <span>{[d.address, d.phone ? 'Tél. ' + d.phone : ''].filter(Boolean).join(' · ')}</span>}

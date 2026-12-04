@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { dateFr, fmt, hm, money, plural } from '../../lib/format';
-import { Avatar, Btn, ErrorLine, Field, Icon, PasswordInput, cx } from '../../ui/ui';
+import { Avatar, Btn, Empty, ErrorLine, Field, Icon, PasswordInput, cx } from '../../ui/ui';
 import { lock, type TabletScreen } from './Tablet';
 
 type Row = { key: string; table: string; zone: string; g: number; at: number; end?: number; live: boolean; bill: boolean; lines: { name: string; qty: number; unit: number; detail: string; status?: string; reason?: string; unavail?: boolean }[] };
@@ -82,7 +82,7 @@ export function Profile({ me, since, go }: { me: string; since: number; go: (s: 
                     </div>
                   );
                 })}
-                {!rows.length && <p className="empty">Aucune table pour l’instant.</p>}
+                {!rows.length && <Empty small icon="table_restaurant" title="Aucune table aujourd’hui">Vos tables du service et leurs ventes s’afficheront ici.</Empty>}
               </div>
             </>
           ) : <Account />}

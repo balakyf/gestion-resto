@@ -7,7 +7,7 @@ import { toast } from '../../lib/toast';
 import { hm, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
 import type { Dest, State } from '../../lib/types';
-import { Avatar, Clock, Icon, cx } from '../../ui/ui';
+import { Avatar, Clock, Empty, Icon, cx } from '../../ui/ui';
 import './kitchen.css';
 
 type Status = 'new' | 'prep' | 'ready';
@@ -48,7 +48,10 @@ export function tickets(st: State, station: Dest): Ticket[] {
 }
 
 const label = (t: Ticket) => (t.take ? 'Commande ' : 'Table ') + t.tid;
-const mmss = (secs: number) => String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+// under an hour: 07:42; from an hour on: 1 h 49 (a 109:18 is hard to read across a kitchen)
+const mmss = (secs: number) => secs >= 3600
+  ? Math.floor(secs / 3600) + ' h ' + String(Math.floor(secs / 60) % 60).padStart(2, '0')
+  : String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
 
 // ---- sound: a short two-tone chime when a ticket arrives ----
 let audio: AudioContext | null = null;
@@ -174,10 +177,10 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
 
   const outs = Object.entries(st.menu || {}).filter(([id, x]) => x && x.out && (x.station || refs.destOf(refs.byId[id]?.cat || '')) === dest);
 
-  const cols: { k: Status; title: string; sub: string; list: Ticket[]; empty: string }[] = [
-    { k: 'new', title: 'Nouveaux', sub: 'Touchez ce qui manque', list: nw, empty: 'Aucune nouvelle commande' },
-    { k: 'prep', title: 'En préparation', sub: 'Touchez un article pour le cocher', list: pr, empty: 'Rien en préparation' },
-    { k: 'ready', title: 'Prêts', sub: 'En attente du serveur', list: rd, empty: 'Rien en attente' },
+  const cols: { k: Status; title: string; sub: string; list: Ticket[]; empty: string; emptySub: string; icon: string }[] = [
+    { k: 'new', title: 'Nouveaux', sub: 'Touchez ce qui manque', list: nw, empty: 'Aucune nouvelle commande', emptySub: 'Les bons des serveurs arrivent ici avec un signal sonore.', icon: 'notifications' },
+    { k: 'prep', title: 'En préparation', sub: 'Touchez un article pour le cocher', list: pr, empty: 'Rien en préparation', emptySub: 'Acceptez un bon pour commencer.', icon: cu ? 'skillet' : 'local_bar' },
+    { k: 'ready', title: 'Prêts', sub: 'En attente du serveur', list: rd, empty: 'Rien en attente', emptySub: 'Les bons prêts restent ici jusqu’au service.', icon: 'room_service' },
   ];
 
   return (
@@ -234,7 +237,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
                       onAct={() => act(t)} />
                   ))}
                 </div>
-              ) : <p className="kds-empty">{c.empty}</p>}
+              ) : <div className="kds-empty"><Empty icon={c.icon} title={c.empty}>{c.emptySub}</Empty></div>}
             </div>
           </section>
         ))}
@@ -311,7 +314,7 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, onLine, onAct }: {
         <span className="grow faint tnum kds-meta">
           {isNew ? 'Envoyé à ' + hm(t.sentAt) + (nOff ? ' · ' + nOff + ' retiré' + (nOff > 1 ? 's' : '') : '')
             : isPrep ? 'Accepté à ' + hm(t.acceptedAt) + ' · ' + ticked + '/' + live.length + ' cochés'
-            : 'Prêt à ' + hm(t.readyAt) + ' · part quand le serveur marque « Servi »'}
+            : 'Prêt à ' + hm(t.readyAt)}
         </span>
         <button type="button" className={cx('kds-act', actCls)} onClick={onAct}>{actLabel}</button>
       </div>

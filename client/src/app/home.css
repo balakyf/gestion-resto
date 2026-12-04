@@ -1,14 +1,15 @@
-.home { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); }
-.home-card { width: 100%; max-width: 560px; background: var(--surface); border-radius: 22px; padding: 32px; box-shadow: var(--shadow); }
+.home { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(1200px 700px at 15% 0%, #2B4438 0%, transparent 60%), linear-gradient(160deg, #1D2D25, #101914); }
+.home-card { width: 100%; max-width: 560px; background: var(--surface); border-radius: 24px; padding: 34px; box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .06); }
 .home-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
 .home-brand .brand-mark { width: 52px; height: 52px; border-radius: 14px; font-size: 18px; }
 .home-brand h1 { font-size: 26px; letter-spacing: -.01em; }
 .home-brand p { color: var(--muted); }
 .home-list { display: flex; flex-direction: column; gap: 10px; }
-.home-list a { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1.5px solid var(--line-2); border-radius: 14px; text-decoration: none; transition: border-color .12s, background .12s; }
-.home-list a:hover { border-color: var(--ink); background: var(--soft-3); }
+.home-list a { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; text-decoration: none; box-shadow: var(--shadow-xs); transition: border-color .15s, background .15s, box-shadow .15s, transform .15s; }
+.home-list a:hover { border-color: var(--line-2); background: var(--soft-3); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+.home-list a:hover .home-ic { background: var(--ink); color: #FFFFFF; }
 .home-list b { display: block; font-size: 16.5px; font-weight: 600; }
 .home-list small { display: block; color: var(--faint); font-size: 13.5px; margin-top: 1px; }
-.home-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; }
+.home-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; flex: none; transition: background .15s, color .15s; }
 .home-path { font-size: 13px; color: var(--faint); }
 @media (max-width: 520px) { .home-card { padding: 22px 18px; } .home-path { display: none; } }

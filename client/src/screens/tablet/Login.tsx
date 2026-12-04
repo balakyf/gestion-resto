@@ -5,6 +5,7 @@ import { dateFr, hm } from '../../lib/format';
 import { Btn, ErrorLine, PasswordInput } from '../../ui/ui';
 import './tablet.css';
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 type Recent = { user: string; ini: string; short: string };
 const recentUsers = (): Recent[] => { try { return JSON.parse(localStorage.getItem('av-recent') || '[]'); } catch { return []; } };
 
@@ -29,7 +30,7 @@ export function TabletLogin() {
       <section className="tl-hero">
         <div className="tl-brand"><span className="tl-mark">AV</span><div><b>Au Village</b><small>Restaurant · Bar · Lounge</small></div></div>
         <div className="tl-time">
-          <span className="tl-date">{dateFr(now, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <span className="tl-date">{cap(dateFr(now, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>
           <span className="tl-clock tnum">{hm(now)}</span>
         </div>
         <span className="tl-forgot">Mot de passe oublié ? Adressez-vous au manager.</span>
@@ -53,7 +54,7 @@ export function TabletLogin() {
             <input className="input lg" value={lu} onChange={e => { setLu(e.target.value); setErr(''); }} onKeyDown={key} placeholder="ex. kossi.a" autoComplete="off" autoCapitalize="none" spellCheck={false} />
           </label>
           <label className="field">Mot de passe
-            <PasswordInput inputRef={pass} value={lp} onChange={v => { setLp(v); setErr(''); }} onKeyDown={key} placeholder="••••••" autoComplete="current-password" />
+            <PasswordInput inputRef={pass} value={lp} onChange={v => { setLp(v); setErr(''); }} onKeyDown={key} placeholder="Votre mot de passe" autoComplete="current-password" />
           </label>
           <ErrorLine>{err}</ErrorLine>
           <Btn variant="primary" size="xl" block onClick={go} disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</Btn>
