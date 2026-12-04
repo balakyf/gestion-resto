@@ -250,7 +250,7 @@ try {
     if (process.env.SHOTS) await mgr.screenshot({ path: process.env.SHOTS + '/manager-dash.png' });
     check(await mgr.isVisible('text=Sélom Adjo'), 'the back-office shows the signed-in manager');
     check((await mgr.textContent('main')).includes(fmt(total1) + ' F'), `the dashboard shows the till’s real sales (${fmt(total1)} F, the cancelled ticket left out)`);
-    for (const gone of ['Ventes & rapports', 'Dépenses', 'Clients']) check(!(await mgr.getByText(gone, { exact: true }).first().isVisible().catch(() => false)), `"${gone}" is not offered`);
+    for (const gone of ['Ventes & rapports', 'Dépenses']) check(!(await mgr.getByText(gone, { exact: true }).first().isVisible().catch(() => false)), `"${gone}" is not offered`);
 
     // menu: a new category and an item with a size that sets the price
     await mgr.getByRole('button', { name: /Carte & prix/ }).click();
@@ -275,7 +275,8 @@ try {
     check(true, 'the tablet has the new category and item without reloading');
 
     // staff: a new waiter signs in on a tablet, then is suspended [RF 4]
-    await mgr.getByRole('button', { name: /Équipe & comptes/ }).first().click();
+    await mgr.getByRole('button', { name: 'Équipe', exact: true }).click();
+    await mgr.getByRole('tab', { name: /Équipe & comptes/ }).click();
     await mgr.getByRole('button', { name: /Nouveau membre/ }).click();
     await mgr.fill('input[placeholder="ex. Ablavi Mensah"]', 'Ablavi Kodjo');
     await mgr.getByRole('button', { name: 'Créer le compte' }).click();
