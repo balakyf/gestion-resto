@@ -141,6 +141,38 @@ describe('stock', () => {
     expect((await stock()).transfers).toHaveLength(0);
   });
 
+  it('the kitchen and bar screens read only their own place and ask the store for what runs low, once at a time', async () => {
+    const pils = await mkArt({ name: 'Pils 65 cl', buy: { unit: 'casier', n: 12 }, init: { mag: 48, bar: 5 } });
+    await mkArt({ name: 'Coca 33 cl', cat: 'sucreries', cost: 350, init: { mag: 10, bar: 20 } });
+    const poulet = await mkArt({ name: 'Poulet', cat: 'viandes', unit: 'pièce', cost: 3000, min: { mag: 5, bar: 0, cui: 4 }, init: { mag: 10, cui: 1 } });
+    // each screen reads its own place: the bar its bar stock, the kitchen its kitchen stock
+    const b = (await call(bar, '/api/stock/station?loc=bar')).json();
+    expect(b.arts.find((a: any) => a.id === pils)).toMatchObject({ qty: 5, min: 12 });
+    expect((await call(bar, '/api/stock/station?loc=cui')).statusCode).toBe(403);
+    expect((await call(waiter, '/api/stock/station?loc=bar')).statusCode).toBe(403);
+    expect((await call(kitchen, '/api/stock/station?loc=cui')).json().arts.find((a: any) => a.id === poulet)).toMatchObject({ qty: 1, min: 4 });
+    // the bar asks: Pils is under its minimum (5 < 12), Coca is not; Pils comes by the crate
+    const r = await call(bar, '/api/stock/station/request', { loc: 'bar' });
+    expect(r.json()).toMatchObject({ id: 'TR-001', already: false, n: 1 });
+    const t = (await stock()).transfers[0];
+    expect(t).toMatchObject({ status: 'requested', to: 'bar', by: 'Edem T.', lines: [{ art: pils, ask: 24 }] });
+    // asked again before the store sends it: the same request
+    expect((await call(bar, '/api/stock/station/request', { loc: 'bar' })).json()).toMatchObject({ id: 'TR-001', already: true });
+    expect((await call(bar, '/api/stock/station')).json().transfers).toBeUndefined();
+    expect((await call(bar, '/api/stock/station?loc=bar')).json().transfers.map((x: any) => x.id)).toEqual(['TR-001']);
+    // the kitchen asks for its own: 2 × 4 − 1 = 7 pièces
+    expect((await call(kitchen, '/api/stock/station/request', { loc: 'cui' })).json()).toMatchObject({ id: 'TR-002', n: 1 });
+    expect((await stock()).transfers.find((x: any) => x.id === 'TR-002').lines).toEqual([{ art: poulet, ask: 7 }]);
+    expect((await call(kitchen, '/api/stock/station/request', { loc: 'bar' })).statusCode).toBe(403);
+  });
+
+  it('a station with nothing under its minimum has nothing to ask for', async () => {
+    await mkArt({ name: 'Pils 65 cl', init: { mag: 48, bar: 30 } });
+    const r = await call(bar, '/api/stock/station/request', { loc: 'bar' });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toContain('Aucun article');
+  });
+
   it('an inventory writes each gap as a movement and keeps its value', async () => {
     const pils = await mkArt({ name: 'Pils 65 cl', init: { bar: 30 } });
     const jw = await mkArt({ name: 'Johnnie Walker 70 cl', cat: 'spiritueux', cost: 28000, use: { unit: 'cl', n: 70 }, init: { bar: 2 } });

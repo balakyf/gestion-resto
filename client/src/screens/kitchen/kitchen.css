@@ -174,3 +174,39 @@
 .kds-head { order: -3; }
 .kds-outs { order: -2; }
 .kds-tabs { order: -1; }
+
+/* low stock at this station, and its request to the store */
+.kds-low { flex: none; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px var(--pad); background: var(--bad-bg); border-bottom: 1px solid var(--bad-line); }
+.kds-low.calm { background: var(--surface); border-bottom-color: var(--line); }
+.kds-low-ic { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--bad-ink); }
+.kds-low.calm .kds-low-ic { background: var(--soft); color: var(--ink-2); }
+.kds-low-text { display: flex; flex-direction: column; gap: 2px; }
+.kds-low-text b { color: #8E2A24; font-size: 16px; }
+.kds-low-text .ellipsis { color: #8E2A24; }
+.kds-low-coming { display: flex; align-items: center; gap: 6px; font-size: 14.5px; color: var(--ink-2); }
+.kds-low-asked { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--surface); font-size: 14.5px; font-weight: 600; color: var(--warn-ink); }
+.kds-low .btn { flex: none; background: var(--surface); }
+
+/* print one ticket */
+.kds-print { flex: none; width: 40px; height: 40px; border: 1.5px solid var(--line-2); border-radius: 12px; background: var(--surface); display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+.kds-print:hover { border-color: var(--ink); color: var(--ink); }
+.kds-print .ic { font-size: 21px; }
+
+/* stock under a line */
+.kds-line .kds-stock { font-size: 14px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.kds-line .kds-stock.low { color: var(--bad-ink); font-weight: 600; }
+
+/* sold out ahead of time */
+.kds-so-search { width: 220px; }
+.kds-so-cat { display: flex; flex-direction: column; gap: 8px; }
+.kds-so-cat h3 { font-size: 15px; font-weight: 600; color: var(--muted); }
+.kds-so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.kds-so-item {
+  min-height: 56px; padding: 8px 12px 8px 16px; border: 1.5px solid var(--line-2); border-radius: 14px; background: var(--surface); cursor: pointer;
+  display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; text-align: left;
+}
+.kds-so-state { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 10px; font-size: 13.5px; background: var(--ok-bg); color: var(--ok-ink); }
+.kds-so-state .ic { font-size: 18px; }
+.kds-so-item.out { border-color: var(--bad-line); background: var(--bad-bg); color: #8E2A24; }
+.kds-so-item.out .kds-so-state { background: var(--surface); color: var(--bad-ink); }
+@media (max-width: 900px) { .kds-low { flex-wrap: wrap; } .kds-so-search { width: 140px; } }

@@ -6,46 +6,14 @@ import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { hm, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
-import type { Dest, State } from '../../lib/types';
+import type { Dest } from '../../lib/types';
+import { autoPrintOn, markPrinted, printTickets, useAutoPrint } from '../../lib/ticketPrint';
+import { LowStockBar, PrintSheet, SoldOutSheet, StockNote, useLineStock, useStationStock, useTicketCtx } from './Tools';
 import { Avatar, Clock, Empty, Icon, cx } from '../../ui/ui';
 import './kitchen.css';
 
-type Status = 'new' | 'prep' | 'ready';
-interface TLine {
-  uid: string; id: string; name: string; qty: number; detail: string; note: string;
-  cancelled: boolean; unavail: boolean; req: boolean; mgrAdd: boolean; mgrEdit: boolean; sent: boolean; ready: boolean;
-}
-interface Ticket {
-  id: string; tid: string; status: Status; w: string | null; take: boolean; qr: boolean; cust: string;
-  sentAt: number; acceptedAt: number; readyAt: number; lines: TLine[];
-}
-
-/** the station's tickets, one per round of an order */
-export function tickets(st: State, station: Dest): Ticket[] {
-  const out: Ticket[] = [];
-  for (const [tid, o] of Object.entries(st.orders || {})) {
-    const groups: Record<string, typeof o.lines> = {};
-    for (const l of o.lines) {
-      if (l.dest !== station || l.status === 'draft' || l.status === 'served') continue;
-      (groups[l.round || 'r0'] ||= []).push(l);
-    }
-    for (const [k, all] of Object.entries(groups)) {
-      const live = all.filter(l => l.status !== 'cancelled');
-      if (!live.length) continue;
-      const status: Status = live.some(l => l.status === 'sent') ? 'new' : live.some(l => l.status !== 'ready') ? 'prep' : 'ready';
-      const sentAt = live[0].sentAt || o.at;
-      out.push({
-        id: tid + '|' + k, tid, status, w: o.w, take: o.kind === 'take' || o.kind === 'deliv', qr: live.some(l => !!l.qr), cust: o.cust ? o.cust.name : '',
-        sentAt, acceptedAt: live.map(l => l.acceptedAt).find(Boolean) || sentAt, readyAt: live.map(l => l.readyAt).find(Boolean) || Date.now(),
-        lines: all.map(l => ({
-          uid: l.uid, id: l.id, name: l.name, qty: l.qty, detail: l.detail || '', note: l.note || '', cancelled: l.status === 'cancelled', unavail: !!l.unavail,
-          req: l.status === 'cancelReq', mgrAdd: !!l.mgrAdd, mgrEdit: !!l.mgrEdit, sent: l.status === 'sent', ready: l.status === 'ready',
-        })),
-      });
-    }
-  }
-  return out;
-}
+import { tickets, type Status, type Ticket, type TLine } from '../../lib/tickets';
+export { tickets };
 
 const label = (t: Ticket) => (t.take ? 'Commande ' : 'Table ') + t.tid;
 // under an hour: 07:42; from an hour on: 1 h 49 (a 109:18 is hard to read across a kitchen)
@@ -82,6 +50,13 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   const [sound, setSound] = useState(() => localStorage.getItem('av-kds-sound') !== 'off');
   const [tab, setTab] = useState<Status>('new');
   const [flash, setFlash] = useState<Record<string, boolean>>({});
+  const [sheet, setSheet] = useState<'soldout' | 'print' | null>(null);
+  const [printOn, setPrintOn] = useState(() => autoPrintOn(dest, 'kds'));
+  const stock = useStationStock(cu ? 'cui' : 'bar');
+  const lineStock = useLineStock(stock.data);
+  const ticketCtx = useTicketCtx();
+  // bons imprimés: each new ticket comes out on this screen's printer while it is turned on
+  useAutoPrint(st, [dest], s => s === dest && printOn, ticketCtx);
 
   const all = useMemo(() => tickets(st, dest), [st, dest]);
   const by = (k: Status) => all.filter(t => t.status === k).sort((a, b) => a.sentAt - b.sentAt);
@@ -193,6 +168,12 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
         </div>
         <span className="kds-counts tnum">{plural(nw.length, 'nouveau', 'nouveaux')} · {pr.length} en préparation · {plural(rd.length, 'prêt', 'prêts')}</span>
         <div className="grow" />
+        <button type="button" className="kds-tool" onClick={() => setSheet('soldout')}>
+          <Icon name="remove_shopping_cart" /><span className="kds-tool-text">Épuisés</span>
+        </button>
+        <button type="button" className="kds-tool" onClick={() => setSheet('print')} aria-pressed={printOn}>
+          <Icon name={printOn ? 'print' : 'print_disabled'} /><span className="kds-tool-text">{printOn ? 'Bons imprimés' : 'Bons papier'}</span>
+        </button>
         <button type="button" className="kds-tool" onClick={toggleSound} aria-pressed={sound}>
           <Icon name={sound ? 'volume_up' : 'volume_off'} /><span className="kds-tool-text">{sound ? 'Son activé' : 'Son coupé'}</span>
         </button>
@@ -203,6 +184,8 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
         <button type="button" className="kds-tool icon-only" onClick={() => void logout()} title="Se déconnecter" aria-label="Se déconnecter"><Icon name="logout" /></button>
         <Clock now={now} className="kds-clock" />
       </header>
+
+      {stock.data && <LowStockBar data={stock.data} cu={cu} onAsked={stock.reload} />}
 
       {outs.length > 0 && (
         <div className="kds-outs">
@@ -229,7 +212,8 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
               {c.list.length ? (
                 <div className="kds-cards">
                   {c.list.map(t => (
-                    <TicketCard key={t.id} t={t} now={now} cu={cu} refs={refs} flash={!!flash[t.id]} done={done} unav={unav}
+                    <TicketCard key={t.id} t={t} now={now} cu={cu} refs={refs} flash={!!flash[t.id]} done={done} unav={unav} lineStock={lineStock}
+                      onPrint={() => { printTickets([t], ticketCtx(dest)); markPrinted(dest, [t]); }}
                       onLine={uid => {
                         if (t.status === 'prep') setDone(d => ({ ...d, [uid]: !d[uid] }));
                         else if (t.status === 'new') setUnav(u => ({ ...u, [uid]: !u[uid] }));
@@ -244,6 +228,9 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
       </main>
 
       {/* after the board so the column titles come first for screen readers; shown above it on narrow screens */}
+      {sheet === 'soldout' && <SoldOutSheet dest={dest} onClose={() => setSheet(null)} />}
+      {sheet === 'print' && <PrintSheet stations={[dest]} where="kds" onClose={() => setSheet(null)} onChange={() => setPrintOn(autoPrintOn(dest, 'kds'))} />}
+
       <nav className="kds-tabs" role="tablist">
         {cols.map(c => (
           <button key={c.k} type="button" role="tab" aria-selected={tab === c.k} className={cx('kds-tab', 'c-' + c.k, tab === c.k && 'on')} onClick={() => setTab(c.k)}>
@@ -255,9 +242,10 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   );
 }
 
-function TicketCard({ t, now, cu, refs, flash, done, unav, onLine, onAct }: {
+function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, onAct, onPrint }: {
   t: Ticket; now: number; cu: boolean; refs: Refs; flash: boolean; done: Record<string, boolean>; unav: Record<string, boolean>;
-  onLine: (uid: string) => void; onAct: () => void;
+  lineStock: (l: TLine) => { text: string; low: boolean } | null;
+  onLine: (uid: string) => void; onAct: () => void; onPrint: () => void;
 }) {
   const ref = t.status === 'ready' ? t.readyAt : t.sentAt;
   const secs = Math.max(0, Math.floor((now - ref) / 1000)), mins = secs / 60;
@@ -284,6 +272,7 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, onLine, onAct }: {
           <span className="muted ellipsis">{w ? w.short : 'Client · serveur de zone'}</span>
         </span>
         <span className={cx('kds-timer tnum', lvl)}><Icon name="timer" />{mmss(secs)}</span>
+        <button type="button" className="kds-print" onClick={onPrint} title="Imprimer ce bon" aria-label={'Imprimer le bon ' + t.tid}><Icon name="print" /></button>
       </div>
       <div className="kds-lines">
         {t.lines.map(l => {
@@ -302,6 +291,7 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, onLine, onAct }: {
                 <span className="name">{l.name}</span>
                 {l.detail && <span className="detail">{l.detail}</span>}
                 {l.note && <span className="note">{l.note}</span>}
+                {t.status !== 'ready' && !l.cancelled && !off && <StockNote s={lineStock(l)} />}
                 {flag && <span className={cx('flag', flag[1])}>{flag[0]}</span>}
               </span>
               {pick && <span className={cx('avail', off && 'off')}><Icon name={off ? 'block' : 'check_circle'} />{off ? 'Indisponible' : 'Disponible'}</span>}

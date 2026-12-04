@@ -271,7 +271,7 @@ async function lockTransfer(c: Client, id: string) {
 }
 const saveTransfer = (c: Client, t: any) => c.query('UPDATE stock_transfers SET status = $2, record = $3 WHERE id = $1', [t.id, t.status, t]);
 
-async function createTransfer(c: Client, u: User, b: any) {
+async function createTransfer(c: Client, u: User, b: any, verb = 'préparé') {
   const to: Loc = b?.to === 'bar' || b?.to === 'cui' ? b.to : bad('Choisissez la destination.');
   const lines: { art: string; ask: number }[] = [];
   const raw = Array.isArray(b.lines) ? b.lines.slice(0, 80) : [];
@@ -289,7 +289,7 @@ async function createTransfer(c: Client, u: User, b: any) {
   const id = 'TR-' + String(n).padStart(3, '0');
   const t = { id, status: 'requested', at: Date.now(), by: u.short, to, lines };
   await c.query('INSERT INTO stock_transfers(id, status, record) VALUES ($1,$2,$3)', [id, t.status, t]);
-  await log(c, u, 'Transfert préparé · ' + id + ' · magasin → ' + LOC_NAME[to as Loc].toLowerCase());
+  await log(c, u, 'Transfert ' + verb + ' · ' + id + ' · magasin → ' + LOC_NAME[to as Loc].toLowerCase());
   return id;
 }
 
@@ -362,6 +362,39 @@ async function validateCount(c: Client, u: User, b: any) {
   return { id, gaps, value: Math.round(value) };
 }
 
+// ---------- kitchen and bar screens ----------
+/** the place a kitchen or bar screen reads: its own, if the account works there (or sees the whole stock) */
+function stationLoc(u: User, raw: unknown): 'bar' | 'cui' | null {
+  const loc = raw === 'bar' ? 'bar' : raw === 'cui' ? 'cui' : null;
+  if (!loc) return null;
+  return canSee(u) || has(u, loc === 'bar' ? 'bar' : 'cuisine') ? loc : null;
+}
+const isLowAt = (a: Article, loc: Loc) => a.active && (a.min[loc] || 0) > 0 && (a.qty[loc] || 0) < a.min[loc];
+/** what the station asks for: enough to reach twice its minimum, by whole crates for what comes in crates */
+export function askFor(a: Article, loc: Loc): number {
+  const n = Math.max(1, a.min[loc] * 2 - (a.qty[loc] || 0));
+  return a.buy && a.buy.unit === 'casier' && a.buy.n > 0 ? Math.ceil(n / a.buy.n) * a.buy.n : Math.ceil(n);
+}
+
+/** the station's own stock (for the low-stock bar and the quantity under each ticket line) and its pending transfers */
+export async function stationStock(loc: 'bar' | 'cui') {
+  const arts = (await pool.query('SELECT * FROM stock_articles WHERE active ORDER BY created_at, id')).rows.map(rowToArt)
+    .map(a => ({ id: a.id, name: a.name, unit: a.unit, buy: a.buy, use: a.use, min: a.min[loc] || 0, qty: a.qty[loc] || 0 }));
+  const trs = (await pool.query(`SELECT record FROM stock_transfers WHERE status IN ('requested', 'sent') AND record->>'to' = $1 ORDER BY at DESC`, [loc])).rows.map((r: any) => r.record);
+  return { loc, arts, transfers: trs };
+}
+
+/** « Demander un transfert du magasin »: one request per station at a time, for every article under its minimum */
+async function requestTransfer(c: Client, u: User, loc: 'bar' | 'cui') {
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['stock:ask:' + loc]);
+  const open = await c.query(`SELECT id FROM stock_transfers WHERE status = 'requested' AND record->>'to' = $1 LIMIT 1`, [loc]);
+  if (open.rows[0]) return { id: open.rows[0].id as string, already: true, n: 0 };
+  const low = (await c.query('SELECT * FROM stock_articles WHERE active ORDER BY created_at, id')).rows.map(rowToArt).filter(a => isLowAt(a, loc));
+  if (!low.length) throw new HttpError(400, 'Aucun article sous le seuil : rien à demander.');
+  const id = await createTransfer(c, u, { to: loc, lines: low.map(a => ({ art: a.id, ask: askFor(a, loc) })) }, 'demandé');
+  return { id, already: false, n: low.length };
+}
+
 // ---------- routes ----------
 type Handler = (c: Client, u: User, req: FastifyRequest) => Promise<unknown>;
 
@@ -400,6 +433,23 @@ export function stockRoutes(app: FastifyInstance): void {
   const p = (req: FastifyRequest) => req.params as Record<string, string>;
 
   app.get('/api/stock', { preHandler: guard }, async () => stockState());
+  app.get('/api/stock/station', { preHandler: requireUser }, async (req, reply) => {
+    const loc = stationLoc(req.user!, (req.query as any)?.loc);
+    if (!loc) return reply.code(403).send({ error: 'Action non autorisée pour ce compte' });
+    return stationStock(loc);
+  });
+  app.post('/api/stock/station/request', { preHandler: requireUser }, async (req, reply) => {
+    const loc = stationLoc(req.user!, (req.body as any)?.loc);
+    if (!loc) return reply.code(403).send({ error: 'Action non autorisée pour ce compte' });
+    try {
+      const r = await tx(c => requestTransfer(c, req.user!, loc));
+      if (!r.already) stockChanged();
+      return { ok: true, ...r };
+    } catch (e) {
+      if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message, ...e.extra });
+      throw e;
+    }
+  });
   app.get('/api/stock/moves', { preHandler: guard }, async req => ({ moves: await stockMoves(req.query as any) }));
   write('/api/stock/articles', async (c, u, req) => ({ id: await saveArticle(c, u, req.body) }));
   write('/api/stock/articles/:id/archive', async (c, u, req) => {

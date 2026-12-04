@@ -11,6 +11,9 @@ import { allBills, billOf, totalOf, type Bill, type CashSheet } from './bills';
 import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
 import './cashier.css';
+import { PrintSheet, useTicketCtx } from '../kitchen/Tools';
+import { autoPrintOn, useAutoPrint } from '../../lib/ticketPrint';
+import type { Dest } from '../../lib/types';
 
 const MODE: Record<string, string> = { print: 'imprimée', tablet: 'montrée sur tablette', counter: 'au comptoir' };
 
@@ -27,6 +30,11 @@ export default function Cashier() {
   const [invName, setInvName] = useState('');
   const [invNif, setInvNif] = useState('');
   const [sheet, setSheet] = useState<CashSheet | null>(null);
+  // bons de secours: the cashier prints the tickets of a kitchen or bar screen that is down
+  const [backup, setBackup] = useState(false);
+  const [printing, setPrinting] = useState(() => (['cuisine', 'bar'] as Dest[]).filter(d => autoPrintOn(d, 'caisse')));
+  const ticketCtx = useTicketCtx();
+  useAutoPrint(st, ['cuisine', 'bar'], d => printing.includes(d), ticketCtx);
 
   const bills = useMemo(() => allBills(st, refs.zoneOfTable), [st, refs]);
   const pend = bills.filter(b => b.status === 'pending');
@@ -118,6 +126,10 @@ export default function Cashier() {
           <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
         </div>
         <div className="grow" />
+        <Btn variant={printing.length ? 'ok' : 'outline'} size="md" icon="print" className="cash-shift-btn" onClick={() => setBackup(true)}
+          title="Imprimer les bons de la cuisine ou du bar si leur écran est en panne">
+          <span className="lbl">{printing.length ? 'Bons ' + printing.map(d => (d === 'bar' ? 'bar' : 'cuisine')).join(' + ') : 'Bons de secours'}</span>
+        </Btn>
         <Btn variant={open ? 'outline' : 'primary'} size="md" icon={open ? 'lock_clock' : 'lock_open'} className="cash-shift-btn"
           onClick={() => setSheet(open ? { k: 'close' } : { k: 'open' })}><span className="lbl">{open ? 'Clôturer la caisse' : 'Ouvrir la caisse'}</span></Btn>
         <div className="cash-me">
@@ -199,6 +211,7 @@ export default function Cashier() {
         const b = bills.find(x => x.id === sheet.id);
         return b && b.status === 'paid' ? <CancelSheet b={b} onClose={() => setSheet(null)} /> : null;
       })()}
+      {backup && <PrintSheet stations={['cuisine', 'bar']} where="caisse" onClose={() => setBackup(false)} onChange={() => setPrinting((['cuisine', 'bar'] as Dest[]).filter(d => autoPrintOn(d, 'caisse')))} />}
       {sheet?.k === 'open' && <OpenSheet onClose={() => setSheet(null)} onOpened={() => { setSheet(null); select(null); setTab('pending'); }} />}
       {sheet?.k === 'close' && open && (
         <CloseSheet shift={shift!} expected={expected} pending={pend.filter(b => b.w)} onClose={() => setSheet(null)}

@@ -274,3 +274,21 @@ textarea.input { height: auto; min-height: 84px; padding: 12px 14px; resize: ver
 .bill-ink { color: var(--bill-ink); }
 .sheet-foot:has(> .grow) .btn { flex: none; }
 .sheet-foot { flex-wrap: wrap; }
+@media print {
+  /* several kitchen tickets printed at once: one cut per ticket */
+  #av-print .pb { break-after: page; page-break-after: always; }
+  #av-print .huge { font-size: 20px; font-weight: 700; }
+}
+
+/* backup printed tickets (kitchen, bar and cashier screens) */
+.kds-print-auto { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--line-2); border-radius: var(--r-lg); background: var(--surface); cursor: pointer; text-align: left; }
+.kds-print-auto > .ic { font-size: 26px; color: var(--muted); }
+.kds-print-auto.on { border-color: var(--ok); background: var(--ok-bg); }
+.kds-print-auto.on > .ic { color: var(--ok-ink); }
+.kds-print-auto b { display: block; font-size: 15.5px; }
+.kds-print-auto small { display: block; font-size: 13.5px; }
+.kds-switch { flex: none; width: 46px; height: 28px; border-radius: 14px; background: var(--line-2); position: relative; transition: background .15s; }
+.kds-switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: var(--shadow-xs); transition: left .15s; }
+.kds-switch.on { background: var(--ok); }
+.kds-switch.on i { left: 21px; }
+.kds-print-hint { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
