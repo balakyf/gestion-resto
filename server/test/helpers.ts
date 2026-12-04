@@ -5,3 +5,27 @@ export async function resetDb(): Promise<void> {
   await pool.query(`TRUNCATE staff, sessions, entities, payments, shifts, activity_log, applied_changesets RESTART IDENTITY CASCADE`);
   await pool.query(`ALTER SEQUENCE ticket_seq RESTART WITH 1`);
 }
+
+import { buildApp } from '../src/app.js';
+import type { FastifyInstance } from 'fastify';
+import { createStaff } from '../src/auth.js';
+
+export async function appForTest(): Promise<FastifyInstance> {
+  const app = await buildApp();
+  await app.ready();
+  return app;
+}
+
+export const ALL_ACCESS = ['tablette', 'cuisine', 'bar', 'caisse', 'admin'];
+export const ALL_PERMS = ['remise', 'annul', 'modif', 'tiroir', 'rapports', 'stockAdj'];
+
+export async function mkStaff(id: string, access: string[], perms: string[] = [], password = 'secret123', status = 'active') {
+  return createStaff({ id, user: id, name: id[0].toUpperCase() + id.slice(1) + ' Test', role: 'Test', access, perms, status }, password, '1234');
+}
+
+export async function login(app: FastifyInstance, user: string, password = 'secret123'): Promise<string> {
+  const r = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { user, password } });
+  if (r.statusCode !== 200) throw new Error('login failed ' + r.statusCode + ' ' + r.body);
+  const c = r.cookies.find(c => c.name === 'av_session');
+  return 'av_session=' + c!.value;
+}
