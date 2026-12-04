@@ -12,6 +12,9 @@ const TITLES: Record<StockTab, [string, string]> = {
   moves: ['Mouvements', 'Chaque entrée et sortie, datée et signée'],
   transfers: ['Transferts', 'Du magasin vers le bar et la cuisine'],
   count: ['Inventaire', 'Comptage et écarts, par emplacement'],
+  po: ['Achats', 'Bons de commande et réceptions des fournisseurs'],
+  sup: ['Fournisseurs', 'Ce qui est dû à chacun, échéances et paiements'],
+  dep: ['Consignes', 'Casiers et bouteilles consignés, chez nous et chez les clients'],
 };
 
 export default function StockApp() {
