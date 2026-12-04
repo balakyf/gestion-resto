@@ -127,6 +127,18 @@ describe('stock', () => {
     expect(recipeOf({ recipe: null } as any, 'x')).toEqual([]);
     // a choice label may itself contain the separator
     expect(recipeOf({ recipe: { base: [], v: { 'Grand · 50 cl': [['g', 1]], Grand: [['x', 1]] } } } as any, 'Grand · 50 cl · Glacé')).toEqual([['g', 1]]);
+    // spacing typed around the separator in the label does not matter
+    expect(recipeOf({ recipe: { base: [['b', 1]], v: { 'Grand ·  50 cl': [['g', 1]] } } } as any, 'Grand · 50 cl')).toEqual([['g', 1]]);
+    expect(recipeOf({ recipe: { base: [['b', 1]], v: { 'Grand · 50 cl': [['g', 1]] } } } as any, 'Grand ·  50 cl', 'Grand ·  50 cl')).toEqual([['g', 1]]);
+  });
+
+  it('a line that names its size takes that recipe, even when the detail reads like another size', () => {
+    // sizes « Grand » and « Grand · 50 cl », and a separate « 50 cl » option: both sales read « Grand · 50 cl »
+    const it = { recipe: { base: [['b', 1]], v: { 'Grand · 50 cl': [['g50', 1]], Grand: [['g', 1]] } } } as any;
+    expect(recipeOf(it, 'Grand · 50 cl', 'Grand')).toEqual([['g', 1]]);
+    expect(recipeOf(it, 'Grand · 50 cl', 'Grand · 50 cl')).toEqual([['g50', 1]]);
+    // a size with no recipe of its own takes the base recipe, not a lookalike
+    expect(recipeOf(it, 'Grand · 50 cl', 'Moyen')).toEqual([['b', 1]]);
   });
 
   describe('sales', () => {
@@ -168,6 +180,16 @@ describe('stock', () => {
       expect((await art(pils65)).qty.bar).toBe(27);
       const mv = (await call(manager, '/api/stock/moves?group=vente')).json().moves;
       expect(mv.map((m: any) => [m.art, m.loc, m.qty, m.ref, m.by])).toEqual(expect.arrayContaining([[pils65, 'bar', -3, 'Table E1', 'Edem T.'], [pils33, 'bar', -1, 'Table E1', 'Edem T.']]));
+    });
+
+    it('the size kept on the line picks the recipe; it cannot change once sent', async () => {
+      const r = await edit(waiter, 'E1', o => { o.lines.push(line({ uid: 'b3', id: 'pils', name: 'Pils', qty: 2, detail: 'Grand 65 cl', variant: 'Petit 33 cl', unit: 600, dest: 'bar' })); });
+      expect(r.statusCode, r.body).toBe(200);
+      expect((await edit(waiter, 'E1', o => { o.lines[4].variant = 'Grand 65 cl'; })).statusCode).toBe(403);
+      expect((await edit(waiter, 'E1', o => { o.lines.push(line({ uid: 'b4', id: 'pils', name: 'Pils', qty: 1, variant: 7, unit: 600, dest: 'bar' })); })).statusCode).toBe(400);
+      await edit(bar, 'E1', o => { o.lines[4].status = 'ready'; });
+      expect((await art(pils33)).qty.bar).toBe(28);
+      expect((await art(pils65)).qty.bar).toBe(30);
     });
 
     it('the kitchen takes the recipe at « Prêt »; articles counted at inventory are left alone', async () => {

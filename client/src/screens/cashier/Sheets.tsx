@@ -126,7 +126,7 @@ export function CancelSheet({ b, onClose }: { b: Bill; onClose: () => void }) {
       if (!d.orders[rid]) d.orders[rid] = {
         w: null, g: b.g || 1, at: now, ready: false, bill: { mode: 'print', at: now, reopened: b.ticket }, discount: t.discount || null, fee: fee ? fee.unit : 0,
         // the lines keep their first uid, so what the first payment took from stock is not taken again
-        lines: ls.filter(l => l.id !== 'fee').map((l, i) => ({ uid: l.uid || rid + '-' + i, id: l.id || '', name: l.name, qty: l.qty, status: 'served' as const, detail: l.detail || '', unit: l.unit, note: '', dest: l.dest || 'cuisine', round: 'r' + now, sentAt: now })),
+        lines: ls.filter(l => l.id !== 'fee').map((l, i) => ({ uid: l.uid || rid + '-' + i, id: l.id || '', name: l.name, qty: l.qty, status: 'served' as const, detail: l.detail || '', ...(l.variant !== undefined ? { variant: l.variant } : {}), unit: l.unit, note: '', dest: l.dest || 'cuisine', round: 'r' + now, sentAt: now })),
       };
       return { kind: 'cancel', tid: b.src, text: 'Ticket n° ' + b.ticket + ' annulé · ' + billLabel(b.src) + ' · ' + money(totalOf(b)) + ' · ' + why + ' · addition remise à encaisser' };
     }, { ...(mgr ? {} : { auth: { user: u, password: pass } }), onDone: () => toast('Ticket n° ' + b.ticket + ' annulé') });

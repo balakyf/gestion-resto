@@ -11,6 +11,8 @@ export interface Line {
   unit: number;
   status: LineStatus;
   detail: string;
+  /** the chosen « fixe le prix » choice, so the stock takes its fiche technique */
+  variant?: string;
   note: string;
   dest: Dest;
   round?: string;
@@ -99,7 +101,7 @@ export interface Staff {
   pin?: string;
 }
 
-export interface PaidLine { uid?: string; id?: string; dest?: Dest; name: string; qty: number; detail: string; unit: number }
+export interface PaidLine { uid?: string; id?: string; dest?: Dest; name: string; qty: number; detail: string; variant?: string; unit: number }
 export interface Paid {
   id: string;
   src: string;

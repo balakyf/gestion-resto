@@ -7,10 +7,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 const bad = (m: string) => { throw new HttpError(400, m); };
 const isInt = (n: unknown, min: number) => typeof n === 'number' && Number.isInteger(n) && n >= min;
 /** fields of a line that are fixed once it has left the tablet */
-const FIXED = ['id', 'name', 'qty', 'unit', 'detail', 'dest'] as const;
+const FIXED = ['id', 'name', 'qty', 'unit', 'detail', 'variant', 'dest'] as const;
 
 type Item = { id: string; name: string; cat: string; price: number; groups?: { variant?: boolean; choices?: [string, number][] }[] };
-type Line = { uid?: string; id?: string; name?: string; qty?: unknown; unit?: unknown; dest?: string; status?: string; detail?: string };
+type Line = { uid?: string; id?: string; name?: string; qty?: unknown; unit?: unknown; dest?: string; status?: string; detail?: string; variant?: unknown };
 
 /** every price the tablet can compute for an item: the item price or one variant price, plus any set of add-ons */
 export function pricesOf(it: Item): Set<number> {
@@ -51,6 +51,7 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
     if (!l || typeof l !== 'object') bad('Commande invalide');
     if (!isInt(l.qty, 1)) bad('Quantité invalide');
     if (!isInt(l.unit, 0)) bad('Prix invalide');
+    if (l.variant !== undefined && (typeof l.variant !== 'string' || l.variant.length > 200)) bad('Commande invalide');
     const uid = String(l.uid);
     seen.add(uid);
     const p = prev.get(uid);

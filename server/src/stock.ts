@@ -70,18 +70,28 @@ type Ing = [string, number];
 const ings = (x: unknown): Ing[] => (Array.isArray(x) ? x : []).filter((e): e is Ing => Array.isArray(e) && typeof e[0] === 'string' && Number(e[1]) > 0).map(e => [e[0], Number(e[1])]);
 
 /** what one sale of a menu item takes from stock: the recipe of the chosen size if it has one, otherwise the base recipe */
-export function recipeOf(item: { recipe?: Recipe | null } | undefined, detail: string): Ing[] {
+/** a label as the tablet writes it in a line's detail: parts joined with ' · ', each trimmed */
+const tidy = (s: string) => String(s || '').split('·').map(x => x.trim()).filter(Boolean).join(' · ');
+
+/**
+ * The fiche technique of one sale. A line sent since the variant is kept names it; older lines only carry
+ * the detail, which joins the chosen labels with ' · ', so there whole labels are matched, longest first.
+ */
+export function recipeOf(item: { recipe?: Recipe | null } | undefined, detail: string, variant?: unknown): Ing[] {
   const r = item?.recipe;
   if (!r || typeof r !== 'object') return [];
-  // the detail joins the chosen labels with ' · '; a label may itself hold ' · ', so match whole labels, longest first
-  const d = ' · ' + String(detail || '').split(' · ').map(s => s.trim()).join(' · ') + ' · ';
-  if (r.v && typeof r.v === 'object') {
-    for (const k of Object.keys(r.v).sort((a, b) => b.length - a.length)) if (k && d.includes(' · ' + k.trim() + ' · ')) { const x = ings(r.v[k]); if (x.length) return x; }
+  const keys = r.v && typeof r.v === 'object' ? Object.keys(r.v).filter(k => tidy(k)) : [];
+  if (typeof variant === 'string') {
+    const k = keys.find(k => k === variant) ?? keys.find(k => tidy(k) === tidy(variant));
+    if (k !== undefined) { const x = ings(r.v![k]); if (x.length) return x; }
+    return ings(r.base);
   }
+  const d = ' · ' + tidy(detail) + ' · ';
+  for (const k of keys.sort((a, b) => tidy(b).length - tidy(a).length)) if (d.includes(' · ' + tidy(k) + ' · ')) { const x = ings(r.v![k]); if (x.length) return x; }
   return ings(r.base);
 }
 
-type SoldLine = { uid?: unknown; id?: unknown; qty?: unknown; detail?: unknown; dest?: unknown; status?: unknown };
+type SoldLine = { uid?: unknown; id?: unknown; qty?: unknown; detail?: unknown; variant?: unknown; dest?: unknown; status?: unknown };
 
 /**
  * Takes the recipes of these order lines out of the stock of the station that prepares them (bar or cuisine).
@@ -103,7 +113,7 @@ export async function deductLines(c: Client, lines: SoldLine[], who: User, ref: 
   for (const l of live) {
     if (!take.has(String(l.uid))) continue;
     const loc: Loc = l.dest === 'bar' ? 'bar' : 'cui';
-    for (const [aid, q] of recipeOf(items.find(i => i && i.id === l.id), String(l.detail || ''))) {
+    for (const [aid, q] of recipeOf(items.find(i => i && i.id === l.id), String(l.detail || ''), l.variant)) {
       const k = aid + '\u0000' + loc;
       need.set(k, (need.get(k) || 0) + q * Number(l.qty));
     }

@@ -5,12 +5,12 @@ import type { Client } from '../db.js';
 import { deductLines, stockChanged } from '../stock.js';
 import { orderRef } from './order.js';
 
-type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; unit: number; status?: string };
+type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; variant?: unknown; unit: number; status?: string };
 
 /** Lines and total of an open order, exactly as the cashier bills it. */
 export function billOf(o: any): { lines: Line[]; total: number } {
   const lines: Line[] = (o.lines || []).filter((l: Line) => l.status !== 'draft' && l.status !== 'cancelled')
-    .map((l: Line) => ({ ...(l.uid ? { uid: String(l.uid) } : {}), id: String(l.id || ''), dest: l.dest === 'bar' ? 'bar' : 'cuisine', name: String(l.name), qty: Number(l.qty) || 0, detail: String(l.detail || ''), unit: Math.round(Number(l.unit) || 0) }));
+    .map((l: Line) => ({ ...(l.uid ? { uid: String(l.uid) } : {}), id: String(l.id || ''), dest: l.dest === 'bar' ? 'bar' : 'cuisine', name: String(l.name), qty: Number(l.qty) || 0, detail: String(l.detail || ''), ...(typeof l.variant === 'string' ? { variant: l.variant } : {}), unit: Math.round(Number(l.unit) || 0) }));
   if (o.fee) lines.push({ id: 'fee', dest: 'cuisine', name: 'Frais de livraison', qty: 1, detail: '', unit: Math.round(Number(o.fee)) });
   const sub = lines.reduce((a, l) => a + l.qty * l.unit, 0);
   return { lines, total: Math.max(0, sub - Math.round(Number(o.discount?.amount) || 0)) };

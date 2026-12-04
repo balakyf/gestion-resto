@@ -221,7 +221,7 @@ function AddPanel({ tid }: { tid: string }) {
             <div className="chips">{g.choices.map((c, ci) => <Chip key={ci} size="sm" on={(sel[gi] || []).includes(ci)} onClick={() => pick(gi, ci)}>{c[0] + (g.variant ? ' · ' + fmt(c[1]) : c[1] ? ' +' + fmt(c[1]) : '')}</Chip>)}</div>
           </div>
         ))}
-        <Btn variant="primary" size="md" disabled={missing.length > 0} onClick={() => { addItem(tid, it, dest(it), r.detail, r.unit); setIt(null); setSel({}); }}>
+        <Btn variant="primary" size="md" disabled={missing.length > 0} onClick={() => { addItem(tid, it, dest(it), r.detail, r.unit, r.variant); setIt(null); setSel({}); }}>
           {missing.length ? 'Choisir : ' + missing.map(g => g.label.toLowerCase()).join(', ') : 'Ajouter · ' + money(r.unit)}
         </Btn>
       </div>

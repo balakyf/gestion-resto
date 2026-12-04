@@ -21,7 +21,8 @@ describe('money', () => {
     const it = { id: 'p', name: 'Poulet', cat: 'g', price: 4000, groups: [
       { label: 'Portion', variant: true, req: true, choices: [['Demi', 4000], ['Entier', 7500]] as [string, number][] },
       { label: 'Sup', multi: true, choices: [['Œuf', 300]] as [string, number][] }] };
-    expect(unitFor(it, { 0: [1], 1: [0] })).toEqual({ unit: 7800, detail: 'Entier · Œuf' });
+    expect(unitFor(it, { 0: [1], 1: [0] })).toEqual({ unit: 7800, detail: 'Entier · Œuf', variant: 'Entier' });
+    expect(unitFor({ ...it, groups: [it.groups[1]] }, { 0: [0] })).toEqual({ unit: 4300, detail: 'Œuf' });
   });
   it('formats amounts the French way', () => { expect(fmt(1234567)).toBe('1\u202f234\u202f567'); expect(money(500)).toBe('500 F'); });
 });

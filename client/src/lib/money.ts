@@ -12,11 +12,11 @@ export const tableTotal = (o: Order): number =>
 export const vatOf = (ttc: number): number => Math.round(ttc * 18 / 118);
 
 /** price and label of an item for the chosen options: a variant sets the price, add-ons add to it */
-export function unitFor(it: Item, sel: Record<number, number[]>): { unit: number; detail: string } {
-  let unit = it.price;
+export function unitFor(it: Item, sel: Record<number, number[]>): { unit: number; detail: string; variant?: string } {
+  let unit = it.price, variant: string | undefined;
   const parts: string[] = [];
-  it.groups.forEach((g, gi) => { if (g.variant && (sel[gi] || []).length) unit = g.choices[sel[gi][0]][1]; });
+  it.groups.forEach((g, gi) => { if (g.variant && (sel[gi] || []).length) { unit = g.choices[sel[gi][0]][1]; variant = g.choices[sel[gi][0]][0]; } });
   it.groups.forEach((g, gi) => (sel[gi] || []).forEach(ci => { const c = g.choices[ci]; parts.push(c[0]); if (!g.variant) unit += c[1]; }));
-  return { unit, detail: parts.join(' · ') };
+  return { unit, detail: parts.join(' · '), ...(variant !== undefined ? { variant } : {}) };
 }
 export const hasVariant = (it: Item): boolean => it.groups.some(g => g.variant);

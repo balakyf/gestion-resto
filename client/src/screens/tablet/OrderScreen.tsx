@@ -161,9 +161,9 @@ export function OrderScreen({ me, tid, go }: Props) {
         </div>
       </div>
 
-      {sheet?.k === 'options' && refs.byId[sheet.id] && <OptionsSheet item={refs.byId[sheet.id]} onClose={() => setSheet(null)} onAdd={(qty, detail, unit, note) => {
+      {sheet?.k === 'options' && refs.byId[sheet.id] && <OptionsSheet item={refs.byId[sheet.id]} onClose={() => setSheet(null)} onAdd={(qty, detail, unit, note, variant) => {
         const it = refs.byId[sheet.id];
-        store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), qty, detail, unit, note)));
+        store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), qty, detail, unit, note, variant)));
         setSheet(null);
       }} />}
       {sheet?.k === 'line' && <LineSheet tid={tid} uid={sheet.uid} onClose={() => setSheet(null)} />}
