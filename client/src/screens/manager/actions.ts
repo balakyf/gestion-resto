@@ -56,11 +56,11 @@ export function lineOp(tid: string, uid: string, kind: 'plus' | 'minus' | 'remov
   if (done) toast(label + ' · cuisine, bar, tablette et caisse à jour');
 }
 
-export function addItem(tid: string, it: Item, dest: 'cuisine' | 'bar', detail: string, unit: number): void {
+export function addItem(tid: string, it: Item, dest: 'cuisine' | 'bar', detail: string, unit: number, variant?: string): void {
   mgrUpdate(tid, (o, _d, now) => {
-    const same = o.lines.find(l => l.mgrAdd && l.status === 'sent' && l.id === it.id && l.detail === detail && l.unit === unit && now - (l.sentAt || 0) < 120000);
+    const same = o.lines.find(l => l.mgrAdd && l.status === 'sent' && l.id === it.id && l.detail === detail && l.variant === variant && l.unit === unit && now - (l.sentAt || 0) < 120000);
     if (same) same.qty += 1;
-    else o.lines.push({ uid: 'm' + now, id: it.id, name: it.name, qty: 1, status: 'sent', detail, unit, note: '', dest, round: 'm' + now, sentAt: now, mgrAdd: true });
+    else o.lines.push({ uid: 'm' + now, id: it.id, name: it.name, qty: 1, status: 'sent', detail, ...(variant !== undefined ? { variant } : {}), unit, note: '', dest, round: 'm' + now, sentAt: now, mgrAdd: true });
   }, o => 'Ajouté : 1 × ' + it.name + (detail ? ' (' + detail + ')' : '') + ' · ' + orderTitle(tid, o));
   toast(it.name + ' ajouté · envoyé ' + (dest === 'bar' ? 'au bar' : 'en cuisine'));
 }

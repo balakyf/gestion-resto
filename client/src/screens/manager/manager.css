@@ -356,3 +356,12 @@
   .grid-3 { grid-template-columns: 1fr; }
   .dish-choice { grid-template-columns: minmax(0, 1fr) 110px 36px; }
 }
+
+/* fiche technique */
+.recipe .recipe-block { gap: 10px; }
+.recipe-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.recipe-head b { font-size: 14.5px; }
+.recipe-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 36px; gap: 8px; align-items: center; }
+.recipe-q .input { padding-right: 52px; }
+.recipe-empty { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: var(--r); background: var(--soft-3); border: 1px dashed var(--line-2); color: var(--muted); font-size: 13.5px; }
+.recipe-empty .ic { color: var(--faint); }

@@ -38,6 +38,7 @@ export async function applyChangeset(user: User, raw: unknown, ip?: string): Pro
   for (const k of keys) if (!ruleFor(k)) throw new HttpError(400, 'Donnée inconnue : ' + k);
 
   let applied: Applied | null = null;
+  const afterCommit: (() => void)[] = [];
   const response = await tx(async c => {
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [cs.id]);
     const prev = await c.query('SELECT response FROM applied_changesets WHERE id = $1', [cs.id]);
@@ -53,7 +54,7 @@ export async function applyChangeset(user: User, raw: unknown, ip?: string): Pro
 
     let authCache: Promise<User | null> | null = null;
     const ctx: Ctx = {
-      c, user, cs, assigned: {}, touched: new Set(keys), next: {}, current,
+      c, user, cs, assigned: {}, touched: new Set(keys), next: {}, current, after: afterCommit,
       authUser: perm => (authCache ||= verifyCredentials(String(cs.auth?.user || ''), String(cs.auth?.password || ''), undefined, ip).catch(e => { throw e instanceof LockedError ? new HttpError(429, e.message) : e; })).then(u => (u && (!perm || u.perms.includes(perm)) ? u : null)),
     };
     const values: Record<string, unknown> = {};
@@ -104,6 +105,7 @@ export async function applyChangeset(user: User, raw: unknown, ip?: string): Pro
     return resp;
   });
   if (applied) for (const l of listeners) { try { l(applied); } catch (e) { console.error(e); } }
+  for (const f of afterCommit) { try { f(); } catch (e) { console.error(e); } }
   return response;
 }
 

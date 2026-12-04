@@ -92,7 +92,7 @@ export function UnavailSheet({ id, me, onClose, onOpen }: { id: string; me: stri
   );
 }
 
-export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose: () => void; onAdd: (qty: number, detail: string, unit: number, note: string) => void }) {
+export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose: () => void; onAdd: (qty: number, detail: string, unit: number, note: string, variant?: string) => void }) {
   const refs = useRefs();
   const dest = refs.destOf(it.cat);
   const [sel, setSel] = useState<Record<number, number[]>>({});
@@ -107,7 +107,7 @@ export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose
   const r = unitFor(it, sel);
   const add = () => {
     if (missing.length) return;
-    onAdd(qty, r.detail, r.unit, notes.concat(text.trim() ? [text.trim()] : []).join(', '));
+    onAdd(qty, r.detail, r.unit, notes.concat(text.trim() ? [text.trim()] : []).join(', '), r.variant);
   };
   return (
     <Sheet title={it.name} sub={<span className="opt-sub"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span><span className={cx('pill', dest === 'cuisine' ? 'cui' : 'bar')}><Icon name={dest === 'cuisine' ? 'skillet' : 'local_bar'} size={16} />{dest === 'cuisine' ? 'Part en cuisine' : 'Part au bar'}</span></span>}

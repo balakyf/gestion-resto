@@ -6,7 +6,8 @@ const SCREENS = [
   ['/cuisine', 'Écran cuisine', 'Tickets des plats', 'skillet'],
   ['/bar', 'Écran bar', 'Tickets des boissons', 'local_bar'],
   ['/caisse', 'Caisse', 'Encaissements, tickets, clôture', 'point_of_sale'],
-  ['/manager', 'Back-office manager', 'Carte, équipe, salle, suivi du service', 'space_dashboard'],
+  ['/stock', 'Stock', 'Magasin, transferts, inventaire du bar', 'inventory_2'],
+  ['/manager', 'Back-office manager', 'Carte, stock, équipe, salle, suivi du service', 'space_dashboard'],
 ];
 
 /** Which screen is this device? Each one is bookmarked once and then opens by itself. */

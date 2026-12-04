@@ -19,7 +19,7 @@ describe('screens', () => {
   afterAll(async () => { await app.close(); delete process.env.WEB_ROOT; rmSync(dir, { recursive: true, force: true }); });
 
   it('serves the app for each screen, never cached', async () => {
-    for (const url of ['/', '/tablette', '/cuisine', '/bar?station=bar', '/caisse', '/manager']) {
+    for (const url of ['/', '/tablette', '/cuisine', '/bar?station=bar', '/caisse', '/manager', '/stock']) {
       const r = await app.inject({ url });
       expect(r.statusCode, url).toBe(200);
       expect(r.headers['content-type']).toMatch(/text\/html/);

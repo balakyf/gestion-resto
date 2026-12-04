@@ -6,8 +6,8 @@ let seq = 0;
 const prefix = Math.random().toString(36).slice(2, 6);
 export const newUid = (): string => prefix + Date.now().toString(36).slice(-4) + (++seq);
 
-export function makeLine(it: Item, dest: Dest, qty: number, detail: string, unit: number, note: string): Line {
-  return { uid: newUid(), id: it.id, name: it.name, qty, status: 'draft', detail: detail || '', unit: unit || it.price, note: note || '', dest };
+export function makeLine(it: Item, dest: Dest, qty: number, detail: string, unit: number, note: string, variant?: string): Line {
+  return { uid: newUid(), id: it.id, name: it.name, qty, status: 'draft', detail: detail || '', ...(variant !== undefined ? { variant } : {}), unit: unit || it.price, note: note || '', dest };
 }
 
 /** a free table: the waiter takes it with the number of guests */
@@ -36,7 +36,7 @@ export const setGuests = (tid: string, g: number) => withOrder(tid, o => { o.g =
 
 /** adds to a draft line with the same item, options and note, or adds a new line */
 export const addLine = (tid: string, line: Line) => withOrder(tid, o => {
-  const same = o.lines.find(l => l.status === 'draft' && l.id === line.id && l.detail === line.detail && l.note === line.note && l.unit === line.unit);
+  const same = o.lines.find(l => l.status === 'draft' && l.id === line.id && l.detail === line.detail && l.variant === line.variant && l.note === line.note && l.unit === line.unit);
   if (same) same.qty += line.qty; else o.lines.push({ ...line });
 });
 

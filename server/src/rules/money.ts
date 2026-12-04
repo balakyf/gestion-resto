@@ -2,13 +2,15 @@ import { HttpError, has, type Rule, type Ctx } from './types.js';
 import { forbid } from './basic.js';
 import { currentShiftId } from '../changes.js';
 import type { Client } from '../db.js';
+import { deductLines, stockChanged } from '../stock.js';
+import { orderRef } from './order.js';
 
-type Line = { id?: string; dest?: string; name: string; qty: number; detail?: string; unit: number; status?: string };
+type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; variant?: unknown; unit: number; status?: string };
 
 /** Lines and total of an open order, exactly as the cashier bills it. */
 export function billOf(o: any): { lines: Line[]; total: number } {
   const lines: Line[] = (o.lines || []).filter((l: Line) => l.status !== 'draft' && l.status !== 'cancelled')
-    .map((l: Line) => ({ id: String(l.id || ''), dest: l.dest === 'bar' ? 'bar' : 'cuisine', name: String(l.name), qty: Number(l.qty) || 0, detail: String(l.detail || ''), unit: Math.round(Number(l.unit) || 0) }));
+    .map((l: Line) => ({ ...(l.uid ? { uid: String(l.uid) } : {}), id: String(l.id || ''), dest: l.dest === 'bar' ? 'bar' : 'cuisine', name: String(l.name), qty: Number(l.qty) || 0, detail: String(l.detail || ''), ...(typeof l.variant === 'string' ? { variant: l.variant } : {}), unit: Math.round(Number(l.unit) || 0) }));
   if (o.fee) lines.push({ id: 'fee', dest: 'cuisine', name: 'Frais de livraison', qty: 1, detail: '', unit: Math.round(Number(o.fee)) });
   const sub = lines.reduce((a, l) => a + l.qty * l.unit, 0);
   return { lines, total: Math.max(0, sub - Math.round(Number(o.discount?.amount) || 0)) };
@@ -99,6 +101,9 @@ export const paidRule: Rule = {
     const value = { ...v, ticket: t.rows[0].n, paidAt: Number(t.rows[0].now) };
     await ctx.c.query('INSERT INTO payments(id, ticket_no, shift_id, total, cash, status, record, cashier) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [id, value.ticket, v.shiftId, v.total, v.total, 'paid', value, v.cashier]);
+    // whatever the kitchen or the bar did not mark ready leaves their stock now, as sold
+    const order = ctx.current['order:' + String(v.src || '')]?.value;
+    if (order && await deductLines(ctx.c, order.lines || [], ctx.user, 'Ticket ' + value.ticket + ' · ' + orderRef(String(v.src), order))) ctx.after.push(stockChanged);
     ctx.assigned[key] = { ticket: value.ticket, paidAt: value.paidAt, total: v.total, change: v.change, cashier: v.cashier, lines: v.lines, discount: v.discount };
     return { value, rev: 1 };
   },

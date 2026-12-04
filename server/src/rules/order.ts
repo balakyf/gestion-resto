@@ -1,15 +1,16 @@
-import { HttpError, has, type Ctx, type Rule } from './types.js';
+import { HttpError, has, type Ctx, type Current, type Rule } from './types.js';
 import { forbid, lockTables } from './basic.js';
 import type { User } from '../auth.js';
+import { deductLines, stockChanged } from '../stock.js';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const bad = (m: string) => { throw new HttpError(400, m); };
 const isInt = (n: unknown, min: number) => typeof n === 'number' && Number.isInteger(n) && n >= min;
 /** fields of a line that are fixed once it has left the tablet */
-const FIXED = ['id', 'name', 'qty', 'unit', 'detail', 'dest'] as const;
+const FIXED = ['id', 'name', 'qty', 'unit', 'detail', 'variant', 'dest'] as const;
 
 type Item = { id: string; name: string; cat: string; price: number; groups?: { variant?: boolean; choices?: [string, number][] }[] };
-type Line = { uid?: string; id?: string; name?: string; qty?: unknown; unit?: unknown; dest?: string; status?: string; detail?: string };
+type Line = { uid?: string; id?: string; name?: string; qty?: unknown; unit?: unknown; dest?: string; status?: string; detail?: string; variant?: unknown };
 
 /** every price the tablet can compute for an item: the item price or one variant price, plus any set of add-ons */
 export function pricesOf(it: Item): Set<number> {
@@ -50,6 +51,7 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
     if (!l || typeof l !== 'object') bad('Commande invalide');
     if (!isInt(l.qty, 1)) bad('Quantité invalide');
     if (!isInt(l.unit, 0)) bad('Prix invalide');
+    if (l.variant !== undefined && (typeof l.variant !== 'string' || l.variant.length > 200)) bad('Commande invalide');
     const uid = String(l.uid);
     seen.add(uid);
     const p = prev.get(uid);
@@ -74,47 +76,65 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
   for (const [uid, p] of prev) if (!seen.has(uid) && p.status !== 'draft') forbid();
 }
 
+/** « Table E4 », « À emporter A-003 »: how stock movements name the order a sale came from */
+export const orderRef = (tid: string, o: any) => (o?.kind === 'take' ? 'À emporter ' : o?.kind === 'deliv' ? 'Livraison ' : 'Table ') + tid;
+
+/** lines that have just been marked ready (or served straight away) leave the station's stock */
+async function deductReady(ctx: Ctx, key: string, before: Current, after: any) {
+  if (!after || !Array.isArray(after.lines)) return;
+  const prev = new Map<string, string | undefined>(((before?.value?.lines || []) as Line[]).map(l => [String(l?.uid), l?.status]));
+  const done = (s: unknown) => s === 'ready' || s === 'served';
+  const now = (after.lines as Line[]).filter(l => l && done(l.status) && !done(prev.get(String(l.uid))));
+  if (now.length && await deductLines(ctx.c, now, ctx.user, orderRef(key.slice('order:'.length), after))) ctx.after.push(stockChanged);
+}
+
 export const orderRule: Rule = {
   prefix: 'order:',
   async check(ctx, key, before, after) {
-    const u = ctx.user;
-    if (!has(u, 'tablette', 'cuisine', 'bar', 'caisse', 'admin')) forbid();
-    if (after === undefined) {
-      if (has(u, 'caisse', 'admin')) return;
-      const lines = (before?.value?.lines || []) as { status?: string }[];
-      if (has(u, 'tablette') && lines.every(l => l.status === 'draft')) return;
-      forbid();
-    }
-    if (!after || typeof after !== 'object' || !Array.isArray(after.lines)) throw new HttpError(400, 'Commande invalide');
-    if (!before) {
-      // a new order on a dining table (takeaways and bills sent back to the till carry a '-') needs that table on the floor plan
-      const tid = key.slice('order:'.length);
-      if (!tid.includes('-')) {
-        await lockTables(ctx);
-        const f = await ctx.c.query(`SELECT value FROM entities WHERE key = 'floor'`);
-        const tables = f.rows[0]?.value?.tables;
-        if (Array.isArray(tables) && !tables.some((t: any) => t && String(t.id) === tid)) bad('La table ' + tid + ' n’existe plus sur le plan de salle');
-      }
-    }
-    if (after.fee !== undefined && after.fee !== null && !isInt(after.fee, 0)) bad('Frais de livraison invalides');
-    const uids = after.lines.map((l: Line) => String(l?.uid));
-    if (new Set(uids).size !== uids.length) bad('Commande invalide : article en double');
-    const old = before?.value;
-    const mgr = await managerOf(ctx);
-    if (!mgr) {
-      await checkLines(ctx, old, after);
-      if (old && old.w && !same(old.w, after.w) && !u.perms.includes('modif')) forbid();
-      if (old && !same(old.fee || 0, after.fee || 0)) forbid();
-    }
-    if (!same(old?.discount, after.discount) && after.discount) {
-      let by = u;
-      if (!u.perms.includes('remise')) {
-        if (!ctx.cs.auth?.user) throw new HttpError(403, 'Mot de passe du manager requis');
-        const m = await ctx.authUser('remise');
-        if (!m) throw new HttpError(403, 'Mot de passe du manager incorrect');
-        by = m;
-      }
-      return { ...after, discount: { ...after.discount, by: by.short } };
-    }
+    const replaced = await checkOrder(ctx, key, before, after);
+    await deductReady(ctx, key, before, replaced === undefined ? after : replaced);
+    return replaced;
   },
 };
+
+async function checkOrder(ctx: Ctx, key: string, before: Current, after: any): Promise<any | void> {
+  const u = ctx.user;
+  if (!has(u, 'tablette', 'cuisine', 'bar', 'caisse', 'admin')) forbid();
+  if (after === undefined) {
+    if (has(u, 'caisse', 'admin')) return;
+    const lines = (before?.value?.lines || []) as { status?: string }[];
+    if (has(u, 'tablette') && lines.every(l => l.status === 'draft')) return;
+    forbid();
+  }
+  if (!after || typeof after !== 'object' || !Array.isArray(after.lines)) throw new HttpError(400, 'Commande invalide');
+  if (!before) {
+    // a new order on a dining table (takeaways and bills sent back to the till carry a '-') needs that table on the floor plan
+    const tid = key.slice('order:'.length);
+    if (!tid.includes('-')) {
+      await lockTables(ctx);
+      const f = await ctx.c.query(`SELECT value FROM entities WHERE key = 'floor'`);
+      const tables = f.rows[0]?.value?.tables;
+      if (Array.isArray(tables) && !tables.some((t: any) => t && String(t.id) === tid)) bad('La table ' + tid + ' n’existe plus sur le plan de salle');
+    }
+  }
+  if (after.fee !== undefined && after.fee !== null && !isInt(after.fee, 0)) bad('Frais de livraison invalides');
+  const uids = after.lines.map((l: Line) => String(l?.uid));
+  if (new Set(uids).size !== uids.length) bad('Commande invalide : article en double');
+  const old = before?.value;
+  const mgr = await managerOf(ctx);
+  if (!mgr) {
+    await checkLines(ctx, old, after);
+    if (old && old.w && !same(old.w, after.w) && !u.perms.includes('modif')) forbid();
+    if (old && !same(old.fee || 0, after.fee || 0)) forbid();
+  }
+  if (!same(old?.discount, after.discount) && after.discount) {
+    let by = u;
+    if (!u.perms.includes('remise')) {
+      if (!ctx.cs.auth?.user) throw new HttpError(403, 'Mot de passe du manager requis');
+      const m = await ctx.authUser('remise');
+      if (!m) throw new HttpError(403, 'Mot de passe du manager incorrect');
+      by = m;
+    }
+    return { ...after, discount: { ...after.discount, by: by.short } };
+  }
+}
