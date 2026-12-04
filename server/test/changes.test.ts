@@ -43,6 +43,15 @@ describe('snapshot and changesets', () => {
     expect(s.revs['order:E1']).toBe(2);
   });
 
+  it('a table closed and reopened never reuses an old revision, so a stale device gets a conflict', async () => {
+    await post(app, waiter, cs({ 'order:E1': order([line({ status: 'draft' })]) }, { 'order:E1': null }));
+    expect((await post(app, waiter, cs({}, { 'order:E1': 1 }, { del: ['order:E1'] }))).statusCode).toBe(200);
+    const again = await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    expect(again.json().revs['order:E1']).toBeGreaterThan(1);
+    const stale = await post(app, waiter, cs({ 'order:E1': order([line({ status: 'draft' })]) }, { 'order:E1': 1 }));
+    expect(stale.statusCode).toBe(409);
+  });
+
   it('[RF 1] creating an order that already exists is a conflict', async () => {
     await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
     const r = await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));

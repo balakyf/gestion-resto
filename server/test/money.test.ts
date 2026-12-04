@@ -66,9 +66,9 @@ describe('payments and till shift', () => {
   it('tickets are numbered in order', async () => {
     await openShift();
     const first = (await pay(9500)).r.json();
-    await post(app, waiter, cs({ 'order:E1': order([line({ id: 'pils', name: 'Pils', qty: 1, unit: 1000, dest: 'bar' })]) }, { 'order:E1': null }));
+    const rev = (await post(app, waiter, cs({ 'order:E1': order([line({ id: 'pils', name: 'Pils', qty: 1, unit: 1000, dest: 'bar' })]) }, { 'order:E1': null }))).json().revs['order:E1'];
     const b = bill('E1', 1000);
-    const second = (await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': 1 }, { del: ['order:E1'] }))).json();
+    const second = (await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': rev }, { del: ['order:E1'] }))).json();
     expect(Object.values(first.assigned)[0]).toMatchObject({ ticket: 1 });
     expect(Object.values(second.assigned)[0]).toMatchObject({ ticket: 2 });
   });
@@ -137,9 +137,9 @@ describe('payments and till shift', () => {
   it('closing the till computes expected cash without cancelled tickets, and the gap', async () => {
     await openShift(20000);
     await pay(10000);
-    await post(app, waiter, cs({ 'order:E1': order([line({ id: 'riz', name: 'Riz gras', qty: 1, unit: 3000 })]) }, { 'order:E1': null }));
+    const rev = (await post(app, waiter, cs({ 'order:E1': order([line({ id: 'riz', name: 'Riz gras', qty: 1, unit: 3000 })]) }, { 'order:E1': null }))).json().revs['order:E1'];
     const b2 = bill('E1', 3000);
-    await post(app, cashier, cs({ ['paid:' + b2.id]: b2 }, { ['paid:' + b2.id]: null, 'order:E1': 1 }, { del: ['order:E1'] }));
+    expect((await post(app, cashier, cs({ ['paid:' + b2.id]: b2 }, { ['paid:' + b2.id]: null, 'order:E1': rev }, { del: ['order:E1'] }))).statusCode).toBe(200);
     await post(app, manager, cs({ ['paid:' + b2.id]: { ...b2, status: 'cancelled', cancelReason: 'Test' } }, { ['paid:' + b2.id]: 1 }));
     const s0 = await state(app, cashier);
     const r = await post(app, cashier, cs({ shift: { ...s0.data.shift, closed: true, counted: 29000 } }, { shift: s0.revs.shift }));

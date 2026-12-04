@@ -79,7 +79,7 @@ export async function applyChangeset(user: User, raw: unknown, ip?: string): Pro
         await c.query('DELETE FROM entities WHERE key = $1', [k]);
         out.del.push(k);
       } else {
-        const rev = (current[k]?.rev ?? 0) + 1;
+        const rev = Number((await c.query(`SELECT GREATEST(nextval('rev_seq'), $1::bigint) AS rev`, [(current[k]?.rev ?? 0) + 1])).rows[0].rev);
         await c.query(`INSERT INTO entities(key, value, rev, updated_at, updated_by) VALUES ($1,$2,$3,now(),$4)
           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = EXCLUDED.rev, updated_at = now(), updated_by = EXCLUDED.updated_by`, [k, JSON.stringify(v), rev, user.id]);
         out.set[k] = { value: v, rev }; revs[k] = rev;
