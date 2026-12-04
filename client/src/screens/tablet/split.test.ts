@@ -51,3 +51,18 @@ describe('splitting and moving bills on the tablet', () => {
     for (const [t, n] of [[7, 3], [1000, 7], [12345, 4]]) expect(partsOf(t, n).reduce((a, b) => a + b, 0)).toBe(t);
   });
 });
+
+describe('reservations on the tablet', () => {
+  it('days are local dates; the earliest booking still to come shows on its table', async () => {
+    const { dayKey, resaToday, setResaStatus } = await import('./actions');
+    const now = new Date(2026, 11, 31, 23, 30).getTime();
+    expect(dayKey(0, now)).toBe('2026-12-31');
+    expect(dayKey(1, now)).toBe('2027-01-01');
+    const base = { n: 2, tel: '90', note: '', name: 'X', table: 'E1', day: '2026-12-31' };
+    const d = st({});
+    d.resa = { a: { ...base, id: 'a', at: '20:00', status: 'upcoming' }, b: { ...base, id: 'b', at: '12:00', status: 'cancelled' }, c: { ...base, id: 'c', at: '19:00', status: 'upcoming' }, e: { ...base, id: 'e', at: '09:00', status: 'upcoming', day: '2027-01-01' } };
+    expect(resaToday(d, 'E1', now)?.id).toBe('c');
+    setResaStatus('c', 'seated')(d);
+    expect(resaToday(d, 'E1', now)?.id).toBe('a');
+  });
+});

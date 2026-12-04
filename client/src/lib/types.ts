@@ -163,6 +163,13 @@ export interface Alert {
 
 export interface SoldOut { out: boolean; at: number; by: string; station: Dest; name: string }
 
+export type ResaStatus = 'upcoming' | 'seated' | 'noshow' | 'cancelled';
+/** a table booked for a day and time; `day` is AAAA-MM-JJ */
+export interface Resa {
+  id: string; day: string; at: string; name: string; n: number; tel: string; table: string; note: string; status: ResaStatus;
+  by?: string; createdAt?: number; doneBy?: string; doneAt?: number;
+}
+
 export interface LogEvent { at: number; who?: string; kind: string; text: string; tid?: string }
 
 export interface State {
@@ -177,6 +184,8 @@ export interface State {
   paid: Paid[];
   shift: Shift | null;
   log: LogEvent[];
+  /** reservations from yesterday on, by id */
+  resa: Record<string, Resa>;
 }
 
 export interface User { id: string; user: string; name: string; short: string; ini: string; role: string; access: string[]; perms: string[] }
@@ -185,5 +194,5 @@ export interface Snapshot { me: User; revs: Record<string, number>; data: Partia
 
 export const emptyState = (): State => ({
   orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] },
-  settings: {}, staff: [], paid: [], shift: null, log: [],
+  settings: {}, staff: [], paid: [], shift: null, log: [], resa: {},
 });

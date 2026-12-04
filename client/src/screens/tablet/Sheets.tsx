@@ -8,22 +8,24 @@ import { billTotal, billedLines, hasVariant, unitFor } from '../../lib/money';
 import { NOTES, orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
 import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
-import { alertDone, askBill, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote } from './actions';
+import { alertDone, askBill, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote, setResaStatus } from './actions';
 
-export function GuestsSheet({ tid, mode, me, onClose, onPicked }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void }) {
+export function GuestsSheet({ tid, mode, me, onClose, onPicked, resaId }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void; resaId?: string }) {
   const st = useAppState(), refs = useRefs(), store = getStore();
   const o = st.orders[tid], t = refs.tables.find(x => x.id === tid);
-  const cur = mode === 'edit' && o ? o.g : 0;
+  const resa = resaId ? st.resa?.[resaId] : undefined;
+  const cur = mode === 'edit' && o ? o.g : resa ? resa.n : 0;
   const pick = (n: number) => {
     if (mode === 'edit') store.update(setGuests(tid, n));
     else {
       if (st.orders[tid]) { toast('Table ' + tid + ' vient d’être prise sur une autre tablette', true); onClose(); return; }
       store.update(openTable(tid, me, n));
+      if (resa) store.update(setResaStatus(resa.id, 'seated'));
     }
     onPicked();
   };
   return (
-    <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} sub={mode === 'edit' ? 'Modifier le nombre de couverts' : (t ? t.seats + ' places · ' : '') + 'combien de personnes ?'} onClose={onClose} width="narrow">
+    <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} sub={mode === 'edit' ? 'Modifier le nombre de couverts' : resa ? 'Réservation ' + resa.name + ' · ' + resa.n + ' attendus' : (t ? t.seats + ' places · ' : '') + 'combien de personnes ?'} onClose={onClose} width="narrow">
       <div className="guest-grid">
         {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <Chip key={n} on={n === cur} onClick={() => pick(n)}>{String(n)}</Chip>)}
       </div>

@@ -398,3 +398,45 @@
 .hand-who.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .tbl-split { position: absolute; top: -8px; left: -8px; display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--bill); color: #FFFFFF; font-size: 12px; font-weight: 600; box-shadow: var(--shadow-xs); }
 @media (max-width: 700px) { .split-btn { display: none; } }
+
+/* ---------- delivery and reservations ---------- */
+.tbl.resa { background: var(--surface); border: 1.5px dashed #8E918D; }
+.tbl.resa .tbl-sub { color: var(--ink-2); font-weight: 600; }
+.sw.resa { background: var(--surface); border: 1.5px dashed #8E918D; }
+.resa-days .resa-n { min-width: 26px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--ink); color: #FFFFFF; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+.resa-list { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.resa-row { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.resa-row:last-child { border-bottom: 0; }
+.resa-row.off .resa-who b, .resa-row.off .resa-at { color: var(--faint); }
+.resa-at { font-size: 20px; font-weight: 600; width: 64px; flex: none; }
+.resa-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.resa-who b { font-size: 16px; }
+.resa-who .faint { display: inline-flex; align-items: center; gap: 2px; font-size: 13.5px; }
+.resa-note { font-size: 13.5px; color: var(--warn-ink); }
+.resa-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 300px; }
+.resa-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; }
+.resa-card { display: flex; flex-direction: column; gap: 8px; }
+.resa-card b { font-size: 20px; }
+.resa-card .muted { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 760px) {
+  .resa-row { flex-wrap: wrap; }
+  .resa-acts { max-width: none; width: 100%; justify-content: flex-start; }
+  .resa-form { grid-template-columns: 1fr; }
+}
+
+/* ---------- profile: history and hours ---------- */
+.hist { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+.hist-days { display: flex; flex-direction: column; padding: 8px; gap: 2px; max-height: 560px; overflow-y: auto; }
+.hist-sum { display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 14px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.hist-sum b { font-size: 24px; }
+.hist-day { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; cursor: pointer; text-align: left; font-size: 15px; font-weight: 500; }
+.hist-day small { font-size: 13px; color: var(--faint); }
+.hist-day.on { background: var(--ink); color: #FFFFFF; }
+.hist-day.on small { color: rgba(255, 255, 255, .7); }
+.hours { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.hours-week, .hours-next { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+.hours-sum { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.hours-sum b { font-size: 28px; }
+.hours-row { gap: 12px; }
+.ok-ink { color: var(--ok-ink) !important; }
+@media (max-width: 900px) { .hist, .hours { grid-template-columns: 1fr; } }
