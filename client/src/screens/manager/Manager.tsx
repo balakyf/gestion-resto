@@ -71,7 +71,7 @@ export default function Manager() {
           ))}
           <div className="mgr-nav-sep section-label"><span className="lbl">Autres écrans</span></div>
           {OTHER.map(([href, icon, label]) => (
-            <a key={href} className="mgr-nav-btn" href={href} target="_blank" rel="noreferrer" title={label}><Icon name={icon} /><span className="lbl">{label}</span></a>
+            <a key={href} className="mgr-nav-btn" href={href} target="_blank" rel="noreferrer" title={label}><Icon name={icon} /><span className="lbl">{label}</span><Icon name="arrow_outward" className="ext" /></a>
           ))}
         </div>
         <div className="mgr-me">

@@ -151,7 +151,7 @@ export default function Cashier() {
                   </button>
                 ))}
               </div>
-            )) : <Empty icon="receipt_long">Aucune addition en attente.</Empty>)}
+            )) : <Empty small icon="receipt_long" title="Aucune addition en attente">Elles apparaissent ici dès qu’un serveur les demande.</Empty>)}
             {tab === 'paid' && (paid.length ? paid.map(b => {
               const p = person(b.w), canc = b.status === 'cancelled';
               return (
@@ -165,7 +165,7 @@ export default function Cashier() {
                   <span className="amt tnum">{money(totalOf(b))}</span>
                 </button>
               );
-            }) : <Empty icon="receipt">Aucun ticket encaissé sur cette caisse.</Empty>)}
+            }) : <Empty small icon="receipt" title="Aucun ticket encaissé">Les tickets de cette caisse s’affichent ici.</Empty>)}
           </div>
         </aside>
 
@@ -181,8 +181,11 @@ export default function Cashier() {
           </>
         ) : (
           <section className="cash-none">
-            <div><Icon name="touch_app" />{pend.length ? 'Choisissez une addition à gauche.' : open ? 'Les additions demandées par les serveurs arrivent ici.' : 'Ouvrez la caisse pour commencer le service.'}</div>
-            {!open && <Btn variant="primary" size="lg" icon="lock_open" onClick={() => setSheet({ k: 'open' })}>Ouvrir la caisse</Btn>}
+            <Empty icon={!open ? 'point_of_sale' : pend.length ? 'touch_app' : 'hourglass_empty'}
+              title={!open ? 'La caisse est fermée' : pend.length ? 'Choisissez une addition' : 'Aucune addition pour l’instant'}
+              action={!open && <Btn variant="primary" size="lg" icon="lock_open" onClick={() => setSheet({ k: 'open' })}>Ouvrir la caisse</Btn>}>
+              {!open ? 'Saisissez le fond de caisse pour commencer le service.' : pend.length ? 'Touchez une addition dans la liste à gauche pour l’encaisser.' : 'Les additions demandées par les serveurs arrivent ici en direct.'}
+            </Empty>
           </section>
         )}
       </div>
@@ -293,7 +296,7 @@ function PayPanel({ b, recv, doc, invName, invNif, open, onKey, onNote, onExact,
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map(k => <button key={k} type="button" onClick={() => onKey(k)}>{k}</button>)}
         <button type="button" aria-label="Effacer un chiffre" onClick={() => onKey('back')}><Icon name="backspace" /></button>
       </div>
-      <div className={cx('cash-change', empty ? 'empty' : ok ? 'ok' : 'bad')}>
+      <div className={cx('cash-change', empty ? 'blank' : ok ? 'ok' : 'bad')}>
         <span>{empty || ok ? 'Monnaie à rendre' : 'Reste à payer'}</span>
         <b className="tnum">{empty ? '—' : money(Math.abs(got - tot))}</b>
       </div>

@@ -14,6 +14,8 @@ const NEED: Record<ScreenId, (station: string) => string> = { tablette: () => 't
 const LABEL: Record<ScreenId, (station: string) => string> = {
   tablette: () => 'la tablette serveur', cuisine: s => (s === 'bar' ? 'l’écran bar' : 'l’écran cuisine'), caisse: () => 'la caisse', manager: () => 'le back-office',
 };
+/** « à la caisse », « au back-office » */
+const toLabel = (l: string) => (l.startsWith('le ') ? 'au ' + l.slice(3) : 'à ' + l);
 const TITLE: Record<ScreenId, (station: string) => string> = {
   tablette: () => 'Tablette', cuisine: s => (s === 'bar' ? 'Bar' : 'Cuisine'), caisse: () => 'Caisse', manager: () => 'Back-office',
 };
@@ -54,7 +56,7 @@ export function Boot({ screen, station, children }: { screen: ScreenId; station:
   if (phase.k === 'login') return <GateLogin label={LABEL[screen](station)} msg={phase.msg} onDone={start} />;
   if (phase.k === 'denied') return (
     <Gate>
-      <div className="sub">{phase.user.name} n’a pas accès à {LABEL[screen](station)}.</div>
+      <div className="sub">{phase.user.name} n’a pas accès {toLabel(LABEL[screen](station))}.</div>
       <div id="av-login-err">Accès non autorisé à cet écran</div>
       <Btn variant="primary" size="lg" id="av-login-go" onClick={async () => { await api('POST', '/api/auth/logout'); setPhase({ k: 'login' }); }}>Changer de compte</Btn>
       <a className="hint" href="/">Choisir un autre écran</a>
@@ -100,13 +102,13 @@ function GateLogin({ label, msg, onDone }: { label: string; msg?: string; onDone
   const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') void go(); };
   return (
     <Gate>
-      <div className="sub">Connexion à {label}</div>
+      <div className="sub">Connexion {toLabel(label)}</div>
       <label className="field">Identifiant
         <input id="av-login-user" className="input" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus value={user}
-          onChange={e => { setUser(e.target.value); setErr(''); }} onKeyDown={e => { if (e.key === 'Enter') pass.current?.focus(); }} />
+          placeholder="Votre identifiant" onChange={e => { setUser(e.target.value); setErr(''); }} onKeyDown={e => { if (e.key === 'Enter') pass.current?.focus(); }} />
       </label>
       <label className="field">Mot de passe
-        <PasswordInput id="av-login-pass" inputRef={pass} value={pw} onChange={v => { setPw(v); setErr(''); }} autoComplete="current-password" onKeyDown={enter} />
+        <PasswordInput id="av-login-pass" inputRef={pass} value={pw} onChange={v => { setPw(v); setErr(''); }} autoComplete="current-password" placeholder="Votre mot de passe" onKeyDown={enter} />
       </label>
       <div id="av-login-err" role="alert">{err}</div>
       <Btn variant="primary" size="lg" id="av-login-go" onClick={go} disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</Btn>

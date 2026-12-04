@@ -7,7 +7,7 @@ import { ago, hm, money, plural } from '../../lib/format';
 import { tableTotal } from '../../lib/money';
 import type { PlacedTable } from '../../lib/refs';
 import type { Alert, Order } from '../../lib/types';
-import { Avatar, Btn, Icon, cx } from '../../ui/ui';
+import { Avatar, Btn, Empty, Icon, cx } from '../../ui/ui';
 import { alertForMe, lock, type TabletScreen } from './Tablet';
 import { GuestsSheet, InfoSheet, NewTakeawaySheet, UnavailSheet } from './Sheets';
 
@@ -42,7 +42,7 @@ export function Plan({ me, since, go }: Props) {
     <div className="tab-screen">
       <header className="tab-bar">
         <div className="tab-brand"><span className="brand-mark">AV</span><span className="tab-brand-name">Au Village</span></div>
-        <nav className="zone-tabs" aria-label="Zones">
+        {refs.zones.length > 0 && <nav className="zone-tabs" aria-label="Zones">
           {refs.zones.map(z => {
             const ts = refs.tables.filter(t => t.zone === z.id);
             return (
@@ -51,7 +51,7 @@ export function Plan({ me, since, go }: Props) {
               </button>
             );
           })}
-        </nav>
+        </nav>}
         <div className="grow" />
         <button type="button" className="tab-me" onClick={() => go({ k: 'profile' })}>
           <Avatar ini={p.ini} />
@@ -63,7 +63,7 @@ export function Plan({ me, since, go }: Props) {
       <div className="plan">
         <div className="plan-main">
           {refs.zones.length === 0
-            ? <div className="plan-empty"><Icon name="table_restaurant" size={40} /><b>Aucune table pour l’instant</b><span>Le manager crée les zones et les tables dans le back-office (Salle).</span></div>
+            ? <div className="plan-empty"><Empty icon="table_restaurant" title="Aucune table pour l’instant">Le manager crée les zones et les tables dans le back-office, page Salle. Elles apparaissent ici tout de suite.</Empty></div>
             : <FloorCanvas tables={refs.tables.filter(t => t.zone === zoneId)} orders={st.orders} me={me} now={now} onTap={tap} ini={id => refs.person(id)?.ini || '?'} />}
           <div className="legend">
             <span><i className="sw free" />Libre</span>
@@ -83,7 +83,7 @@ export function Plan({ me, since, go }: Props) {
           )}
           <div className="side-top">
             <div className="side-actions">
-              <button type="button" className="side-action" onClick={() => setSheet({ k: 'take' })}><Icon name="takeout_dining" size={24} />À emporter</button>
+              <button type="button" className="side-action" onClick={() => setSheet({ k: 'take' })}><span className="side-action-ic"><Icon name="takeout_dining" size={22} /></span><span className="grow"><b>À emporter</b><small>Commande sans table</small></span><Icon name="chevron_right" className="faint" /></button>
             </div>
             <div className="cash-due">
               <span className="cash-label"><Icon name="payments" size={19} />À remettre à la caisse</span>
@@ -97,13 +97,12 @@ export function Plan({ me, since, go }: Props) {
               <button key={id} type="button" className="mine-row" onClick={() => openMine(id)}>
                 <span className="mine-id">{id}</span>
                 <span className="grow">
-                  <b className="tnum">{money(tableTotal(o))}</b>
+                  <span className="mine-row-top"><b className="tnum">{money(tableTotal(o))}</b><span className={cx('pill', pill[1])}>{pill[0]}</span></span>
                   <small className="ellipsis">{o.kind ? 'À emporter · ' + (o.cust?.name || '') + ' · retrait ' + (o.cust?.when || '') : refs.zoneOfTable(id) + ' · ' + o.g + ' couv. · ' + ago(o.at, now)}</small>
                 </span>
-                <span className={cx('pill', pill[1])}>{pill[0]}</span>
               </button>
             ))}
-            {!mine.length && <p className="mine-empty">Touchez une table libre pour commencer.</p>}
+            {!mine.length && <Empty small icon="touch_app" title="Aucune table en cours">Touchez une table libre sur le plan pour commencer.</Empty>}
           </div>
         </aside>
       </div>

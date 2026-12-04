@@ -49,20 +49,22 @@ export function Orders({ sel, onSel }: { sel: string | null; onSel: (tid: string
               <button key={id} type="button" className={cx('ord-row', id === cur && 'on')} onClick={() => onSel(id)}>
                 <span className="lab">{id}</span>
                 <span className="grow">
-                  <b className="ellipsis">{o.kind ? (o.kind === 'take' ? 'À emporter' : 'Livraison') + (o.cust ? ' · ' + o.cust.name : '') : refs.zoneOfTable(id) + ' · ' + plural(o.g, 'couvert', 'couverts')}</b>
-                  <span className="muted small ellipsis">{(o.w ? who(o.w) : 'Sans serveur') + ' · ' + ago(o.at, now) + ' · ' + n + ' art.'}</span>
-                </span>
-                <span className="end">
-                  <b className="tnum">{money(billTotal(o))}</b>
-                  <span className={cx('pill', pc)}>{pl}</span>
+                  <span className="ord-row-top">
+                    <b className="ellipsis">{o.kind ? (o.kind === 'take' ? 'À emporter' : 'Livraison') + (o.cust ? ' · ' + o.cust.name : '') : refs.zoneOfTable(id) + ' · ' + plural(o.g, 'couvert', 'couverts')}</b>
+                    <b className="tnum amt">{money(billTotal(o))}</b>
+                  </span>
+                  <span className="ord-row-bot">
+                    <span className="muted small ellipsis">{(o.w ? who(o.w) : 'Sans serveur') + ' · ' + ago(o.at, now) + ' · ' + n + ' art.'}</span>
+                    <span className={cx('pill', pc)}>{pl}</span>
+                  </span>
                 </span>
               </button>
             );
-          }) : <Empty icon="receipt_long">{ids.length ? 'Aucune commande pour ce filtre.' : 'Aucune commande ouverte.'}</Empty>}
+          }) : <Empty small icon="receipt_long" title={ids.length ? 'Rien dans ce filtre' : 'Aucune commande ouverte'}>{ids.length ? 'Essayez un autre filtre.' : 'Les commandes des serveurs arrivent ici en direct.'}</Empty>}
         </div>
       </aside>
       {cur ? <OrderDetail key={cur} tid={cur} o={orders[cur]} onBack={() => onSel(null)} onMoved={to => onSel(to)} /> : (
-        <section className="ord-none"><Icon name="receipt_long" />{list.length ? 'Choisissez une commande.' : 'Les commandes ouvertes apparaissent ici en direct.'}</section>
+        <section className="ord-none"><Empty icon="receipt_long" title={list.length ? 'Choisissez une commande' : 'Tout est calme'}>{list.length ? 'Son détail, ses articles et ses actions s’affichent ici.' : 'Les commandes ouvertes apparaissent ici en direct.'}</Empty></section>
       )}
     </div>
   );
@@ -142,7 +144,7 @@ function OrderDetail({ tid, o, onBack, onMoved }: { tid: string; o: Order; onBac
         <div className="card-head"><h3>Historique de la table</h3></div>
         {log.length ? log.map((e, i) => (
           <div key={i} className="log-row"><span className="faint tnum">{hm(e.at)}</span><span className="grow">{e.text}</span><span className="faint small">{e.who || ''}</span></div>
-        )) : <Empty>Rien pour l’instant.</Empty>}
+        )) : <Empty small icon="history" title="Aucun changement">Les ajouts, annulations et transferts de cette table s’affichent ici.</Empty>}
       </div>
     </section>
   );

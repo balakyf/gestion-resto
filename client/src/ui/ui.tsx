@@ -37,8 +37,8 @@ export function Seg<T extends string>({ value, options, onChange, block }: { val
   );
 }
 
-export function Field({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
-  return <label className="field">{label}{children}{hint && <span className="hint">{hint}</span>}</label>;
+export function Field({ label, hint, children, className }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
+  return <label className={cx('field', className)}>{label}{children}{hint && <span className="hint">{hint}</span>}</label>;
 }
 
 export function TextInput({ className, size, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: 'sm' }) {
@@ -74,8 +74,16 @@ export function Avatar({ ini, size, className }: { ini: string; size?: 'sm' | 'l
   return <span className={cx('avatar', size, className)}>{ini}</span>;
 }
 
-export function Empty({ icon, children }: { icon?: string; children: ReactNode }) {
-  return <div className="empty">{icon && <Icon name={icon} />}{children}</div>;
+/** An empty state: an icon in a soft disc, an optional title, a line of text and an optional action. */
+export function Empty({ icon, title, children, action, small, className }: { icon?: string; title?: ReactNode; children?: ReactNode; action?: ReactNode; small?: boolean; className?: string }) {
+  return (
+    <div className={cx('empty', small && 'sm', className)}>
+      {icon && <Icon name={icon} />}
+      {title && <div className="empty-title">{title}</div>}
+      {children && <div className="empty-text">{children}</div>}
+      {action && <div className="empty-act">{action}</div>}
+    </div>
+  );
 }
 
 /** A dialog: centred on wide screens, a bottom sheet on phones. Escape or a tap outside closes it. */

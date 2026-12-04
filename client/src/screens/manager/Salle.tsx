@@ -28,7 +28,7 @@ export function Salle() {
           <Btn variant="primary" size="md" icon="add" onClick={() => newTable()}>Nouvelle table</Btn>
         </div>
       </div>
-      {!zones.length && <div className="card"><Empty icon="table_restaurant">Commencez par une zone, par exemple « Salle », « Terrasse » ou « Lounge », puis ajoutez ses tables.</Empty></div>}
+      {!zones.length && <div className="card"><Empty icon="table_restaurant" title="Aucune zone pour l’instant" action={<Btn variant="primary" size="md" icon="add" onClick={() => setZone({ id: null })}>Créer une zone</Btn>}>Commencez par une zone, par exemple « Salle », « Terrasse » ou « Lounge », puis ajoutez-y vos tables.</Empty></div>}
       {zones.map(z => {
         const ts = tables.filter(t => t.zone === z.id), seats = ts.reduce((a, t) => a + (Number(t.seats) || 0), 0);
         return (
@@ -50,13 +50,13 @@ export function Salle() {
                       <span className="grow">
                         <b>{t.seats} place{t.seats > 1 ? 's' : ''}</b>
                         <span className="faint small">{SHAPE_NAMES.find(x => x[0] === shape)?.[1]}</span>
-                        <span className={cx('small', o ? 'bill-ink' : 'faint')}>{o ? 'Occupée · ' + (o.w ? refs.person(o.w)?.short || '' : 'sans serveur') : 'Libre'}</span>
+                        <span className={cx('small ellipsis salle-state', o ? 'bill-ink' : 'faint')}>{o ? 'Occupée · ' + (o.w ? refs.person(o.w)?.short || '' : 'sans serveur') : 'Libre'}</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
-            ) : <Empty>Aucune table dans cette zone.</Empty>}
+            ) : <Empty small icon="table_restaurant" action={<Btn variant="soft" size="sm" icon="add" onClick={() => newTable(z.id)}>Ajouter une table</Btn>}>Aucune table dans cette zone.</Empty>}
           </section>
         );
       })}

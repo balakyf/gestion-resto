@@ -16,7 +16,7 @@ export function Staff() {
   return (
     <div className="staff">
       <div className="staff-bar">
-        <span className="muted">{team.filter(p => p.status !== 'suspended').length} comptes actifs{team.some(p => p.status === 'suspended') ? ' · ' + team.filter(p => p.status === 'suspended').length + ' suspendu(s)' : ''}</span>
+        <span className="muted">{(() => { const n = team.filter(p => p.status !== 'suspended').length, s = team.length - n; return n + (n > 1 ? ' comptes actifs' : ' compte actif') + (s ? ' · ' + s + (s > 1 ? ' suspendus' : ' suspendu') : ''); })()}</span>
         <Btn variant="primary" size="md" icon="person_add" onClick={() => setOpen({ id: null })}>Nouveau membre</Btn>
       </div>
       <div className="card staff-list">
@@ -33,7 +33,7 @@ export function Staff() {
             </button>
           );
         })}
-        {!team.length && <Empty icon="badge">Aucun membre pour l’instant.</Empty>}
+        {!team.length && <Empty icon="badge" title="Aucun membre pour l’instant">Créez un compte pour chaque serveur, caissier, cuisinier et barman.</Empty>}
       </div>
       {open && <MemberSheet id={open.id} onClose={() => setOpen(null)} />}
     </div>

@@ -32,10 +32,10 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
   const open = Object.keys(st.orders || {}).length;
 
   const kpis = [
-    { label: 'Chiffre d’affaires', value: money(ca), sub: 'Cuisine ' + money(cui) + ' · Bar ' + money(bar) },
-    { label: 'Couverts', value: String(covers), sub: plural(paid.length, 'ticket', 'tickets') + (canc.length ? ' · ' + plural(canc.length, 'annulé', 'annulés') : '') },
-    { label: 'Ticket moyen', value: money(paid.length ? ca / paid.length : 0), sub: 'par addition encaissée' },
-    { label: 'Additions en attente', value: money(pend.reduce((a, o) => a + billTotal(o), 0)), sub: plural(pend.length, 'addition demandée', 'additions demandées') + ' · ' + plural(open, 'commande ouverte', 'commandes ouvertes'), bill: true },
+    { icon: 'payments', label: 'Chiffre d’affaires', value: money(ca), sub: 'Cuisine ' + money(cui) + ' · Bar ' + money(bar) },
+    { icon: 'group', label: 'Couverts', value: String(covers), sub: plural(paid.length, 'ticket', 'tickets') + (canc.length ? ' · ' + plural(canc.length, 'annulé', 'annulés') : '') },
+    { icon: 'receipt', label: 'Ticket moyen', value: money(paid.length ? ca / paid.length : 0), sub: 'par addition encaissée' },
+    { icon: 'pending_actions', label: 'Additions en attente', value: money(pend.reduce((a, o) => a + billTotal(o), 0)), sub: plural(pend.length, 'addition', 'additions') + ' · ' + plural(open, 'commande ouverte', 'commandes ouvertes'), bill: true },
   ];
 
   // sales per hour since the till opened (at most the last 12 hours)
@@ -71,7 +71,7 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
       <div className="dash-kpis">
         {kpis.map(k => (
           <div key={k.label} className="card dash-kpi">
-            <span className="muted">{k.label}</span>
+            <span className="dash-kpi-label"><span className={cx('dash-kpi-ic', k.bill && 'bill')}><Icon name={k.icon} /></span>{k.label}</span>
             <b className="tnum">{k.value}</b>
             <span className={cx('small', k.bill ? 'bill-ink' : 'faint')}>{k.sub}</span>
           </div>
@@ -97,7 +97,7 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
                 <Btn variant="danger" size="sm" onClick={() => decide(tid, l.uid, true, who)}>Accepter l’annulation</Btn>
               </div>
             </div>
-          )) : <Empty icon="task_alt">Rien à valider.</Empty>}
+          )) : <Empty small icon="task_alt" title="Rien à valider">Les demandes d’annulation des serveurs apparaissent ici.</Empty>}
         </section>
         <section className="card dash-alerts">
           <div className="card-head"><h3>Alertes</h3></div>
@@ -114,12 +114,11 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
           {tops.length ? tops.map(t => (
             <div key={t.name} className="top-row">
               <span className="grow">
-                <span className="kv"><b className="ellipsis"><i className={cx('dot', t.d === 'bar' ? 'bar' : 'cui')} />{t.name}</b><span className="tnum">{money(t.a)}</span></span>
+                <span className="kv"><b className="ellipsis"><i className={cx('dot', t.d === 'bar' ? 'bar' : 'cui')} />{t.name}</b><span className="top-val"><span className="faint tnum">{t.q} vendu{t.q > 1 ? 's' : ''}</span><b className="tnum">{money(t.a)}</b></span></span>
                 <span className="top-bar"><i className={t.d === 'bar' ? 'bar' : 'cui'} style={{ width: Math.max(2, (t.a / topMax) * 100) + '%' }} /></span>
               </span>
-              <span className="faint tnum q">×{t.q}</span>
             </div>
-          )) : <Empty icon="restaurant">Les ventes du service apparaîtront ici.</Empty>}
+          )) : <Empty small icon="trending_up" title="Pas encore de ventes">Les articles les plus vendus du service apparaîtront ici.</Empty>}
         </section>
       </div>
     </div>
