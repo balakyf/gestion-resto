@@ -1,0 +1,182 @@
+// Shapes of the records the server stores and sends (see server/src/rules and snapshot.ts).
+
+export type Dest = 'cuisine' | 'bar';
+export type LineStatus = 'draft' | 'sent' | 'prep' | 'ready' | 'served' | 'cancelReq' | 'cancelled';
+
+export interface Line {
+  uid: string;
+  id: string;
+  name: string;
+  qty: number;
+  unit: number;
+  status: LineStatus;
+  detail: string;
+  note: string;
+  dest: Dest;
+  round?: string;
+  sentAt?: number;
+  acceptedAt?: number | null;
+  readyAt?: number | null;
+  /** status before a cancellation request, to put back if the manager refuses */
+  prev?: LineStatus;
+  reason?: string;
+  reqAt?: number;
+  by?: string;
+  cancelledAt?: number;
+  unavail?: boolean;
+  refused?: boolean;
+  mgrAdd?: boolean;
+  mgrEdit?: boolean;
+  qr?: string | null;
+}
+
+export interface Discount { label: string; amount: number; reason: string; by: string }
+export interface BillRequest { mode: 'print' | 'tablet' | 'counter'; at: number; outdated?: number; reopened?: number }
+export interface Customer { name: string; tel?: string; when?: string; addr?: string; landmark?: string }
+
+export interface Order {
+  /** waiter id */
+  w: string | null;
+  /** guests */
+  g: number;
+  at: number;
+  ready: boolean;
+  bill: BillRequest | null;
+  lines: Line[];
+  discount?: Discount | null;
+  kind?: 'take' | 'deliv';
+  cust?: Customer;
+  fee?: number;
+  mgrAt?: number;
+  movedFrom?: string;
+  movedAt?: number;
+}
+
+export interface Group {
+  label: string;
+  req?: boolean;
+  multi?: boolean;
+  /** this group's choice sets the price (a size) */
+  variant?: boolean;
+  choices: [string, number][];
+}
+export interface Item {
+  id: string;
+  name: string;
+  cat: string;
+  price: number;
+  groups: Group[];
+  active?: boolean;
+  removed?: boolean;
+  photo?: string;
+  recipe?: unknown;
+}
+export interface Category { id: string; name: string; dest: Dest }
+export interface Carte { cats: Category[]; items: Item[] }
+
+export interface Zone { id: string; name: string }
+export type Shape = 'round' | 'square' | 'rect' | 'big';
+export interface TableDef { id: string; zone: string; seats: number; shape?: Shape; x?: number; y?: number }
+export interface Floor { zones: Zone[]; tables: TableDef[] }
+
+export interface Settings { name?: string; address?: string; phone?: string; nif?: string; rccm?: string; footer?: string }
+
+export interface Staff {
+  id: string;
+  user: string;
+  name: string;
+  short: string;
+  ini: string;
+  role: string;
+  access: string[];
+  perms: string[];
+  status?: 'active' | 'suspended';
+  tel?: string;
+  since?: string;
+  base?: number;
+  /** only sent when creating an account or resetting its codes; never kept on screen */
+  pw?: string;
+  pin?: string;
+}
+
+export interface PaidLine { id?: string; dest?: Dest; name: string; qty: number; detail: string; unit: number }
+export interface Paid {
+  id: string;
+  src: string;
+  zone?: string;
+  w: string | null;
+  g?: number;
+  at?: number;
+  mode?: string;
+  lines: PaidLine[];
+  discount: Discount | null;
+  status: 'paid' | 'cancelled';
+  paidAt: number;
+  recv: number;
+  total: number;
+  change: number;
+  doc: 'ticket' | 'invoice';
+  invName?: string;
+  invNif?: string;
+  ticket?: number;
+  shiftId?: number;
+  cashier?: string;
+  cancelReason?: string;
+  cancelledBy?: string;
+  cancelledAt?: number;
+}
+
+export interface CountedDenom { value: number; kind: string; n: number }
+export interface Shift {
+  id?: number;
+  openedAt?: number;
+  openedBy?: string;
+  float: number;
+  closed: boolean;
+  closedAt?: number;
+  closedBy?: string;
+  counted?: number;
+  countedDetail?: CountedDenom[];
+  expected?: number;
+  gap?: number;
+}
+
+export interface Alert {
+  id: string;
+  kind: 'unavail' | 'qr' | 'call' | 'bill';
+  table: string;
+  to?: string | null;
+  at: number;
+  status: 'new' | 'done' | 'confirmed' | 'refused';
+  station?: Dest;
+  by?: string;
+  doneBy?: string;
+  lines: { id: string; qty: number; name: string; detail?: string }[];
+}
+
+export interface SoldOut { out: boolean; at: number; by: string; station: Dest; name: string }
+
+export interface LogEvent { at: number; who?: string; kind: string; text: string; tid?: string }
+
+export interface State {
+  orders: Record<string, Order>;
+  inbox: Alert[];
+  menu: Record<string, SoldOut>;
+  carte: Carte;
+  carteRev: number;
+  floor: Floor;
+  settings: Settings;
+  staff: Staff[];
+  paid: Paid[];
+  shift: Shift | null;
+  log: LogEvent[];
+}
+
+export interface User { id: string; user: string; name: string; short: string; ini: string; role: string; access: string[]; perms: string[] }
+
+export interface Snapshot { me: User; revs: Record<string, number>; data: Partial<State> }
+
+export const emptyState = (): State => ({
+  orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] },
+  settings: {}, staff: [], paid: [], shift: null, log: [],
+});

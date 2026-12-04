@@ -224,5 +224,11 @@ __marimo__/
 .superpowers/
 node_modules/
 server/dist/
-web/vendor/
+client/dist/
+# the Python template above ignores every lib/ folder: the screens keep their shared code there
+!client/src/lib/
 deploy/backups/
+
+# compiled output of the client (tsc only type-checks; vite builds client/dist)
+client/**/*.js
+client/*.tsbuildinfo

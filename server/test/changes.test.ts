@@ -82,6 +82,22 @@ describe('snapshot and changesets', () => {
     expect(s.data.settings.name).toBe('Au Village');
   });
 
+  it('a table with an open order cannot be removed from the floor plan', async () => {
+    const t = (id: string) => ({ id, zone: 'esp', seats: 4, shape: 'square' });
+    const f = await post(app, manager, cs({ floor: { zones: [{ id: 'esp', name: 'Esplanade' }], tables: [t('E1'), t('E2')] } }, { floor: null }));
+    expect(f.statusCode).toBe(200);
+    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    const busy = await post(app, manager, cs({ floor: { zones: [{ id: 'esp', name: 'Esplanade' }], tables: [t('E2')] } }, { floor: f.json().revs.floor }));
+    expect(busy.statusCode).toBe(400);
+    expect(busy.json().error).toContain('E1');
+    const free = await post(app, manager, cs({ floor: { zones: [{ id: 'esp', name: 'Esplanade' }], tables: [t('E1')] } }, { floor: f.json().revs.floor }));
+    expect(free.statusCode).toBe(200);
+    // the other way round: a tablet that still shows E2 cannot open an order on it once it is gone
+    const stale = await post(app, waiter, cs({ 'order:E2': order([line()]) }, { 'order:E2': null }));
+    expect(stale.statusCode).toBe(400);
+    expect(stale.json().error).toContain('E2');
+  });
+
   it('a waiter cannot delete an order once a line was sent', async () => {
     await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
     const r = await post(app, waiter, cs({}, { 'order:E1': 1 }, { del: ['order:E1'] }));

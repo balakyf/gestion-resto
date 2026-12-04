@@ -1,0 +1,99 @@
+// Manager back-office: dashboard, live orders, menu, team, floor plan, business details.
+import { useEffect, useState } from 'react';
+import { getStore, logout } from '../../lib/store';
+import { useAppState } from '../../lib/hooks';
+import { hm, dateFr } from '../../lib/format';
+import { Avatar, Icon, cx } from '../../ui/ui';
+import { Dashboard, approvalsOf } from './Dashboard';
+import { Orders } from './Orders';
+import { Carte } from './Carte';
+import { Staff } from './Staff';
+import { Salle } from './Salle';
+import { Etab } from './Etab';
+import './manager.css';
+
+export type Page = 'dash' | 'orders' | 'carte' | 'staff' | 'salle' | 'etab';
+const PAGES: [Page, string, string][] = [
+  ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['carte', 'restaurant_menu', 'Carte & prix'],
+  ['staff', 'badge', 'Équipe & comptes'], ['salle', 'table_restaurant', 'Salle'], ['etab', 'storefront', 'Établissement'],
+];
+const OTHER: [string, string, string][] = [['/caisse', 'point_of_sale', 'Caisse'], ['/cuisine', 'skillet', 'Écran cuisine'], ['/bar', 'local_bar', 'Écran bar'], ['/tablette', 'tablet', 'Tablette serveur']];
+
+function pageFromUrl(): Page {
+  const p = new URLSearchParams(location.search).get('page') as Page | null;
+  return p && PAGES.some(x => x[0] === p) ? p : 'dash';
+}
+
+export default function Manager() {
+  const st = useAppState();
+  const me = getStore().me!;
+  const [page, setPage] = useState<Page>(pageFromUrl);
+  const [orderSel, setOrderSel] = useState<string | null>(null);
+
+  const go = (p: Page, sel?: string) => {
+    setPage(p);
+    if (sel !== undefined) setOrderSel(sel);
+    const u = new URL(location.href);
+    if (p === 'dash') u.searchParams.delete('page'); else u.searchParams.set('page', p);
+    history.replaceState(null, '', u);
+    document.querySelector('.mgr-main')?.scrollTo(0, 0);
+  };
+  useEffect(() => { const h = () => setPage(pageFromUrl()); window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h); }, []);
+
+  const nAppr = approvalsOf(st).length;
+  const shift = st.shift;
+  const today = dateFr(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const shiftSub = !shift ? 'Caisse pas encore ouverte · ' + today
+    : shift.closed ? 'Dernière caisse · ouverte à ' + hm(shift.openedAt || 0) + ', clôturée à ' + hm(shift.closedAt || 0)
+    : 'Service en cours depuis ' + hm(shift.openedAt || 0) + ' · ' + today;
+  const titles: Record<Page, [string, string]> = {
+    dash: ['Tableau de bord', shiftSub],
+    orders: ['Commandes en cours', 'Toutes les commandes ouvertes · modifications envoyées en direct'],
+    carte: ['Carte & prix', 'Plats, boissons, options et photos · visible tout de suite sur les tablettes'],
+    staff: ['Équipe & comptes', 'Comptes du personnel, écrans autorisés et droits'],
+    salle: ['Salle', 'Zones et tables du plan de salle · visibles tout de suite sur les tablettes'],
+    etab: ['Établissement', 'Nom, adresse et identifiants imprimés sur les tickets'],
+  };
+
+  return (
+    <div className="mgr">
+      <nav className="mgr-nav" aria-label="Back-office">
+        <div className="mgr-brand">
+          <span className="brand-mark">AV</span>
+          <span className="mgr-brand-text"><b>{st.settings?.name || 'Au Village'}</b><span className="faint">Back-office</span></span>
+        </div>
+        <div className="mgr-nav-list">
+          {PAGES.map(([id, icon, label]) => (
+            <button key={id} type="button" className={cx('mgr-nav-btn', page === id && 'on')} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} title={label}>
+              <Icon name={icon} fill={page === id} /><span className="lbl">{label}</span>
+              {id === 'dash' && nAppr > 0 && <span className="badge">{nAppr}</span>}
+            </button>
+          ))}
+          <div className="mgr-nav-sep section-label"><span className="lbl">Autres écrans</span></div>
+          {OTHER.map(([href, icon, label]) => (
+            <a key={href} className="mgr-nav-btn" href={href} target="_blank" rel="noreferrer" title={label}><Icon name={icon} /><span className="lbl">{label}</span></a>
+          ))}
+        </div>
+        <div className="mgr-me">
+          <Avatar ini={me.ini} />
+          <span className="mgr-me-text"><b className="ellipsis">{me.name}</b><span className="faint">{me.role || 'Manager'}</span></span>
+          <button type="button" className="icon-btn" title="Se déconnecter" aria-label="Se déconnecter" onClick={() => void logout()}><Icon name="logout" /></button>
+        </div>
+      </nav>
+      <main className="mgr-main scroll">
+        <header className="mgr-head">
+          <h1>{titles[page][0]}</h1>
+          <p className="muted">{titles[page][1]}</p>
+        </header>
+        <div className={cx('mgr-page', 'p-' + page)}>
+          {page === 'dash' && <Dashboard onOpenOrder={tid => go('orders', tid)} />}
+          {page === 'orders' && <Orders sel={orderSel} onSel={setOrderSel} />}
+          {page === 'carte' && <Carte />}
+          {page === 'staff' && <Staff />}
+          {page === 'salle' && <Salle />}
+          {page === 'etab' && <Etab />}
+        </div>
+      </main>
+    </div>
+  );
+}

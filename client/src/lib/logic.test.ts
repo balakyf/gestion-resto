@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { billTotal, unitFor, vatOf } from './money';
+import { Store, diff, entities, setKey } from './store';
+import { fmt, money } from './format';
+import { layout } from './refs';
+import { receipt } from './print';
+import { emptyState, type Line, type Order } from './types';
+import { tickets } from '../screens/kitchen/Kitchen';
+import { allBills, totalOf } from '../screens/cashier/bills';
+
+const line = (o: Partial<Line>): Line => ({ uid: 'u' + Math.random(), id: 'x', name: 'X', qty: 1, unit: 1000, status: 'sent', detail: '', note: '', dest: 'cuisine', ...o });
+const order = (lines: Line[], o: Partial<Order> = {}): Order => ({ w: 'kossi', g: 2, at: 1, ready: false, bill: null, lines, ...o });
+
+describe('money', () => {
+  it('bills sent lines, the delivery fee and the discount, never drafts or cancelled lines', () => {
+    const o = order([line({ qty: 2, unit: 1500 }), line({ status: 'draft' }), line({ status: 'cancelled' })], { fee: 500, discount: { label: '10 %', amount: 300, reason: '', by: '' } });
+    expect(billTotal(o)).toBe(3200);
+  });
+  it('VAT is 18 % included', () => { expect(vatOf(11800)).toBe(1800); });
+  it('a size sets the price, add-ons add to it', () => {
+    const it = { id: 'p', name: 'Poulet', cat: 'g', price: 4000, groups: [
+      { label: 'Portion', variant: true, req: true, choices: [['Demi', 4000], ['Entier', 7500]] as [string, number][] },
+      { label: 'Sup', multi: true, choices: [['Œuf', 300]] as [string, number][] }] };
+    expect(unitFor(it, { 0: [1], 1: [0] })).toEqual({ unit: 7800, detail: 'Entier · Œuf' });
+  });
+  it('formats amounts the French way', () => { expect(fmt(1234567)).toBe('1\u202f234\u202f567'); expect(money(500)).toBe('500 F'); });
+});
+
+describe('store records', () => {
+  it('turns a change of the state into the records it touched', () => {
+    const a = emptyState();
+    a.orders.E1 = order([line({})]);
+    const b = structuredClone(a);
+    b.orders.E1.g = 4; b.orders.E2 = order([]); delete (b.orders as Record<string, Order>).E1;
+    b.orders.E3 = order([]);
+    const ch = diff(a, b);
+    expect(Object.keys(ch.set).sort()).toEqual(['order:E2', 'order:E3']);
+    expect(ch.del).toEqual(['order:E1']);
+  });
+  it('never keeps a password on screen', () => {
+    const s = emptyState();
+    setKey(s, 'staff:m1', { id: 'm1', user: 'afi.d', pw: 'secret-1234', pin: '1234' });
+    expect(s.staff[0]).toEqual({ id: 'm1', user: 'afi.d' });
+    expect(Object.keys(entities(s))).toContain('staff:m1');
+  });
+});
+
+describe('store codes', () => {
+  it('sends a new password to the server but keeps it neither on screen nor in the saved outbox', () => {
+    const saved = new Map<string, string>(), sent: string[] = [];
+    (globalThis as any).localStorage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => { saved.set(k, v); }, removeItem: (k: string) => { saved.delete(k); } };
+    (globalThis as any).fetch = (_u: string, o: { body: string }) => { sent.push(o.body); return new Promise(() => {}); };
+    const me = { id: 'm1', name: 'Sélom A.', short: 'Sélom A.', ini: 'SA', access: ['admin'], perms: [] } as any;
+    const store = new Store({ me, revs: {}, data: {} } as any);
+    store.update(d => { d.staff = [{ id: 'm2', name: 'Afi D.', status: 'active', pw: 'bissap-gari-0042', pin: '4321' } as any]; });
+    store.update(d => { d.settings = { name: 'Au Village' }; });
+    expect(JSON.stringify(store.state.staff)).not.toContain('bissap');
+    expect(sent[0]).toContain('bissap-gari-0042');
+    const outbox = [...saved.values()].join('');
+    expect(outbox).not.toContain('bissap');
+    expect(outbox).toContain('Au Village');
+  });
+});
+
+describe('store recovery', () => {
+  const me = { id: 'm1', name: 'Sélom A.', short: 'Sélom A.', ini: 'SA', access: ['admin'], perms: [] } as any;
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  it('drops codes left in an outbox saved by an older version, keeps the rest', () => {
+    const old = [
+      { id: 'a', user: 'm1', base: {}, events: [], ch: { set: { 'staff:m2': { id: 'm2', pw: 'bissap-gari-0042', pin: '4321' } }, del: [] } },
+      { id: 'b', user: 'm9', base: {}, events: [], ch: { set: { 'staff:m3': { id: 'm3', pin: '1111' } }, del: [] } },
+      { id: 'c', user: 'm1', base: {}, events: [], ch: { set: { settings: { name: 'Au Village' } }, del: [] } },
+    ];
+    const saved = new Map<string, string>([['av-outbox-v1', JSON.stringify(old)]]);
+    (globalThis as any).localStorage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => { saved.set(k, v); }, removeItem: (k: string) => { saved.delete(k); } };
+    (globalThis as any).fetch = () => new Promise(() => {});
+    const store = new Store({ me, revs: {}, data: {} } as any);
+    expect(store.pending()).toBe(1);
+    store.update(d => { d.settings = { name: 'Au Village 2' }; });
+    const out = saved.get('av-outbox-v1') || '';
+    expect(out).not.toContain('bissap');
+    expect(out).not.toContain('1111');
+    store.stop();
+  });
+  it('keeps a refused action while the fresh snapshot cannot be loaded', async () => {
+    const saved = new Map<string, string>();
+    (globalThis as any).localStorage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => { saved.set(k, v); }, removeItem: (k: string) => { saved.delete(k); } };
+    (globalThis as any).fetch = (u: string) => (u === '/api/changes'
+      ? Promise.resolve({ status: 409, json: async () => ({ error: 'Données modifiées ailleurs' }) })
+      : Promise.reject(new Error('offline')));
+    const store = new Store({ me, revs: {}, data: {} } as any);
+    let failed = false;
+    store.update(d => { d.settings = { name: 'Au Village' }; }, { onError: () => { failed = true; } });
+    for (let i = 0; i < 60; i++) await tick();
+    expect(failed).toBe(false);
+    expect(store.pending()).toBe(1);
+    expect(saved.get('av-outbox-v1') || '').toContain('Au Village');
+    store.stop();
+  });
+});
+
+describe('kitchen tickets', () => {
+  it('one ticket per round and station, with its step', () => {
+    const s = emptyState();
+    s.orders.E1 = order([
+      line({ round: 'r1', status: 'prep' }), line({ round: 'r1', status: 'ready' }), line({ round: 'r1', dest: 'bar', status: 'sent' }),
+      line({ round: 'r2', status: 'sent' }), line({ round: 'r3', status: 'draft' }), line({ round: 'r4', status: 'cancelled' }),
+    ]);
+    const k = tickets(s, 'cuisine');
+    expect(k.map(t => [t.id, t.status])).toEqual([['E1|r1', 'prep'], ['E1|r2', 'new']]);
+    expect(tickets(s, 'bar').map(t => t.status)).toEqual(['new']);
+  });
+});
+
+describe('cashier', () => {
+  it('lists bills asked for, then this till’s tickets', () => {
+    const s = emptyState();
+    s.shift = { id: 2, float: 0, closed: false };
+    s.orders.E1 = order([line({ unit: 2500 })], { bill: { mode: 'print', at: 5 } });
+    s.orders.E2 = order([line({})]);
+    const paid = { src: 'E3', w: null, lines: [], discount: null, status: 'paid' as const, paidAt: 9, recv: 0, total: 700, change: 0, doc: 'ticket' as const };
+    s.paid = [{ ...paid, id: 'a', shiftId: 1 }, { ...paid, id: 'b', shiftId: 2 }];
+    const bills = allBills(s, () => 'Esplanade');
+    expect(bills.map(b => [b.id, b.status, totalOf(b)])).toEqual([['E1', 'pending', 2500], ['b', 'paid', 700]]);
+  });
+  it('prints the restaurant, the ticket number and the VAT', () => {
+    const r = receipt({ src: 'E1', w: null, lines: [{ name: 'Pils', qty: 2, detail: '', unit: 1000 }], discount: null, total: 2000, recv: 5000, change: 3000, ticket: 7, doc: 'invoice', invName: 'Société L', status: 'paid' },
+      { name: 'Au Village', nif: 'NIF-1' }, 'Kossi A.', 'Akossiwa M.');
+    expect(r).toMatchObject({ name: 'AU VILLAGE', doc: 'FACTURE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', client: 'Client : Société L', change: fmt(3000) });
+  });
+});
+
+describe('floor plan', () => {
+  it('places tables without a position on a free slot of their zone', () => {
+    const f = layout({ zones: [{ id: 'z', name: 'Z' }], tables: [{ id: 'A', zone: 'z', seats: 2, x: 100 - 52, y: 96 - 52 }, { id: 'B', zone: 'z', seats: 4 }] });
+    const [a, b] = f.tables;
+    expect(a.x).toBe(48);
+    expect(b.x).not.toBe(a.x);
+  });
+});

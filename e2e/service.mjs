@@ -103,7 +103,7 @@ try {
     await waitFor(() => tab.evaluate(() => window.AVBus.read().orders.E1.lines.some(l => l.id === 'poulet' && l.status === 'ready')), 3000, 'tablet sees ready');
     check(true, 'Ready reaches the waiter’s tablet');
     await kds.getByText('Attiéké', { exact: true }).last().click().catch(() => {});
-    const back = kds.getByRole('button', { name: /Remettre en vente|Attiéké/ }).last();
+    const back = kds.getByRole('button', { name: 'Remettre en vente : Attiéké' });
     await back.click();
     await waitFor(async () => !(await kitchenApi.state()).data.menu.attieke, 5000, 'back on sale');
     check(true, '"Remettre en vente" clears the sold-out mark');
@@ -159,7 +159,7 @@ try {
     await caisse.getByRole('button', { name: /Ouvrir avec ce fond/ }).click();
     const sh = await waitFor(async () => { const x = (await srv()).shift; return x && !x.closed && x; }, 5000, 'till open');
     check(sh.float === 20000 && sh.openedBy === 'Akossiwa M.', 'the till opens with a 20 000 F float, by Akossiwa M.');
-    await caisse.waitForSelector('text=fond de caisse 20 000 F', { timeout: 3000 });
+    await caisse.waitForSelector('text=fond de caisse 20\u202f000 F', { timeout: 3000 });
 
     await caisse.getByRole('button', { name: /Table E1/ }).first().click();
     await caisse.getByRole('button', { name: '+10 000' }).click();
@@ -200,7 +200,7 @@ try {
     await caisse.getByRole('button', { name: 'Terminé' }).click();
 
     // the manager cancels the invoice with their password at the cashier
-    await caisse.getByRole('button', { name: /Encaissées/ }).click();
+    await caisse.getByRole('tab', { name: /Encaissées/ }).click();
     await caisse.getByRole('button', { name: /Ticket n° 2/ }).click();
     await caisse.getByRole('button', { name: /Annuler le ticket/ }).click();
     await caisse.fill('input[placeholder="Identifiant du manager"]', 'selom.a');
@@ -213,7 +213,7 @@ try {
     check(true, 'the cancelled ticket shows as cancelled');
     const back2 = await waitFor(async () => (await srv()).orders['E2-R2'], 5000, 'bill back to pending');
     check(back2.bill && !back2.w && back2.lines.every(l => l.status === 'served') && billOf(back2) === p2.total, 'the cancelled ticket’s bill is back to pay, as E2-R2, for the same ' + fmt(p2.total) + ' F');
-    await caisse.getByRole('button', { name: /À encaisser/ }).first().click();
+    await caisse.getByRole('tab', { name: /À encaisser/ }).first().click();
     await caisse.waitForSelector('text=Table E2-R2', { timeout: 3000 });
     check(true, 'the cashier sees it waiting to be paid again');
 
@@ -296,7 +296,7 @@ try {
     check(relog.status() !== 200, '[RF 4] the suspended waiter cannot sign in again');
 
     // floor: a new table appears on the tablets
-    await mgr.getByRole('button', { name: /^.?table_restaurant.?Salle/ }).click();
+    await mgr.getByRole('button', { name: 'Salle', exact: true }).click();
     await mgr.getByRole('button', { name: /Nouvelle table/ }).click();
     await mgr.fill('input[placeholder="ex. T11"]', 'T11');
     await mgr.getByRole('button', { name: 'Terrasse', exact: true }).click();

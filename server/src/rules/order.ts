@@ -1,5 +1,5 @@
 import { HttpError, has, type Ctx, type Rule } from './types.js';
-import { forbid } from './basic.js';
+import { forbid, lockTables } from './basic.js';
 import type { User } from '../auth.js';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -86,6 +86,16 @@ export const orderRule: Rule = {
       forbid();
     }
     if (!after || typeof after !== 'object' || !Array.isArray(after.lines)) throw new HttpError(400, 'Commande invalide');
+    if (!before) {
+      // a new order on a dining table (takeaways and bills sent back to the till carry a '-') needs that table on the floor plan
+      const tid = key.slice('order:'.length);
+      if (!tid.includes('-')) {
+        await lockTables(ctx);
+        const f = await ctx.c.query(`SELECT value FROM entities WHERE key = 'floor'`);
+        const tables = f.rows[0]?.value?.tables;
+        if (Array.isArray(tables) && !tables.some((t: any) => t && String(t.id) === tid)) bad('La table ' + tid + ' n’existe plus sur le plan de salle');
+      }
+    }
     if (after.fee !== undefined && after.fee !== null && !isInt(after.fee, 0)) bad('Frais de livraison invalides');
     const uids = after.lines.map((l: Line) => String(l?.uid));
     if (new Set(uids).size !== uids.length) bad('Commande invalide : article en double');

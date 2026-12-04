@@ -1,5 +1,6 @@
 // End-to-end helpers: start the real server on a throwaway database and drive screens with Playwright.
 import { spawn, execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,8 +27,19 @@ export function resetDb() {
 export function cli(script, args = []) {
   return execFileSync(tsx, [path.join(server, 'src/cli', script), ...args], { env, cwd: server }).toString();
 }
+/** the server serves the built screens (client/dist): build them once if they are missing, or always with E2E_BUILD=1 */
+let built = false;
+function buildClient() {
+  if (built) return;
+  built = true;
+  const client = path.join(root, 'client');
+  if (!process.env.E2E_BUILD && existsSync(path.join(client, 'dist/index.html'))) return;
+  if (!existsSync(path.join(client, 'node_modules'))) execFileSync('npm', ['ci'], { cwd: client, stdio: 'inherit' });
+  execFileSync('npm', ['run', 'build'], { cwd: client, stdio: 'inherit' });
+}
 let proc = null;
 export async function startServer() {
+  buildClient();
   // E2E_BUILT=1 runs the compiled server (npm run build), as in production
   const cmd = process.env.E2E_BUILT ? ['node', [path.join(server, 'dist/src/index.js')]] : [tsx, [path.join(server, 'src/index.ts')]];
   proc = spawn(cmd[0], cmd[1], { env, cwd: server, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -52,7 +64,8 @@ export async function screen(browser, url, viewport = { width: 1920, height: 108
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   page.errors = []; page.external = [];
-  page.on('console', m => { if (m.type() === 'error') page.errors.push(m.text()); });
+  // a 409 is a handled conflict: the store replays the edit on the latest server state
+  page.on('console', m => { if (m.type() === 'error' && !/status of 409 \(Conflict\)/.test(m.text())) page.errors.push(m.text()); });
   page.on('pageerror', e => page.errors.push(String(e)));
   page.on('request', r => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) page.external.push(r.url()); });
   await page.goto(BASE + url);
@@ -88,9 +101,8 @@ export async function tabletLogin(browser, user, password = 'demo1234') {
   await page.fill('input[type="password"]', password);
   await page.click('text=Se connecter');
   await page.waitForSelector('text=Verrouiller', { timeout: 15000 });
-  // the page reloads after sign-in and shows its raw template for a moment: wait for the signed-in screen itself
-  await page.waitForFunction(() => window.AVBus && window.AVBus.me(), null, { timeout: 15000 }).catch(() => {});
-  await page.locator('text=Verrouiller').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  // the page reloads after sign-in: wait for the signed-in screen and its live connection
+  await page.waitForFunction(() => window.AVBus && window.AVBus.me(), null, { timeout: 15000 });
   page.errors.length = 0;
   return page;
 }
