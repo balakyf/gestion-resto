@@ -35,7 +35,7 @@ window.AVBus = (function () {
     if (kind === 'order') { if (v === undefined) delete d.orders[id]; else d.orders[id] = v; }
     else if (kind === 'soldout') { if (v === undefined) delete d.menu[id]; else d.menu[id] = v; }
     else if (kind === 'alert') arr('inbox', x => String(x.id) === id);
-    else if (kind === 'staff') arr('staff', x => x.id === id);
+    else if (kind === 'staff') { if (v) { delete v.pw; delete v.pin; } arr('staff', x => x.id === id); } // codes are never kept on screen
     else if (kind === 'paid') arr('paid', x => x.id === id);
     else if (kind === 'carte') { d.carte = v || { cats: [], items: [] }; d.carteRev = (d.carteRev || 0) + 1; }
     else if (kind === 'floor') d.floor = v || { zones: [], tables: [] };

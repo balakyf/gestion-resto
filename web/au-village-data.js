@@ -11,11 +11,21 @@ window.AV = (function () {
   const COLS = 5, CX0 = 100, DX = 173, CY0 = 96, DY = 190;
   function layout(floor) {
     const zones = ((floor && floor.zones) || []).map(z => ({ id: z.id, name: z.name }));
-    const perZone = {};
-    const tables = ((floor && floor.tables) || []).map(t => {
-      const shape = S[t.shape] ? t.shape : 'square', [w, h] = S[shape], i = (perZone[t.zone] = (perZone[t.zone] || 0) + 1) - 1;
-      const cx = Number.isFinite(t.x) ? t.x + w / 2 : CX0 + (i % COLS) * DX, cy = Number.isFinite(t.y) ? t.y + h / 2 : CY0 + Math.floor(i / COLS) * DY;
-      return { id: t.id, zone: t.zone, seats: Number(t.seats) || 2, shape, w, h, x: cx - w / 2, y: cy - h / 2 };
+    const all = (floor && floor.tables) || [], placed = {};
+    const box = t => { const [w, h] = S[S[t.shape] ? t.shape : 'square']; return { w, h }; };
+    // tables with a position keep it; the others take the first free slot of a 5-column grid in their zone
+    all.forEach(t => { if (Number.isFinite(t.x) && Number.isFinite(t.y)) (placed[t.zone] = placed[t.zone] || []).push(Object.assign({ x: t.x, y: t.y }, box(t))); });
+    const free = (zone, w, h) => {
+      const taken = placed[zone] = placed[zone] || [];
+      for (let i = 0; ; i++) {
+        const x = CX0 + (i % COLS) * DX - w / 2, y = CY0 + Math.floor(i / COLS) * DY - h / 2;
+        if (!taken.some(b => x < b.x + b.w + 12 && b.x < x + w + 12 && y < b.y + b.h + 12 && b.y < y + h + 12)) { const p = { x, y, w, h }; taken.push(p); return p; }
+      }
+    };
+    const tables = all.map(t => {
+      const shape = S[t.shape] ? t.shape : 'square', [w, h] = S[shape];
+      const p = Number.isFinite(t.x) && Number.isFinite(t.y) ? { x: t.x, y: t.y } : free(t.zone, w, h);
+      return { id: t.id, zone: t.zone, seats: Number(t.seats) || 2, shape, w, h, x: p.x, y: p.y };
     });
     return { zones, tables };
   }

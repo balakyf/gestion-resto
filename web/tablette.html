@@ -139,7 +139,7 @@ button{-webkit-tap-highlight-color:transparent}
               </header>
               <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px">
                 <div style="padding:22px 24px 0;display:flex;flex-direction:column;min-height:0">
-                  <div style="position:relative;flex:1;border-radius:22px;background-color:#FBFAF8;background-image:radial-gradient(#DDD9D1 1px,transparent 1px);background-size:22px 22px;border:1px solid #E4E1DB">
+                  <div style="position:relative;flex:1;overflow:auto;border-radius:22px;background-color:#FBFAF8;background-image:radial-gradient(#DDD9D1 1px,transparent 1px);background-size:22px 22px;border:1px solid #E4E1DB">
                     <sc-for list="{{ planTables }}" as="t" hint-placeholder-count="15">
                       <button onClick="{{ t.onClick }}" style="position:absolute;left:{{ t.x }};top:{{ t.y }};width:{{ t.w }};height:{{ t.h }};border-radius:{{ t.radius }};background:{{ t.bg }};border:{{ t.border }};color:{{ t.color }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0;box-shadow:0 1px 2px rgba(20,32,27,.06)" style-active="transform:scale(.97)">
                         <span style="font-size:20px;font-weight:600;letter-spacing:-.01em">{{ t.id }}</span>
@@ -908,9 +908,11 @@ class Component extends DCLogic {
       const fresh = b.lines.filter(l => l.status === 'ready' && !a.lines.some(x => x.uid === l.uid && x.status === 'ready'));
       if (fresh.length) msgs.push(this.title(k) + ' · ' + (fresh.some(l => l.dest === 'bar') ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
     });
-    Object.keys(prev).forEach(k => { if (prev[k].w === me && !next[k] && next[sh.movedTo && sh.movedTo[k]]) msgs.push(this.title(k) + ' déplacée en ' + sh.movedTo[k] + ' par le manager'); });
+    // a table the manager moved: the new order says where it came from
+    const mv = {}; Object.keys(next).forEach(t => { const o = next[t]; if (o.movedFrom && Date.now() - (o.movedAt || 0) < 120000) mv[o.movedFrom] = t; });
+    Object.keys(prev).forEach(k => { if (prev[k].w === me && !next[k] && next[mv[k]]) msgs.push(this.title(k) + ' déplacée en ' + mv[k] + ' par le manager'); });
     if (msgs.length) this.showToast(msgs[0]);
-    const st = this.state, mv = sh.movedTo || {}, nav = {};
+    const st = this.state, nav = {};
     if (st.screen === 'order' && st.tableId && !next[st.tableId] && mv[st.tableId] && next[mv[st.tableId]]) nav.tableId = mv[st.tableId];
     const cur = next[nav.tableId || st.tableId];
     if ((st.screen === 'order' || st.screen === 'billView') && cur && cur.w && cur.w !== me) Object.assign(nav, { screen: 'plan', sheet: null, sd: null });

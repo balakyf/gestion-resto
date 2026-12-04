@@ -47,6 +47,13 @@ describe('payments and till shift', () => {
     expect(s.data.paid[0].lines.map((l: any) => l.name)).toEqual(['Poulet braisé', 'Pils']);
   });
 
+  it('paid lines keep the item id and where it was prepared, for the sales split', async () => {
+    await openShift();
+    await pay(10000);
+    const s = await state(app, cashier);
+    expect(s.data.paid[0].lines.map((l: any) => [l.id, l.dest])).toEqual([['poulet', 'cuisine'], ['pils', 'bar']]);
+  });
+
   it('the discount is subtracted from the total', async () => {
     await openShift();
     const disc = order([line({ qty: 1, unit: 7500 }), line({ id: 'pils', name: 'Pils', qty: 2, unit: 1000, dest: 'bar' })], { bill: { mode: 'print', at: 1 }, discount: { label: '10 %', amount: 950, reason: 'Fidélité' } });

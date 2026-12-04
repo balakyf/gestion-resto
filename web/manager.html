@@ -45,7 +45,7 @@ input,button,textarea{font-family:inherit;color:inherit}
   </sc-if>
   <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
     <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
-      <div style="position:absolute;left:0;top:0;width:1440px;height:900px;transform:{{ devT }};transform-origin:0 0;border-radius:14px;overflow:hidden;background:#F6F5F2;border:1px solid #D6D2CA;box-shadow:0 30px 60px -24px rgba(20,32,27,.35);display:flex">
+      <div style="position:absolute;left:0;top:0;width:1440px;height:900px;transform:{{ devT }};transform-origin:0 0;overflow:hidden;background:#F6F5F2;display:flex">
         <nav style="width:240px;flex:none;background:#FFFFFF;border-right:1px solid #E4E1DB;display:flex;flex-direction:column;padding:18px 12px">
           <div style="display:flex;align-items:center;gap:10px;padding:2px 8px 18px">
             <div style="width:34px;height:34px;border-radius:10px;background:#14201B;color:#F6F5F2;display:grid;place-items:center;font-weight:700;font-size:13px">AV</div>
@@ -54,13 +54,14 @@ input,button,textarea{font-family:inherit;color:inherit}
           <sc-for list="{{ nav }}" as="n" hint-placeholder-count="5">
             <button onClick="{{ n.onClick }}" style="height:42px;flex:none;padding:0 10px;border:0;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;text-align:left;background:{{ n.bg }};font-weight:{{ n.weight }}"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:400;color:#5E625F">{{ n.icon }}</span><span style="flex:1">{{ n.label }}</span><sc-if value="{{ n.hasBadge }}" hint-placeholder-val="{{ false }}"><span style="min-width:22px;height:22px;padding:0 6px;border-radius:11px;font-size:12px;font-weight:600;display:grid;place-items:center;background:#FBE9E7;color:#B3342D">{{ n.badge }}</span></sc-if></button>
           </sc-for>
-          <span style="padding:18px 10px 6px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Autres modules</span>
-          <a href="Stock v2.dc.html" style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#3E4441;text-decoration:none;border-radius:10px" style-hover="background:#F6F5F2"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">inventory_2</span>Stock</a>
-          <a href="Caisse.dc.html" style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#3E4441;text-decoration:none;border-radius:10px" style-hover="background:#F6F5F2"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">point_of_sale</span>Caisse</a>
+          <span style="padding:18px 10px 6px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Autres écrans</span>
+          <a href="/caisse" style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#3E4441;text-decoration:none;border-radius:10px;display:none" style-hover="background:#F6F5F2"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">inventory_2</span>Stock</a>
+          <a href="/caisse" style="height:38px;padding:0 10px;display:flex;align-items:center;gap:10px;font-size:14px;color:#3E4441;text-decoration:none;border-radius:10px" style-hover="background:#F6F5F2"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">point_of_sale</span>Caisse</a>
           <div style="flex:1"></div>
           <div style="display:flex;align-items:center;gap:10px;padding:10px 8px;border-top:1px solid #F0EEEA">
-            <span style="width:36px;height:36px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:12.5px">SA</span>
-            <span style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">Sélom Adjo</span><span style="font-size:12px;color:#8E918D">Gérant</span></span>
+            <span style="width:36px;height:36px;flex:none;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:12.5px">{{ meIni }}</span>
+            <span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">{{ meName }}</span><span style="font-size:12px;color:#8E918D">{{ meRole }}</span></span>
+            <button onClick="{{ logout }}" title="Se déconnecter" style="width:34px;height:34px;flex:none;border:0;border-radius:9px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-size:19px">logout</span></button>
           </div>
         </nav>
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
@@ -83,6 +84,10 @@ input,button,textarea{font-family:inherit;color:inherit}
             </sc-if>
             <sc-if value="{{ isCarte }}" hint-placeholder-val="{{ false }}">
               <button onClick="{{ newDish }}" style="height:42px;padding:0 16px 0 12px;border:0;border-radius:11px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span>Nouveau plat ou boisson</button>
+            </sc-if>
+            <sc-if value="{{ isSalle }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ newZone }}" style="height:42px;padding:0 16px 0 12px;border:1.5px solid #D6D2CA;border-radius:11px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600"><span style="font-family:'Material Symbols Rounded';line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-size:20px">add</span>Nouvelle zone</button>
+              <button onClick="{{ newTable }}" style="height:42px;padding:0 16px 0 12px;border:0;border-radius:11px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600"><span style="font-family:'Material Symbols Rounded';line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-size:20px">add</span>Nouvelle table</button>
             </sc-if>
             <!-- @headeractions2 -->
           </header>
@@ -164,7 +169,7 @@ input,button,textarea{font-family:inherit;color:inherit}
                     <span style="flex:1;font-size:13px;color:#8E918D">{{ ccCount }}</span>
                     <button onClick="{{ editCat }}" style="height:36px;padding:0 12px;border:1.5px solid #D6D2CA;border-radius:10px;background:#FFFFFF;cursor:pointer;font-size:13.5px;font-weight:600">Modifier la catégorie</button>
                   </div>
-                  <div style="display:grid;grid-template-columns:56px minmax(0,1.6fr) 100px minmax(0,1.2fr) 96px;gap:14px;padding:10px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F6F5F2"><span></span><span>Article et options</span><span style="text-align:right">Prix</span><span>Fiche technique</span><span>Statut</span></div>
+                  <div style="display:grid;grid-template-columns:56px minmax(0,1.6fr) 100px minmax(0,1.2fr) 96px;gap:14px;padding:10px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F6F5F2"><span></span><span>Article et options</span><span style="text-align:right">Prix</span><span>Préparé</span><span>Statut</span></div>
                   <sc-for list="{{ dishRows }}" as="r" hint-placeholder-count="6">
                     <button onClick="{{ r.onClick }}" style="width:100%;display:grid;grid-template-columns:56px minmax(0,1.6fr) 100px minmax(0,1.2fr) 96px;gap:14px;align-items:center;padding:9px 18px;border:0;border-bottom:1px solid #F6F5F2;background:#FFFFFF;cursor:pointer;text-align:left;opacity:{{ r.op }}" style-hover="background:#FAF9F7">
                       <span style="width:56px;height:44px;border-radius:10px;background-color:#F0EEEA;background-size:cover;background-position:center;background-image:{{ r.bg }}"></span>
@@ -330,7 +335,7 @@ input,button,textarea{font-family:inherit;color:inherit}
             </sc-if>
             <sc-if value="{{ isStaff }}" hint-placeholder-val="{{ false }}">
               <div style="display:flex;flex-direction:column;gap:16px">
-                <div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#E8E5DF;align-self:flex-start"><sc-for list="{{ staffTabs }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.onClick }}" style="height:38px;padding:0 14px;border:0;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;background:{{ t.bg }};color:{{ t.ink }}">{{ t.label }}</button></sc-for></div>
+                <div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#E8E5DF;align-self:flex-start;display:none"><sc-for list="{{ staffTabs }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.onClick }}" style="height:38px;padding:0 14px;border:0;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;background:{{ t.bg }};color:{{ t.ink }}">{{ t.label }}</button></sc-for></div>
                 <sc-if value="{{ stTeam }}" hint-placeholder-val="{{ false }}">
                   <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
                     <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 120px minmax(0,1.5fr) 90px 100px;gap:12px;padding:12px 18px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E918D;border-bottom:1px solid #F0EEEA"><span>Employé</span><span>Poste</span><span>Téléphone</span><span>Écrans</span><span>Depuis</span><span>Statut</span></div>
@@ -399,6 +404,38 @@ input,button,textarea{font-family:inherit;color:inherit}
                     <div style="padding:12px 18px;font-size:13px;color:#8E918D">« Prêt → servi » : temps moyen entre « Prêt » en cuisine ou au bar et « Servi » sur la tablette.</div>
                   </div>
                 </sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isSalle }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:16px">
+                <sc-for list="{{ salleZones }}" as="z" hint-placeholder-count="3">
+                  <div style="background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                    <div style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #F0EEEA">
+                      <span style="flex:1;font-size:16px;font-weight:700">{{ z.name }}</span>
+                      <span style="font-size:13px;color:#8E918D">{{ z.count }}</span>
+                      <button onClick="{{ z.edit }}" style="height:34px;padding:0 12px;border:1.5px solid #D6D2CA;border-radius:10px;background:#FFFFFF;cursor:pointer;font-size:13px;font-weight:600">Renommer</button>
+                    </div>
+                    <sc-for list="{{ z.tables }}" as="t" hint-placeholder-count="5">
+                      <button onClick="{{ t.onClick }}" style="width:100%;display:grid;grid-template-columns:120px 120px 140px minmax(0,1fr);gap:12px;align-items:center;padding:10px 18px;border:0;border-bottom:1px solid #F6F5F2;background:#FFFFFF;cursor:pointer;text-align:left;font-size:14px" style-hover="background:#FAF9F7">
+                        <span style="font-weight:600">{{ t.id }}</span><span style="color:#3E4441">{{ t.seats }}</span><span style="color:#5E625F">{{ t.shape }}</span><span style="color:{{ t.stInk }}">{{ t.status }}</span>
+                      </button>
+                    </sc-for>
+                    <sc-if value="{{ z.empty }}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:14px 18px;font-size:14px;color:#8E918D">Aucune table dans cette zone.</p></sc-if>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ salleEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin:8px 2px;font-size:15px;color:#8E918D">Créez d’abord une zone (Esplanade, Terrasse…), puis ajoutez ses tables.</p></sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isEtab }}" hint-placeholder-val="{{ false }}">
+              <div style="max-width:760px;background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;padding:22px 24px 24px;display:flex;flex-direction:column;gap:16px">
+                <span style="font-size:14px;color:#5E625F;text-wrap:pretty">Ces informations sont imprimées en tête des tickets de caisse et des factures.</span>
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+                  <sc-for list="{{ etabFields }}" as="f" hint-placeholder-count="6">
+                    <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">{{ f.label }}</span><input value="{{ f.value }}" onChange="{{ f.onChange }}" placeholder="{{ f.ph }}" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                  </sc-for>
+                </div>
+                <sc-if value="{{ etabHasErr }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#B3342D">{{ etabErr }}</span></sc-if>
+                <div style="display:flex;align-items:center;gap:14px"><button onClick="{{ etabSave }}" style="height:48px;padding:0 22px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Enregistrer</button><span style="font-size:13.5px;color:#8E918D">{{ etabNote }}</span></div>
               </div>
             </sc-if>
             <sc-if value="{{ isClients }}" hint-placeholder-val="{{ false }}">
@@ -523,7 +560,7 @@ input,button,textarea{font-family:inherit;color:inherit}
                         <div style="display:flex;align-items:center;gap:8px">
                           <input value="{{ c.name }}" onChange="{{ c.onName }}" placeholder="Choix" style="height:36px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:14px;background:#FFFFFF;outline:none;flex:1" style-focus="border-color:#14201B">
                           <span style="width:76px;text-align:right;font-size:12.5px;color:#5E625F">{{ c.priceLabel }}</span>
-                          <input value="{{ c.price }}" onChange="{{ c.onPrice }}" inputmode="numeric" placeholder="0" style="height:36px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:14px;background:#FFFFFF;outline:none;width:96px;font-variant-numeric:tabular-nums" style-focus="border-color:#14201B">
+                          <input value="{{ c.price }}" onChange="{{ c.onPrice }}" inputmode="numeric" placeholder="{{ c.priceLabel }}" style="height:36px;border-radius:11px;border:1.5px solid #D6D2CA;padding:0 12px;font-size:14px;background:#FFFFFF;outline:none;width:96px;font-variant-numeric:tabular-nums" style-focus="border-color:#14201B">
                           <span style="font-size:13px;color:#5E625F">F</span>
                           <button onClick="{{ c.remove }}" title="Retirer" style="width:32px;height:32px;border:0;border-radius:9px;background:transparent;cursor:pointer;display:grid;place-items:center;color:#5E625F" style-hover="background:#F0EEEA"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
                         </div>
@@ -533,7 +570,7 @@ input,button,textarea{font-family:inherit;color:inherit}
                   </sc-for>
                   <button onClick="{{ dAddGroup }}" style="align-self:flex-start;height:36px;padding:0 14px 0 10px;border:1.5px dashed #D6D2CA;border-radius:10px;background:transparent;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:#3E4441" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span>Ajouter un groupe d’options</button>
                 </div>
-                <div style="display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid #F0EEEA">
+                <div style="display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid #F0EEEA;display:none">
                   <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px"><span style="font-size:15px;font-weight:700">Fiche technique · ce que consomme une vente</span><span style="font-size:13px;font-weight:600;color:#3E4441;font-variant-numeric:tabular-nums">{{ dFtSum }}</span></div>
                   <sc-if value="{{ dHasTabs }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:3px;padding:3px;border-radius:12px;background:#F0EEEA;align-self:flex-start;flex-wrap:wrap"><sc-for list="{{ dFtTabs }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.onClick }}" style="height:34px;padding:0 12px;border:0;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;background:{{ p.bg }};color:{{ p.ink }}">{{ p.label }}</button></sc-for></div></sc-if>
                   <sc-for list="{{ dFt }}" as="l" hint-placeholder-count="2">
@@ -561,6 +598,28 @@ input,button,textarea{font-family:inherit;color:inherit}
                 <div style="display:flex;gap:10px"><sc-if value="{{ kCanDelete }}" hint-placeholder-val="{{ false }}"><button onClick="{{ kDelete }}" style="height:48px;padding:0 16px;border:1.5px solid #E8C4C1;border-radius:12px;background:#FFFFFF;color:#B3342D;cursor:pointer;font-size:14px;font-weight:600">Supprimer</button></sc-if><button onClick="{{ kSave }}" style="flex:1;height:48px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">{{ kSaveLabel }}</button></div>
               </div>
             </sc-if>
+            <sc-if value="{{ shTable }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ stop }}" style="width:560px;max-height:100%;overflow-y:auto;background:#FFFFFF;border-radius:22px;padding:22px 24px 24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:20px;font-weight:700">{{ tTitle }}</span><button onClick="{{ closeSheet }}" style="width:40px;height:40px;flex:none;border:0;border-radius:11px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-size:21px">close</span></button></div>
+                <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nom de la table</span><input value="{{ tId }}" onChange="{{ onTId }}" placeholder="ex. T11" disabled="{{ tIdLocked }}" autocapitalize="characters" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nombre de places</span><input value="{{ tSeats }}" onChange="{{ onTSeats }}" placeholder="Places" inputmode="numeric" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Zone</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ tZones }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.onClick }}" style="height:36px;padding:0 13px;border-radius:18px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Forme sur le plan</span><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ tShapes }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="height:36px;padding:0 13px;border-radius:18px;cursor:pointer;font-size:13.5px;font-weight:600;background:{{ c.bg }};color:{{ c.ink }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                <sc-if value="{{ tHasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size:13.5px;color:#8E918D">{{ tNote }}</span></sc-if>
+                <sc-if value="{{ tHasErr }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#B3342D">{{ tErr }}</span></sc-if>
+                <div style="display:flex;gap:10px"><sc-if value="{{ tCanDelete }}" hint-placeholder-val="{{ false }}"><button onClick="{{ tDelete }}" style="height:48px;padding:0 16px;border:1.5px solid #E8C4C1;border-radius:12px;background:#FFFFFF;color:#B3342D;cursor:pointer;font-size:14.5px;font-weight:600">Supprimer</button></sc-if><button onClick="{{ tSave }}" style="flex:1;height:48px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">{{ tSaveLabel }}</button></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ shZone }}" hint-placeholder-val="{{ false }}">
+              <div onClick="{{ stop }}" style="width:560px;max-height:100%;overflow-y:auto;background:#FFFFFF;border-radius:22px;padding:22px 24px 24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:20px;font-weight:700">{{ zTitle }}</span><button onClick="{{ closeSheet }}" style="width:40px;height:40px;flex:none;border:0;border-radius:11px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-size:21px">close</span></button></div>
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nom de la zone</span><input value="{{ zName }}" onChange="{{ onZName }}" placeholder="ex. Terrasse" style="height:46px;border-radius:12px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                <sc-if value="{{ zHasErr }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#B3342D">{{ zErr }}</span></sc-if>
+                <div style="display:flex;gap:10px"><sc-if value="{{ zCanDelete }}" hint-placeholder-val="{{ false }}"><button onClick="{{ zDelete }}" style="height:48px;padding:0 16px;border:1.5px solid #E8C4C1;border-radius:12px;background:#FFFFFF;color:#B3342D;cursor:pointer;font-size:14.5px;font-weight:600">Supprimer</button></sc-if><button onClick="{{ zSave }}" style="flex:1;height:48px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">{{ zSaveLabel }}</button></div>
+              </div>
+            </sc-if>
             <!-- @sheets2 -->
           </div>
         </sc-if>
@@ -572,35 +631,33 @@ input,button,textarea{font-family:inherit;color:inherit}
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
+<script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
 class Component extends DCLogic {
   state = { scale: 0.6, loaded: false, page: 'dash', approvals: [], expenses: [], period: '7', expCat: 'all', staffTab: 'team', shared: null, ordFilter: 'all', ordSel: null, os: {}, sheet: null, sd: null, toast: null, aud: 'fideles', channel: 'whatsapp', msg: 'Bonjour {prénom} ! Ce vendredi, soirée grillades au Village avec un cocktail offert pour toute table de 4. Réservez au 90 00 00 00.' };
 
   componentDidMount() {
-    const wait = () => { if (window.AV && window.AVM && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
+    const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
     wait();
     this.onResize = () => this.fit();
     window.addEventListener('resize', this.onResize);
     requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
     this.vro = new ResizeObserver(() => this.fit()); this.vro.observe(document.documentElement);
   }
-  componentDidUpdate(prev) { if ((prev.showGuide ?? true) !== (this.props.showGuide ?? true)) this.fit(); }
+  componentDidUpdate() {}
   componentWillUnmount() { if (this.vro) this.vro.disconnect(); clearTimeout(this.fitR); clearTimeout(this.wt); clearTimeout(this.tt); clearTimeout(this.fitT); window.removeEventListener('resize', this.onResize); if (this.unsub) this.unsub(); }
   stageRef = el => { this.stageEl = el; };
-  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  guideOn() { return false; }
   fit() {
     if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
-    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0));
-    const pad = this.guideOn() ? 40 : 12;
-    const s = Math.max(0.08, Math.min(1, (avail - pad) / 1440, (window.innerHeight - pad) / 900));
+    const s = Math.max(0.08, Math.min(2, window.innerWidth / 1440, window.innerHeight / 900));
     if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
   }
   init() {
-    const M = window.AVM, c = x => JSON.parse(JSON.stringify(x));
-    this.setState({ expenses: c(M.expenses), shared: window.AVBus.ensure(), loaded: true });
+    this.setState({ shared: window.AVBus.ensure(), loaded: true });
     this.unsub = window.AVBus.sub(sh => this.setState({ shared: sh }));
-    const p = window.AVBus.param('page'); if (['dash', 'orders', 'carte', 'reports', 'expenses', 'staff', 'clients'].includes(p)) this.setState({ page: p });
+    const p = window.AVBus.param('page'); if (['dash', 'orders', 'carte', 'staff', 'salle', 'etab'].includes(p)) this.setState({ page: p });
   }
+  meShort() { return window.AVBus.me().short; }
   fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
   showToast(m) { clearTimeout(this.tt); this.setState({ toast: m }); this.tt = setTimeout(() => this.setState({ toast: null }), 3000); }
   go(page) { this.setState({ page, sheet: null, sd: null }); }
@@ -626,7 +683,7 @@ class Component extends DCLogic {
       const r = fn(o, sh, now); if (r === false) return;
       ok = true; o.mgrAt = now;
       if (o.bill && r !== 'nobill') o.bill = Object.assign({}, o.bill, { outdated: (o.bill.outdated || 0) + 1 });
-      return { kind: 'mgr', tid, text: typeof text === 'function' ? text(o) : text, who: 'Sélom A.' };
+      return { kind: 'mgr', tid, text: typeof text === 'function' ? text(o) : text, who: this.meShort() };
     });
     this.setState({ shared: s2 });
     return ok;
@@ -636,7 +693,7 @@ class Component extends DCLogic {
     const done = this.mgrUpdate(tid, (o, sh, now) => {
       const l = o.lines.find(x => x.uid === uid); if (!l || l.status !== 'cancelReq') return false;
       item = l.qty + ' × ' + l.name; waiter = this.who(o.w);
-      if (ok) { Object.assign(l, { status: 'cancelled', by: 'Sélom A.', cancelledAt: now }); return null; }
+      if (ok) { Object.assign(l, { status: 'cancelled', by: this.meShort(), cancelledAt: now }); return null; }
       l.status = l.prev || 'prep'; l.refused = true; return 'nobill';
     }, o => (ok ? 'Annulation acceptée · ' : 'Annulation refusée · ') + item + ' · ' + this.otitle(tid, o));
     if (done) this.showToast(ok ? 'Annulation acceptée · ' + waiter + ', la cuisine ou le bar et la caisse sont prévenus' : 'Annulation refusée · l’article reste sur l’addition');
@@ -651,10 +708,10 @@ class Component extends DCLogic {
         label = '+1 ' + l.name;
       } else if (kind === 'minus' && l.qty > 1) {
         l.qty -= 1; l.mgrEdit = true;
-        o.lines.push(Object.assign({}, l, { uid: 'm' + now, qty: 1, status: 'cancelled', reason, by: 'Sélom A.', cancelledAt: now, mgrEdit: false }));
+        o.lines.push(Object.assign({}, l, { uid: 'm' + now, qty: 1, status: 'cancelled', reason, by: this.meShort(), cancelledAt: now, mgrEdit: false }));
         label = '−1 ' + l.name + ' (' + reason + ')';
       } else {
-        Object.assign(l, { status: 'cancelled', reason, by: 'Sélom A.', cancelledAt: now });
+        Object.assign(l, { status: 'cancelled', reason, by: this.meShort(), cancelledAt: now });
         label = 'Retiré : ' + l.qty + ' × ' + l.name + ' (' + reason + ')';
       }
     }, o => label + ' · ' + this.otitle(tid, o));
@@ -680,10 +737,9 @@ class Component extends DCLogic {
     let ok = false;
     const s2 = window.AVBus.update(sh => {
       const o = sh.orders[tid]; if (!o || sh.orders[to]) return;
-      sh.orders[to] = o; delete sh.orders[tid]; o.mgrAt = Date.now(); ok = true;
-      sh.movedTo = Object.assign({}, sh.movedTo, { [tid]: to });
+      sh.orders[to] = o; delete sh.orders[tid]; o.mgrAt = Date.now(); o.movedFrom = tid; o.movedAt = o.mgrAt; ok = true;
       (sh.inbox || []).forEach(x => { if (x.table === tid && x.status === 'new') x.table = to; });
-      return { kind: 'mgr', tid: to, text: 'Table ' + tid + ' déplacée vers ' + to, who: 'Sélom A.' };
+      return { kind: 'mgr', tid: to, text: 'Table ' + tid + ' déplacée vers ' + to, who: this.meShort() };
     });
     this.setState({ shared: s2, ordSel: ok ? to : this.state.ordSel, os: {} });
     if (ok) this.showToast('Table ' + tid + ' déplacée vers ' + to + ' · cuisine, bar, tablette et caisse à jour');
@@ -706,29 +762,28 @@ class Component extends DCLogic {
     const AV = window.AV, sd = this.state.sd, err = m => this.setState({ sd: Object.assign({}, sd, { err: m }) });
     const name = sd.name.trim().replace(/\s+/g, ' ');
     if (name.split(' ').length < 2) return err('Indiquez le prénom et le nom.');
-    if (!sd.tel.trim()) return err('Indiquez un numéro de téléphone.');
     const user = (sd.user || this.userFor(name, sd.id)).trim().toLowerCase();
     if (!/^[a-z0-9.]{3,}$/.test(user)) return err('Identifiant : lettres, chiffres et points, 3 caractères minimum.');
     if (this.team().some(x => x.user === user && x.id !== sd.id)) return err('Cet identifiant est déjà utilisé.');
     if (!sd.access.length && sd.role !== 'Livreur') return err('Choisissez au moins un écran, ou le poste Livreur.');
     const rec = { name, short: AV.short(name), ini: AV.ini(name), tel: sd.tel.trim(), role: sd.role, base: parseInt(String(sd.base).replace(/\D/g, '') || '0', 10), since: sd.since, access: sd.access.slice(), perms: sd.perms.slice(), user };
     if (sd.id) {
-      const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) Object.assign(m, rec); return { kind: 'staff', text: 'Compte modifié · ' + name, who: 'Sélom A.' }; });
+      const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) Object.assign(m, rec); return { kind: 'staff', text: 'Compte modifié · ' + name, who: this.meShort() }; });
       this.setState({ shared: s2, sheet: null, sd: null });
       return this.showToast('Compte de ' + name + ' mis à jour');
     }
     const id = 'm' + Date.now().toString(36);
-    const s2 = window.AVBus.update(sh => { sh.staff = (sh.staff || AV.team.map(m => Object.assign({}, m))).concat([Object.assign({ id, status: 'active', pw: sd.pw, pin: sd.pin }, rec)]); return { kind: 'staff', text: 'Compte créé · ' + name + ' (' + sd.role + ')', who: 'Sélom A.' }; });
+    const s2 = window.AVBus.update(sh => { sh.staff = (sh.staff || AV.team.map(m => Object.assign({}, m))).concat([Object.assign({ id, status: 'active', pw: sd.pw, pin: sd.pin }, rec)]); return { kind: 'staff', text: 'Compte créé · ' + name + ' (' + sd.role + ')', who: this.meShort() }; });
     this.setState({ shared: s2, sd: Object.assign({}, sd, { id, user, done: true, doneText: 'Compte créé pour ' + name }) });
   }
   resetPw() {
     const sd = this.state.sd, pw = this.genPw(), pin = this.genPin();
-    const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) { m.pw = pw; m.pin = pin; } return { kind: 'staff', text: 'Mot de passe réinitialisé · ' + sd.name, who: 'Sélom A.' }; });
+    const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) { m.pw = pw; m.pin = pin; } return { kind: 'staff', text: 'Mot de passe réinitialisé · ' + sd.name, who: this.meShort() }; });
     this.setState({ shared: s2, sd: Object.assign({}, sd, { pw, pin, done: true, doneText: 'Nouveaux codes pour ' + sd.name }) });
   }
   toggleSuspend() {
     const sd = this.state.sd, susp = sd.status !== 'suspended';
-    const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) m.status = susp ? 'suspended' : 'active'; return { kind: 'staff', text: (susp ? 'Compte suspendu · ' : 'Compte réactivé · ') + sd.name, who: 'Sélom A.' }; });
+    const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) m.status = susp ? 'suspended' : 'active'; return { kind: 'staff', text: (susp ? 'Compte suspendu · ' : 'Compte réactivé · ') + sd.name, who: this.meShort() }; });
     this.setState({ shared: s2, sheet: null, sd: null });
     this.showToast(susp ? sd.name + ' ne peut plus se connecter' : 'Compte de ' + sd.name + ' réactivé');
   }
@@ -738,13 +793,13 @@ class Component extends DCLogic {
     const sd = this.state.sd, amt = parseInt(String(sd.amt).replace(/\D/g, '') || '0', 10);
     if (!amt) return this.setState({ sd: Object.assign({}, sd, { err: 'Indiquez le montant.' }) });
     if (!sd.label.trim()) return this.setState({ sd: Object.assign({}, sd, { err: 'Indiquez à quoi correspond la dépense.' }) });
-    this.setState(s => ({ expenses: [{ d: 0, cat: sd.cat, label: sd.label.trim(), amt, from: sd.from, by: 'Sélom A.' }].concat(s.expenses), sheet: null, sd: null }));
+    this.setState(s => ({ expenses: [{ d: 0, cat: sd.cat, label: sd.label.trim(), amt, from: sd.from, by: this.meShort() }].concat(s.expenses), sheet: null, sd: null }));
     this.showToast('Dépense de ' + this.fmt(amt) + ' F enregistrée' + (sd.from === 'Caisse' ? ' · retirée du tiroir de caisse' : ''));
   }
   vMore() {
     const s = this.state, F = n => this.fmt(n), M = window.AVM, v = {};
     const seg = on => ({ bg: on ? '#FFFFFF' : 'transparent', ink: on ? '#14201B' : '#5E625F' });
-    v.hasSheet = !!s.sheet; v.closeSheet = () => this.setState({ sheet: null, sd: null }); v.stop = e => e.stopPropagation(); v.shExpense = s.sheet === 'expense'; v.shMember = false; v.shDish = false; v.shCat = false;
+    v.hasSheet = !!s.sheet; v.closeSheet = () => this.setState({ sheet: null, sd: null }); v.stop = e => e.stopPropagation(); v.shExpense = s.sheet === 'expense'; v.shMember = false; v.shDish = false; v.shCat = false; v.shTable = false; v.shZone = false;
     if (s.page === 'reports') {
       const n = parseInt(s.period, 10), ds = M.days.slice(-n), f = n / 30;
       const cui = ds.reduce((a, d) => a + d.cuisine, 0), bar = ds.reduce((a, d) => a + d.bar, 0), comps = ds.reduce((a, d) => a + d.comps, 0), net = cui + bar - comps;
@@ -845,7 +900,7 @@ class Component extends DCLogic {
   arts() { const sh = this.state.shared; return ((sh && sh.stock && sh.stock.arts) || []).filter(a => a.active !== false); }
   costOf(lines) { const arts = this.arts(); return (lines || []).reduce((t, l) => { const a = arts.find(x => x.id === l[0]); return t + (a ? a.cost * (a.use ? this.num(l[1]) / a.use.n : this.num(l[1])) : 0); }, 0); }
   setSd(p) { this.setState(s => ({ sd: Object.assign({}, s.sd, p, { err: '' }) })); }
-  saveCarte(fn, text) { const s2 = window.AVBus.update(sh => { const r = fn(sh.carte, sh); if (r === false) return; sh.carteRev = (sh.carteRev || 1) + 1; return { kind: 'menu', text, who: 'Sélom A.' }; }); this.setState({ shared: s2 }); }
+  saveCarte(fn, text) { const s2 = window.AVBus.update(sh => { const r = fn(sh.carte, sh); if (r === false) return; sh.carteRev = (sh.carteRev || 1) + 1; return { kind: 'menu', text, who: this.meShort() }; }); this.setState({ shared: s2 }); }
   openDish(id) {
     const carte = this.carte(), it = id ? carte.items.find(i => i.id === id) : null, groups = it ? JSON.parse(JSON.stringify(it.groups || [])) : [], r = (it && it.recipe) || { base: [], v: {} };
     const vgi = groups.findIndex(g => g.variant), rv = {}, S = ls => (ls || []).map(x => [x[0], String(x[1])]);
@@ -918,7 +973,7 @@ class Component extends DCLogic {
     v.dishRows = list.map(it => {
       const vg = (it.groups || []).find(g => g.variant), r = it.recipe || {}, ref = vg ? ((r.v || {})[vg.choices[0][0]] || r.base) : r.base, has = !!((r.base && r.base.length) || (r.v && Object.keys(r.v).length));
       const c = this.costOf(ref), p = vg ? vg.choices[0][1] : it.price, ph = it.photo || ((window.AV_PHOTOS || {})[it.id] || {}).u;
-      const ft = has ? ['Coût ' + F(c) + ' F · ' + Math.round(c / Math.max(1, p) * 100) + ' %' + (vg ? ' · ' + vg.choices[0][0] : ''), '#E3F3EA', '#17714A'] : cu ? ['Suivi par inventaire', '#F0EEEA', '#5E625F'] : ['Pas de fiche technique', '#FFF1D6', '#8A5A00'];
+      const ft = cu ? ['Cuisine', '#FBEEE6', '#9E4215'] : ['Bar', '#E9F0FB', '#21509F']; void has; void c;
       return { name: it.name, opts: (it.groups || []).length ? it.groups.map(g => g.label + ' (' + g.choices.length + ')').join(' · ') : 'Sans option', price: (vg ? 'dès ' : '') + F(vg ? Math.min.apply(null, vg.choices.map(x => x[1])) : it.price) + ' F',
         ft: ft[0], ftBg: ft[1], ftInk: ft[2], st: it.active === false ? 'Masqué' : 'En vente', stBg: it.active === false ? '#F0EEEA' : '#E3F3EA', stInk: it.active === false ? '#5E625F' : '#17714A', op: it.active === false ? '.6' : '1', bg: ph ? 'url("' + ph + '")' : 'none', onClick: () => this.openDish(it.id) };
     });
@@ -1054,40 +1109,163 @@ class Component extends DCLogic {
     return v;
   }
 
+  // ---------- dashboard: the current till's real sales ----------
+  vDash() {
+    const s = this.state, sh = s.shared || {}, F = n => this.fmt(n), shift = sh.shift || null, v = {};
+    const mine = b => !shift || b.shiftId == null || b.shiftId === shift.id;
+    const all = (sh.paid || []).filter(mine), paid = all.filter(b => b.status !== 'cancelled'), canc = all.filter(b => b.status === 'cancelled');
+    const destTot = (b, d) => (b.lines || []).filter(l => (l.dest === 'bar' ? 'bar' : 'cuisine') === d).reduce((a, l) => a + l.qty * l.unit, 0);
+    const ca = paid.reduce((a, b) => a + (b.total || 0), 0), cui = paid.reduce((a, b) => a + destTot(b, 'cuisine'), 0), bar = paid.reduce((a, b) => a + destTot(b, 'bar'), 0);
+    const covers = paid.reduce((a, b) => a + (Number(b.g) || 0), 0), pend = Object.keys(sh.orders || {}).map(k => sh.orders[k]).filter(o => o.bill);
+    v.kpis = [
+      { label: 'Chiffre d’affaires', value: F(ca) + ' F', sub: 'Cuisine ' + F(cui) + ' F · Bar ' + F(bar) + ' F', subInk: '#8E918D' },
+      { label: 'Couverts', value: String(covers), sub: paid.length + (paid.length > 1 ? ' tickets' : ' ticket') + (canc.length ? ' · ' + canc.length + ' annulé' + (canc.length > 1 ? 's' : '') : ''), subInk: '#8E918D' },
+      { label: 'Ticket moyen', value: F(paid.length ? ca / paid.length : 0) + ' F', sub: 'par addition encaissée', subInk: '#8E918D' },
+      { label: 'Additions en attente', value: F(pend.reduce((a, o) => a + this.otot(o), 0)) + ' F', sub: pend.length + (pend.length > 1 ? ' additions demandées, pas encore encaissées' : ' addition demandée, pas encore encaissée'), subInk: '#5A3BAF' }
+    ];
+    // sales per hour since the till opened (at most the last 10 hours)
+    const H = 3600000, start = shift ? shift.openedAt : (paid.length ? Math.min.apply(null, paid.map(b => b.paidAt)) : Date.now()), end = shift && shift.closed ? shift.closedAt : Date.now();
+    const h0 = Math.max(Math.floor(start / H), Math.floor(end / H) - 9), hours = [];
+    for (let h = h0; h <= Math.floor(end / H); h++) hours.push(h);
+    const per = hours.map(h => { const bs = paid.filter(b => Math.floor(b.paidAt / H) === h); return { h, cui: bs.reduce((a, b) => a + destTot(b, 'cuisine'), 0), bar: bs.reduce((a, b) => a + destTot(b, 'bar'), 0) }; });
+    const mx = Math.max(1, ...per.map(x => x.cui + x.bar));
+    v.hourBars = per.map(x => ({ hour: String(new Date(x.h * H).getHours()).padStart(2, '0') + 'h', label: x.cui + x.bar ? F((x.cui + x.bar) / 1000) + ' k' : '', h: Math.round((x.cui + x.bar) / mx * 170) + 'px', cui: String(x.cui), bar: String(x.bar) }));
+    // approvals
+    const SL = { sent: 'pas encore accepté', prep: 'en préparation', ready: 'prêt, pas encore servi', served: 'déjà servi' }, ap = this.liveApprovals();
+    v.approvals = ap.map(({ tid, o, l }) => ({ item: l.qty + ' × ' + l.name, value: F(l.qty * l.unit) + ' F', meta: (l.reqAt ? this.hm(l.reqAt) + ' · ' : '') + this.otitle(tid, o) + ' · ' + this.who(o.w) + ' · ' + (l.reason || ''), state: (l.dest === 'bar' ? 'Bar' : 'Cuisine') + ' · ' + (SL[l.prev] || 'en préparation'), accept: () => this.decide(tid, l.uid, true), refuse: () => this.decide(tid, l.uid, false) }));
+    v.noApprovals = !ap.length;
+    // alerts: till, sold-out items, changed bills, cancelled tickets
+    const T = { red: ['#FBE9E7', '#B3342D'], amber: ['#FFF1D6', '#8A5A00'], gray: ['#F0EEEA', '#3E4441'] }, al = [];
+    if (!shift) al.push({ icon: 'point_of_sale', text: 'Caisse pas encore ouverte', meta: 'La caissière l’ouvre avec le fond de caisse', tone: 'amber' });
+    else if (shift.closed) al.push({ icon: 'lock', text: 'Caisse clôturée à ' + this.hm(shift.closedAt) + ' par ' + (shift.closedBy || ''), meta: 'Attendu ' + F(shift.expected || 0) + ' F · compté ' + F(shift.counted || 0) + ' F · écart ' + (shift.gap > 0 ? '+' : shift.gap < 0 ? '−' : '') + F(Math.abs(shift.gap || 0)) + ' F', tone: shift.gap ? 'red' : 'gray' });
+    else al.push({ icon: 'point_of_sale', text: 'Caisse ouverte à ' + this.hm(shift.openedAt) + ' par ' + (shift.openedBy || ''), meta: 'Fond de caisse ' + F(shift.float) + ' F', tone: 'gray' });
+    Object.keys(sh.menu || {}).forEach(id => { const x = sh.menu[id]; if (!x || !x.out) return; const it = window.AV.byId[id]; al.push({ icon: 'block', text: (x.name || (it && it.name) || id) + ' épuisé', meta: (x.at ? this.hm(x.at) + ' · ' : '') + (x.by ? 'signalé par ' + x.by : ''), tone: 'red' }); });
+    Object.keys(sh.orders || {}).forEach(k => { const o = sh.orders[k]; if (o.bill && o.bill.outdated) al.push({ icon: 'receipt_long', text: 'Addition modifiée · ' + this.otitle(k, o), meta: 'À réimprimer avant l’encaissement', tone: 'amber' }); });
+    canc.forEach(b => al.push({ icon: 'receipt_long', text: 'Ticket n° ' + b.ticket + ' annulé · ' + F(b.total || 0) + ' F', meta: (b.cancelReason || '') + (b.cancelledBy ? ' · ' + b.cancelledBy : ''), tone: 'amber' }));
+    v.alerts = al.map(a => ({ icon: a.icon, text: a.text, meta: a.meta, bg: T[a.tone][0], ink: T[a.tone][1] }));
+    // best sellers
+    const top = {};
+    paid.forEach(b => (b.lines || []).forEach(l => { const k = l.name; top[k] = top[k] || { name: k, q: 0, a: 0, d: l.dest === 'bar' ? 'b' : 'c' }; top[k].q += l.qty; top[k].a += l.qty * l.unit; }));
+    v.tops = Object.keys(top).map(k => top[k]).sort((x, y) => y.a - x.a).slice(0, 5).map(t => ({ name: t.name, qty: '×' + t.q, amount: F(t.a) + ' F', dot: t.d === 'c' ? '#D2622C' : '#2C67C9' }));
+    return v;
+  }
+
+  // ---------- floor: zones and tables ----------
+  floor() { const sh = this.state.shared; return JSON.parse(JSON.stringify((sh && sh.floor) || { zones: [], tables: [] })); }
+  shapes() { return [['square', 'Carrée'], ['round', 'Ronde'], ['rect', 'Rectangle'], ['big', 'Grande']]; }
+  saveFloor(fn, text, done) {
+    window.AVBus.update(sh => { const f = sh.floor = sh.floor || { zones: [], tables: [] }; f.zones = f.zones || []; f.tables = f.tables || []; if (fn(f) === false) return; return { kind: 'floor', text }; }, done ? { onDone: done } : undefined);
+  }
+  vSalle() {
+    const sh = this.state.shared || {}, fl = this.floor(), orders = sh.orders || {}, SH = Object.fromEntries(this.shapes());
+    return {
+      salleEmpty: !fl.zones.length, newZone: () => this.openZone(null), newTable: () => this.openTable(null),
+      salleZones: fl.zones.map(z => {
+        const ts = fl.tables.filter(t => t.zone === z.id), seats = ts.reduce((a, t) => a + (Number(t.seats) || 0), 0);
+        return { name: z.name, count: ts.length + (ts.length > 1 ? ' tables · ' : ' table · ') + seats + ' places', empty: !ts.length, edit: () => this.openZone(z.id),
+          tables: ts.map(t => { const o = orders[t.id]; return { id: t.id, seats: t.seats + (t.seats > 1 ? ' places' : ' place'), shape: SH[t.shape] || 'Carrée', status: o ? 'Occupée · ' + (o.w ? this.who(o.w) : 'sans serveur') : 'Libre', stInk: o ? '#5A3BAF' : '#8E918D', onClick: () => this.openTable(t.id) }; }) };
+      })
+    };
+  }
+  openTable(id) {
+    const fl = this.floor(), t = id ? fl.tables.find(x => x.id === id) : null;
+    if (!fl.zones.length) return this.showToast('Créez d’abord une zone');
+    this.setState({ sheet: 'table', sd: { id: t ? t.id : null, tid: t ? t.id : '', seats: String(t ? t.seats : 4), zone: t ? t.zone : (this.state.lastZone || fl.zones[0].id), shape: t ? t.shape || 'square' : 'square', err: '' } });
+  }
+  saveTable() {
+    const sd = this.state.sd, fl = this.floor(), err = m => this.setState({ sd: Object.assign({}, sd, { err: m }) });
+    const tid = sd.id || String(sd.tid || '').trim().toUpperCase().replace(/\s+/g, ''), seats = parseInt(String(sd.seats).replace(/\D/g, ''), 10);
+    if (!/^[A-Z0-9]{1,6}$/.test(tid)) return err('Nom de la table : lettres et chiffres, 6 caractères au plus (ex. T11).');
+    if (!sd.id && fl.tables.some(t => t.id === tid)) return err('Une table porte déjà ce nom.');
+    if (!(seats >= 1 && seats <= 40)) return err('Indiquez le nombre de places (1 à 40).');
+    if (!fl.zones.some(z => z.id === sd.zone)) return err('Choisissez la zone.');
+    const zoneName = fl.zones.find(z => z.id === sd.zone).name;
+    this.saveFloor(f => {
+      const t = f.tables.find(x => x.id === tid);
+      if (t) { if (t.zone !== sd.zone) { delete t.x; delete t.y; } Object.assign(t, { zone: sd.zone, seats, shape: sd.shape }); }
+      else f.tables.push({ id: tid, zone: sd.zone, seats, shape: sd.shape });
+    }, (sd.id ? 'Table modifiée · ' : 'Table ajoutée · ') + tid + ' · ' + zoneName + ' · ' + seats + ' places');
+    this.setState({ sheet: null, sd: null, lastZone: sd.zone });
+    this.showToast('Table ' + tid + (sd.id ? ' mise à jour' : ' ajoutée en ' + zoneName) + ' · tablettes à jour');
+  }
+  deleteTable() {
+    const sd = this.state.sd, sh = this.state.shared || {};
+    if ((sh.orders || {})[sd.id]) return this.setState({ sd: Object.assign({}, sd, { err: 'Cette table a une commande ouverte : encaissez-la ou déplacez-la d’abord.' }) });
+    this.saveFloor(f => { f.tables = f.tables.filter(t => t.id !== sd.id); }, 'Table supprimée · ' + sd.id);
+    this.setState({ sheet: null, sd: null }); this.showToast('Table ' + sd.id + ' supprimée');
+  }
+  vTableSheet() {
+    const sd = this.state.sd || {}, fl = this.floor(), sh = this.state.shared || {}, setSd = p => this.setSd(p);
+    const chip = on => ({ bg: on ? '#14201B' : '#FFFFFF', ink: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #D6D2CA' });
+    return { shTable: true, tTitle: sd.id ? 'Table ' + sd.id : 'Nouvelle table', tId: sd.tid || '', onTId: e => { if (!sd.id) setSd({ tid: e.target.value.toUpperCase() }); },
+      tSeats: sd.seats || '', onTSeats: e => setSd({ seats: e.target.value.replace(/\D/g, '') }),
+      tZones: fl.zones.map(z => Object.assign({ label: z.name, onClick: () => setSd({ zone: z.id }) }, chip(sd.zone === z.id))),
+      tShapes: this.shapes().map(([id, label]) => Object.assign({ label, onClick: () => setSd({ shape: id }) }, chip(sd.shape === id))),
+      tHasNote: !!sd.id, tNote: 'Le nom d’une table ne change pas : pour la renommer, supprimez-la et créez-en une autre.',
+      tErr: sd.err || '', tHasErr: !!sd.err, tCanDelete: !!sd.id && !(sh.orders || {})[sd.id], tDelete: () => this.deleteTable(), tSave: () => this.saveTable(), tSaveLabel: sd.id ? 'Enregistrer' : 'Ajouter la table' };
+  }
+  openZone(id) { const z = id ? this.floor().zones.find(x => x.id === id) : null; this.setState({ sheet: 'zone', sd: { id: z ? z.id : null, name: z ? z.name : '', err: '' } }); }
+  saveZone() {
+    const sd = this.state.sd, fl = this.floor(), name = String(sd.name || '').trim().replace(/\s+/g, ' ');
+    if (!name) return this.setState({ sd: Object.assign({}, sd, { err: 'Indiquez le nom de la zone.' }) });
+    if (fl.zones.some(z => z.id !== sd.id && z.name.toLowerCase() === name.toLowerCase())) return this.setState({ sd: Object.assign({}, sd, { err: 'Une zone porte déjà ce nom.' }) });
+    let id = sd.id;
+    if (!id) { const base = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 16) || 'zone'; id = base; let n = 2; while (fl.zones.some(z => z.id === id)) { id = base + '_' + n; n += 1; } }
+    this.saveFloor(f => { const z = f.zones.find(x => x.id === id); if (z) z.name = name; else f.zones.push({ id, name }); }, (sd.id ? 'Zone renommée · ' : 'Zone créée · ') + name);
+    this.setState({ sheet: null, sd: null, lastZone: id }); this.showToast('Zone ' + name + (sd.id ? ' renommée' : ' créée'));
+  }
+  deleteZone() {
+    const sd = this.state.sd;
+    this.saveFloor(f => { if (f.tables.some(t => t.zone === sd.id)) return false; f.zones = f.zones.filter(z => z.id !== sd.id); }, 'Zone supprimée · ' + sd.name);
+    this.setState({ sheet: null, sd: null }); this.showToast('Zone ' + sd.name + ' supprimée');
+  }
+  vZoneSheet() {
+    const sd = this.state.sd || {}, fl = this.floor();
+    return { shZone: true, zTitle: sd.id ? 'Renommer la zone' : 'Nouvelle zone', zName: sd.name || '', onZName: e => this.setSd({ name: e.target.value }),
+      zErr: sd.err || '', zHasErr: !!sd.err, zCanDelete: !!sd.id && !fl.tables.some(t => t.zone === sd.id), zDelete: () => this.deleteZone(), zSave: () => this.saveZone(), zSaveLabel: sd.id ? 'Enregistrer' : 'Créer la zone' };
+  }
+
+  // ---------- establishment details printed on receipts ----------
+  etabFields() { return [['name', 'Nom de l’établissement', 'Au Village'], ['address', 'Adresse', 'Adresse'], ['phone', 'Téléphone', 'Téléphone'], ['nif', 'NIF', 'NIF'], ['rccm', 'RCCM', 'RCCM'], ['footer', 'Bas du ticket', 'Message en bas du ticket']]; }
+  vEtab() {
+    const s = this.state, cur = (s.shared || {}).settings || {}, draft = s.etab || cur, changed = !!s.etab && this.etabFields().some(([k]) => String(draft[k] || '') !== String(cur[k] || ''));
+    return {
+      etabFields: this.etabFields().map(([k, label, ph]) => ({ label, ph, value: draft[k] || '', onChange: e => { const val = e.target.value; this.setState(st => ({ etab: Object.assign({}, st.etab || ((st.shared || {}).settings || {}), { [k]: val }), etabErr: '' })); } })),
+      etabErr: s.etabErr || '', etabHasErr: !!s.etabErr, etabNote: changed ? 'Modifications non enregistrées' : '', etabSave: () => this.saveEtab()
+    };
+  }
+  saveEtab() {
+    const s = this.state, cur = (s.shared || {}).settings || {}, draft = s.etab || cur, out = {};
+    this.etabFields().forEach(([k]) => { out[k] = String(draft[k] || '').trim(); });
+    if (!out.name) return this.setState({ etabErr: 'Indiquez le nom de l’établissement.' });
+    window.AVBus.update(sh => { sh.settings = Object.assign({}, sh.settings, out); return { kind: 'settings', text: 'Informations de l’établissement modifiées' }; }, { onDone: () => this.showToast('Informations enregistrées · imprimées sur les prochains tickets') });
+    this.setState({ etab: null, etabErr: '' });
+  }
+
   renderVals() {
     const s = this.state, sc = s.scale, F = n => this.fmt(n);
-    const v = { devW: Math.round(1440 * sc) + 'px', devH: Math.round(900 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef, showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px',
-      hasToast: !!s.toast, toast: s.toast || '', nav: [], kpis: [], hourBars: [], approvals: [], alerts: [], tops: [], pageTitle: 'Tableau de bord', pageSub: '' };
+    const v = { devW: Math.round(1440 * sc) + 'px', devH: Math.round(900 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef, showGuide: false, mainPad: '0',
+      hasToast: !!s.toast, toast: s.toast || '', nav: [], kpis: [], hourBars: [], approvals: [], alerts: [], tops: [], pageTitle: 'Tableau de bord', pageSub: '', salleZones: [], etabFields: [] };
     if (!s.loaded) return v;
-    const M = window.AVM;
-    const pages = [['dash', 'space_dashboard', 'Tableau de bord', this.liveApprovals().length], ['orders', 'receipt_long', 'Commandes en cours', 0], ['carte', 'restaurant_menu', 'Carte & prix', 0], ['reports', 'monitoring', 'Ventes & rapports', 0], ['expenses', 'payments', 'Dépenses', 0], ['staff', 'badge', 'Personnel & paie', 0], ['clients', 'groups', 'Clients', 0]];
+    const pages = [['dash', 'space_dashboard', 'Tableau de bord', this.liveApprovals().length], ['orders', 'receipt_long', 'Commandes en cours', 0], ['carte', 'restaurant_menu', 'Carte & prix', 0], ['staff', 'badge', 'Équipe & comptes', 0], ['salle', 'table_restaurant', 'Salle', 0], ['etab', 'storefront', 'Établissement', 0]];
+    const me = window.AVBus.me() || {};
+    Object.assign(v, { meName: me.name || '', meRole: me.role || 'Manager', meIni: me.ini || '', logout: () => window.AVBus.logout() });
     v.nav = pages.map(([id, icon, label, n]) => ({ icon, label, bg: s.page === id ? '#F0EEEA' : 'transparent', weight: s.page === id ? 600 : 500, hasBadge: n > 0, badge: String(n), onClick: () => this.go(id) }));
     const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    const titles = { carte: ['Carte & prix', 'Plats, boissons, options, photos et fiches techniques · visible tout de suite sur les tablettes et le menu QR'], orders: ['Commandes en cours', 'Toutes les commandes ouvertes · modifications envoyées en direct'], dash: ['Tableau de bord', 'Service en cours · ' + today], reports: ['Ventes & rapports', 'Chiffre d’affaires, marges et résultat'], expenses: ['Dépenses', 'Sorties de caisse et paiements par banque'], staff: ['Personnel & paie', 'Planning, pointages, paie et performance'], clients: ['Clients', 'Fichier clients et messages SMS / WhatsApp'] };
-    Object.assign(v, { pageTitle: titles[s.page][0], pageSub: titles[s.page][1], isDash: s.page === 'dash', isReports: s.page === 'reports', isExpenses: s.page === 'expenses', isStaff: s.page === 'staff', isClients: s.page === 'clients', isOrders: s.page === 'orders', isCarte: s.page === 'carte' });
-    if (s.page === 'dash') {
-      const d = M.days[M.days.length - 1], wk = M.days[M.days.length - 8], tot = d.cuisine + d.bar, wkPart = Math.round((wk.cuisine + wk.bar) * 0.62), diff = Math.round((tot - wkPart) / wkPart * 100);
-      v.kpis = [
-        { label: 'Chiffre d’affaires', value: F(tot) + ' F', sub: (diff >= 0 ? '+' : '') + diff + ' % par rapport à la même heure jeudi dernier', subInk: diff >= 0 ? '#17714A' : '#B3342D' },
-        { label: 'Couverts', value: String(d.covers), sub: 'Cuisine ' + F(d.cuisine) + ' · Bar ' + F(d.bar), subInk: '#8E918D' },
-        { label: 'Addition moyenne', value: F(tot / Math.max(1, Math.round(d.covers / 2.8))) + ' F', sub: 'par table', subInk: '#8E918D' },
-        { label: 'Espèces chez les serveurs', value: '151 100 F', sub: '4 additions en attente d’encaissement', subInk: '#5A3BAF' }
-      ];
-      const mx = Math.max.apply(null, M.hours.map(h => h[1]));
-      v.hourBars = M.hours.map(([hour, p]) => ({ hour, label: F(tot * p / 1000) + ' k', h: Math.round(p / mx * 170) + 'px', cui: String(d.cuisine), bar: String(d.bar) }));
-      const SL = { sent: 'pas encore accepté', prep: 'en préparation', ready: 'prêt, pas encore servi', served: 'déjà servi' }, ap = this.liveApprovals();
-      v.approvals = ap.map(({ tid, o, l }) => ({ item: l.qty + ' × ' + l.name, value: F(l.qty * l.unit) + ' F', meta: (l.reqAt ? this.hm(l.reqAt) + ' · ' : '') + this.otitle(tid, o) + ' · ' + this.who(o.w) + ' · ' + (l.reason || ''), state: (l.dest === 'bar' ? 'Bar' : 'Cuisine') + ' · ' + (SL[l.prev] || 'en préparation'), accept: () => this.decide(tid, l.uid, true), refuse: () => this.decide(tid, l.uid, false) }));
-      v.noApprovals = !ap.length;
-      const T = { red: ['#FBE9E7', '#B3342D'], amber: ['#FFF1D6', '#8A5A00'], gray: ['#F0EEEA', '#3E4441'] };
-      v.alerts = M.alerts.map(a => ({ icon: a.icon, text: a.text, meta: a.meta, bg: T[a.tone][0], ink: T[a.tone][1] }));
-      v.tops = [['Poulet braisé', 31, 186500, 'c'], ['Pils 65 cl', 96, 96000, 'b'], ['Poisson braisé (tilapia)', 14, 91000, 'c'], ['Brochettes ×3', 27, 54000, 'c'], ['Flag 65 cl', 52, 52000, 'b']].map(([name, q, a, k]) => ({ name, qty: '×' + q, amount: F(a) + ' F', dot: k === 'c' ? '#D2622C' : '#2C67C9' }));
-    }
+    const shift = (s.shared || {}).shift, shiftSub = !shift ? 'Caisse pas encore ouverte' : shift.closed ? 'Dernière caisse · ouverte à ' + this.hm(shift.openedAt) + ', clôturée à ' + this.hm(shift.closedAt) : 'Service en cours depuis ' + this.hm(shift.openedAt) + ' · ' + today;
+    const titles = { carte: ['Carte & prix', 'Plats, boissons, options et photos · visible tout de suite sur les tablettes'], orders: ['Commandes en cours', 'Toutes les commandes ouvertes · modifications envoyées en direct'], dash: ['Tableau de bord', shiftSub], staff: ['Équipe & comptes', 'Comptes du personnel, écrans autorisés et droits'], salle: ['Salle', 'Zones et tables du plan de salle · visibles tout de suite sur les tablettes'], etab: ['Établissement', 'Nom, adresse et identifiants imprimés sur les tickets'] };
+    Object.assign(v, { pageTitle: titles[s.page][0], pageSub: titles[s.page][1], isDash: s.page === 'dash', isReports: s.page === 'reports', isExpenses: s.page === 'expenses', isStaff: s.page === 'staff', isClients: s.page === 'clients', isOrders: s.page === 'orders', isCarte: s.page === 'carte', isSalle: s.page === 'salle', isEtab: s.page === 'etab' });
+    if (s.page === 'dash') Object.assign(v, this.vDash());
+    if (s.page === 'salle') Object.assign(v, this.vSalle());
+    if (s.page === 'etab') Object.assign(v, this.vEtab());
     if (this.vMore) Object.assign(v, this.vMore());
     if (s.page === 'orders') Object.assign(v, this.vOrders());
     if (s.page === 'carte') Object.assign(v, this.vCarte());
     if (s.sheet === 'dish') Object.assign(v, this.vDish());
     if (s.sheet === 'cat') Object.assign(v, this.vCatSheet());
     if (s.sheet === 'member') Object.assign(v, this.vMember());
+    if (s.sheet === 'table') Object.assign(v, this.vTableSheet());
+    if (s.sheet === 'zone') Object.assign(v, this.vZoneSheet());
     return v;
   }
 }

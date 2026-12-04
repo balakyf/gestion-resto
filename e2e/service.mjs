@@ -1,5 +1,5 @@
 // Tasks 7-10: one service across real screens, each in its own browser.
-import { chromium, resetDb, cli, startServer, stopServer, screen, check, finish, sleep, apiAs, waitFor, tabletLogin } from './lib.mjs';
+import { chromium, resetDb, cli, startServer, stopServer, screen, check, finish, sleep, apiAs, waitFor, tabletLogin, BASE } from './lib.mjs';
 
 const only = process.argv[2]; // run a single part: tablet | kitchen | cashier | manager
 const want = part => !only || only === part;
@@ -24,7 +24,7 @@ async function addItem(page, cat, item, choices = [], plus = 0) {
 
 try {
   // ---------------- Task 7: waiter tablet ----------------
-  if (want('tablet') || want('kitchen') || want('cashier')) {
+  if (want('tablet') || want('kitchen') || want('cashier') || want('manager')) {
     console.log('Tablet');
     const tab = await tabletLogin(browser, 'kossi.a');
     const other = await tabletLogin(browser, 'afi.d');
@@ -63,7 +63,7 @@ try {
   }
 
   // ---------------- Task 8: kitchen and bar ----------------
-  if (want('kitchen') || want('cashier')) {
+  if (want('kitchen') || want('cashier') || want('manager')) {
     console.log('Kitchen and bar');
     const tab = globalThis.tab;
     await tab.getByText('E1', { exact: true }).first().click();
@@ -121,7 +121,7 @@ try {
   }
 
   // ---------------- Task 9: cashier ----------------
-  if (want('cashier')) {
+  if (want('cashier') || want('manager')) {
     console.log('Cashier');
     const tab = globalThis.tab, other = globalThis.other;
     const srv = async () => (await kitchenApi.state()).data;
@@ -135,6 +135,7 @@ try {
     };
     await askBill(tab, 'E1');
     const total1 = billOf((await srv()).orders.E1);
+    globalThis.total1 = total1;
 
     const caisse = await screen(browser, '/caisse');
     globalThis.caisse = caisse;
@@ -228,9 +229,117 @@ try {
     check(caisse.errors.length === 0, 'no console errors on the cashier (' + caisse.errors.slice(0, 3).join(' | ') + ')');
     check(caisse.external.length === 0, 'the cashier loads nothing from outside the server');
   }
+
+  // ---------------- Task 10: manager back-office ----------------
+  if (want('manager')) {
+    console.log('Manager');
+    const tab = globalThis.tab, other = globalThis.other, total1 = globalThis.total1;
+    const srv = async () => (await kitchenApi.state()).data;
+    const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const mgr = await screen(browser, '/manager', { width: 1440, height: 900 });
+    globalThis.mgr = mgr;
+    await mgr.fill('#av-login-user', 'selom.a'); await mgr.fill('#av-login-pass', 'demo1234'); await mgr.click('#av-login-go');
+    await mgr.waitForSelector('text=Chiffre d’affaires', { timeout: 15000 });
+    await mgr.waitForSelector('text=Sélom Adjo', { timeout: 5000 }).catch(() => {}); // rendered by the screen, not in the raw template
+    mgr.errors.length = 0;
+    if (process.env.SHOTS) await mgr.screenshot({ path: process.env.SHOTS + '/manager-dash.png' });
+    check(await mgr.isVisible('text=Sélom Adjo'), 'the back-office shows the signed-in manager');
+    check((await mgr.textContent('main')).includes(fmt(total1) + ' F'), `the dashboard shows the till’s real sales (${fmt(total1)} F, the cancelled ticket left out)`);
+    for (const gone of ['Ventes & rapports', 'Dépenses', 'Clients', 'Stock']) check(!(await mgr.getByText(gone, { exact: true }).first().isVisible().catch(() => false)), `"${gone}" is not offered`);
+
+    // menu: a new category and an item with a size that sets the price
+    await mgr.getByRole('button', { name: /Carte & prix/ }).click();
+    await mgr.getByRole('button', { name: /Nouvelle catégorie/ }).click();
+    await mgr.fill('input[placeholder="ex. Brochettes"]', 'Desserts maison');
+    await mgr.getByRole('button', { name: 'Créer la catégorie' }).click();
+    await mgr.getByRole('button', { name: /Nouveau plat ou boisson/ }).click();
+    await mgr.fill('input[placeholder="ex. Poulet DG"]', 'Gâteau coco');
+    await mgr.getByRole('button', { name: /Ajouter un groupe d’options/ }).click();
+    await mgr.fill('input[placeholder="Nom du groupe, ex. Taille"]', 'Taille');
+    await mgr.getByRole('button', { name: 'Fixe le prix' }).click();
+    await mgr.locator('input[placeholder="Choix"]').nth(0).fill('Part');
+    await mgr.locator('input[placeholder="Choix"]').nth(1).fill('Entier');
+    await mgr.locator('input[placeholder="Prix"]').nth(0).fill('1500');
+    await mgr.locator('input[placeholder="Prix"]').nth(1).fill('9000');
+    await mgr.getByRole('button', { name: 'Ajouter à la carte' }).click();
+    const it = await waitFor(async () => (await srv()).carte.items.find(i => i.name === 'Gâteau coco'), 5000, 'item saved');
+    const cat = (await srv()).carte.cats.find(c => c.name === 'Desserts maison');
+    check(cat && cat.dest === 'cuisine' && it.cat === cat.id, 'the category and the item are saved on the server');
+    check(it.price === 1500 && JSON.stringify(it.groups[0].choices) === JSON.stringify([['Part', 1500], ['Entier', 9000]]) && it.groups[0].variant, 'the size sets the price: Part 1 500 F, Entier 9 000 F');
+    await waitFor(() => tab.evaluate(() => window.AV.items.some(i => i.name === 'Gâteau coco') && window.AV.cats.some(c => c.name === 'Desserts maison')), 3000, 'tablet menu');
+    check(true, 'the tablet has the new category and item without reloading');
+
+    // staff: a new waiter signs in on a tablet, then is suspended [RF 4]
+    await mgr.getByRole('button', { name: /Équipe & comptes/ }).first().click();
+    await mgr.getByRole('button', { name: /Nouveau membre/ }).click();
+    await mgr.fill('input[placeholder="ex. Ablavi Mensah"]', 'Ablavi Kodjo');
+    await mgr.getByRole('button', { name: 'Créer le compte' }).click();
+    await mgr.waitForSelector('text=Mot de passe provisoire', { timeout: 5000 });
+    const pw = (await mgr.locator('text=Mot de passe provisoire').locator('xpath=following-sibling::span').textContent()).trim();
+    const ab = await waitFor(async () => (await srv()).staff.find(m => m.user === 'ablavi.k'), 5000, 'account created');
+    check(ab && ab.access.includes('tablette') && !('pw' in ab), 'the account is created with tablet access, password not exposed');
+    await mgr.getByRole('button', { name: 'Terminé' }).click();
+    const abTab = await tabletLogin(browser, 'ablavi.k', pw);
+    globalThis.abTab = abTab;
+    check(await abTab.isVisible('text=Verrouiller'), 'the new waiter signs in on a tablet with the temporary password');
+    await mgr.getByRole('button', { name: /Ablavi Kodjo/ }).click();
+    await mgr.getByRole('button', { name: 'Suspendre le compte' }).click();
+    await waitFor(async () => (await srv()).staff.find(m => m.user === 'ablavi.k').status === 'suspended', 5000, 'suspended');
+    const after = await abTab.request.get(BASE + '/api/state');
+    check(after.status() === 401, '[RF 4] the suspended waiter’s next action is refused');
+    const relog = await abTab.request.post(BASE + '/api/auth/login', { data: { user: 'ablavi.k', password: pw } });
+    check(relog.status() !== 200, '[RF 4] the suspended waiter cannot sign in again');
+
+    // floor: a new table appears on the tablets
+    await mgr.getByRole('button', { name: /^.?table_restaurant.?Salle/ }).click();
+    await mgr.getByRole('button', { name: /Nouvelle table/ }).click();
+    await mgr.fill('input[placeholder="ex. T11"]', 'T11');
+    await mgr.getByRole('button', { name: 'Terrasse', exact: true }).click();
+    await mgr.fill('input[placeholder="Places"]', '6');
+    await mgr.getByRole('button', { name: 'Ajouter la table' }).click();
+    const t11 = await waitFor(async () => (await srv()).floor.tables.find(t => t.id === 'T11'), 5000, 'T11 saved');
+    check(t11.zone === 'terrasse' && t11.seats === 6, 'table T11 is saved in Terrasse with 6 seats');
+    await waitFor(() => tab.evaluate(() => window.AV.tables.some(t => t.id === 'T11')), 3000, 'tablet floor');
+    await tab.getByText('Terrasse', { exact: true }).first().click();
+    await tab.waitForSelector('text=T11', { timeout: 3000 });
+    const box = await tab.getByText('T11', { exact: true }).first().boundingBox();
+    if (process.env.SHOTS) await tab.screenshot({ path: process.env.SHOTS + '/tablet-t11.png' });
+    check(!!box, 'T11 shows on the tablet’s floor plan');
+    await tab.getByText('Esplanade', { exact: true }).first().click();
+
+    // live order: the manager moves it and hands it to another waiter; both tablets are told
+    await tab.getByText('E4', { exact: true }).first().click();
+    await tab.getByRole('button', { name: '2', exact: true }).click();
+    await addItem(tab, 'Sucreries & eaux', 'Coca-Cola', ['Petit 33 cl']);
+    await tab.getByRole('button', { name: /Envoyer/ }).click();
+    await waitFor(async () => ((await srv()).orders.E4 || { lines: [] }).lines.some(l => l.status === 'sent'), 5000, 'E4 sent');
+    await mgr.getByRole('button', { name: /Commandes en cours/ }).click();
+    await mgr.getByRole('button', { name: /^E4/ }).first().click();
+    await mgr.getByRole('button', { name: /Changer de table/ }).click();
+    await mgr.getByRole('button', { name: /^E5 ·/ }).click();
+    const e5 = await waitFor(async () => { const d = await srv(); return !d.orders.E4 && d.orders.E5; }, 5000, 'moved');
+    check(e5.w === 'kossi' && e5.lines.some(l => l.id === 'coca'), 'the order moves from E4 to E5');
+    await tab.waitForSelector('text=déplacée en E5', { timeout: 4000 });
+    check(true, 'Kossi’s tablet is told the table moved');
+    await mgr.getByRole('button', { name: /Changer de serveur/ }).click();
+    await mgr.getByRole('button', { name: /^Afi D\./ }).click();
+    await waitFor(async () => (await srv()).orders.E5.w === 'afi', 5000, 'reassigned');
+    await other.waitForSelector('text=vous est confiée', { timeout: 4000 });
+    check(true, 'the order is handed to Afi and her tablet is told');
+
+    // establishment details used on receipts
+    await mgr.getByRole('button', { name: /Établissement/ }).click();
+    await mgr.fill('input[placeholder="Message en bas du ticket"]', 'Merci et à bientôt !');
+    await mgr.fill('input[placeholder="NIF"]', '1000123456');
+    await mgr.getByRole('button', { name: 'Enregistrer' }).click();
+    await waitFor(async () => (await srv()).settings.footer === 'Merci et à bientôt !', 5000, 'settings saved');
+    check((await srv()).settings.nif === '1000123456' && (await srv()).settings.name === 'Au Village', 'the receipt details are saved');
+    check(mgr.errors.length === 0, 'no console errors on the back-office (' + mgr.errors.slice(0, 3).join(' | ') + ')');
+    check(mgr.external.length === 0, 'the back-office loads nothing from outside the server');
+  }
 } catch (e) {
   check(false, 'FAILED: ' + e.message);
-  for (const [n, pg] of Object.entries({ tab: globalThis.tab, other: globalThis.other, kds: globalThis.kds, bar: globalThis.bar, caisse: globalThis.caisse })) if (pg) { await pg.screenshot({ path: '/tmp/claude-0/-home-user/37c0440c-d7b3-5236-a90e-c014b635a8f8/scratchpad/fail-' + n + '.png' }); console.log(n, 'errors', pg.errors.slice(0, 5)); }
+  for (const [n, pg] of Object.entries({ tab: globalThis.tab, other: globalThis.other, kds: globalThis.kds, bar: globalThis.bar, caisse: globalThis.caisse, mgr: globalThis.mgr, abTab: globalThis.abTab })) if (pg) { await pg.screenshot({ path: '/tmp/claude-0/-home-user/37c0440c-d7b3-5236-a90e-c014b635a8f8/scratchpad/fail-' + n + '.png' }); console.log(n, 'errors', pg.errors.slice(0, 5)); }
   console.log('E1 on server:', String(JSON.stringify(await e1())).slice(0, 800));
   process.exitCode = 1;
 } finally {
