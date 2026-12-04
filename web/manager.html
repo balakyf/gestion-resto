@@ -908,6 +908,7 @@ class Component extends DCLogic {
   saveCarte(fn, text) { const s2 = window.AVBus.update(sh => { const r = fn(sh.carte, sh); if (r === false) return; sh.carteRev = (sh.carteRev || 1) + 1; return { kind: 'menu', text, who: this.meShort() }; }); this.setState({ shared: s2 }); }
   openDish(id) {
     const carte = this.carte(), it = id ? carte.items.find(i => i.id === id) : null, groups = it ? JSON.parse(JSON.stringify(it.groups || [])) : [], r = (it && it.recipe) || { base: [], v: {} };
+    if (!it && !carte.cats.length) return this.showToast('Créez d’abord une catégorie (bouton « Nouvelle catégorie »)');
     const vgi = groups.findIndex(g => g.variant), rv = {}, S = ls => (ls || []).map(x => [x[0], String(x[1])]);
     if (vgi >= 0) groups[vgi].choices.forEach((c, ci) => { rv[ci] = S((r.v || {})[c[0]]); });
     this.setState({ sheet: 'dish', sd: { id: it ? it.id : null, name: it ? it.name : '', cat: it ? it.cat : (this.state.ccat || carte.cats[0].id), price: it ? String(it.price) : '', active: it ? it.active !== false : true, photo: it ? it.photo || '' : '',
