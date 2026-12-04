@@ -126,7 +126,9 @@ describe('stock', () => {
     expect(recipeOf(it, 'Moyen 50 cl')).toEqual([['a', 1]]);
     expect(recipeOf({ recipe: null } as any, 'x')).toEqual([]);
     // a choice label may itself contain the separator
-    expect(recipeOf({ recipe: { base: [], v: { 'Grand · 50 cl': [['g', 1]], Grand: [['x', 1]] } } } as any, 'Grand · 50 cl · Glacé')).toEqual([['g', 1]]);
+    const two = { groups: [{ variant: true, choices: [['Grand · 50 cl', 1500], ['Grand', 1000]] }, { choices: [['Glacé', 0]] }], recipe: { base: [], v: { 'Grand · 50 cl': [['g', 1]], Grand: [['x', 1]] } } } as any;
+    expect(recipeOf(two, 'Grand · 50 cl · Glacé', undefined, 1500)).toEqual([['g', 1]]);
+    expect(recipeOf(two, 'Grand · Glacé', undefined, 1000)).toEqual([['x', 1]]);
     // spacing typed around the separator in the label does not matter
     expect(recipeOf({ recipe: { base: [['b', 1]], v: { 'Grand ·  50 cl': [['g', 1]] } } } as any, 'Grand · 50 cl')).toEqual([['g', 1]]);
     expect(recipeOf({ recipe: { base: [['b', 1]], v: { 'Grand · 50 cl': [['g', 1]] } } } as any, 'Grand ·  50 cl', 'Grand ·  50 cl')).toEqual([['g', 1]]);
@@ -139,6 +141,16 @@ describe('stock', () => {
     expect(recipeOf(it, 'Grand · 50 cl', 'Grand · 50 cl')).toEqual([['g50', 1]]);
     // a size with no recipe of its own takes the base recipe, not a lookalike
     expect(recipeOf(it, 'Grand · 50 cl', 'Moyen')).toEqual([['b', 1]]);
+  });
+
+  it('a line sent before sizes were kept: the price tells the sizes apart, else only the base recipe is taken', () => {
+    const it = { groups: [{ variant: true, choices: [['Grand · 50 cl', 1500], ['Grand', 1000]] }, { choices: [['50 cl', 300]] }],
+      recipe: { base: [['b', 1]], v: { 'Grand · 50 cl': [['g50', 1]], Grand: [['g', 1]] } } } as any;
+    expect(recipeOf(it, 'Grand · 50 cl', undefined, 1300)).toEqual([['g', 1]]);
+    expect(recipeOf(it, 'Grand · 50 cl', undefined, 1500)).toEqual([['g50', 1]]);
+    // same price both ways: nothing tells which size was sold
+    const tie = { ...it, groups: [it.groups[0], { choices: [['50 cl', 500]] }] };
+    expect(recipeOf(tie, 'Grand · 50 cl', undefined, 1500)).toEqual([['b', 1]]);
   });
 
   describe('sales', () => {

@@ -73,25 +73,54 @@ const ings = (x: unknown): Ing[] => (Array.isArray(x) ? x : []).filter((e): e is
 /** a label as the tablet writes it in a line's detail: parts joined with ' · ', each trimmed */
 const tidy = (s: string) => String(s || '').split('·').map(x => x.trim()).filter(Boolean).join(' · ');
 
+type MenuItem = { recipe?: Recipe | null; groups?: { variant?: boolean; choices?: [string, number][] }[] };
+const parts = (s: string) => tidy(s).split(' · ').filter(Boolean);
+
+/** whether `rest` (labels left in a detail once the size is taken out) and `extra` (price above the size)
+ *  can come from the item's add-ons */
+function addOnsFit(it: MenuItem, rest: string[], extra: number | undefined): boolean {
+  const adds = (it.groups || []).filter(g => !g.variant).flatMap(g => g.choices || []);
+  const words = new Set(adds.flatMap(c => parts(c[0])));
+  if (!rest.every(w => words.has(w))) return false;
+  if (extra === undefined) return true;
+  let sums = new Set<number>([0]);
+  for (const [, p] of adds) if (Number(p) && sums.size < 4096) sums = new Set([...sums, ...[...sums].map(x => x + Number(p))]);
+  return sums.has(extra);
+}
+
 /**
- * The fiche technique of one sale. A line sent since the variant is kept names it; older lines only carry
- * the detail, which joins the chosen labels with ' · ', so there whole labels are matched, longest first.
+ * The fiche technique of one sale. A line sent since the size is kept names it. Older lines only carry the
+ * detail, which joins the chosen labels with ' · ' (and a label may itself hold ' · '): a size is taken when
+ * its whole label is there and the rest of the detail and of the price can come from add-ons. When that
+ * leaves more than one size, the sale is ambiguous and only the base recipe is taken; the count corrects it.
  */
-export function recipeOf(item: { recipe?: Recipe | null } | undefined, detail: string, variant?: unknown): Ing[] {
+export function recipeOf(item: MenuItem | undefined, detail: string, variant?: unknown, unit?: unknown): Ing[] {
   const r = item?.recipe;
-  if (!r || typeof r !== 'object') return [];
+  if (!item || !r || typeof r !== 'object') return [];
   const keys = r.v && typeof r.v === 'object' ? Object.keys(r.v).filter(k => tidy(k)) : [];
   if (typeof variant === 'string') {
     const k = keys.find(k => k === variant) ?? keys.find(k => tidy(k) === tidy(variant));
     if (k !== undefined) { const x = ings(r.v![k]); if (x.length) return x; }
     return ings(r.base);
   }
-  const d = ' · ' + tidy(detail) + ' · ';
-  for (const k of keys.sort((a, b) => tidy(b).length - tidy(a).length)) if (d.includes(' · ' + tidy(k) + ' · ')) { const x = ings(r.v![k]); if (x.length) return x; }
+  const d = parts(detail);
+  const sizes = (item.groups || []).find(g => g.variant)?.choices || [];
+  const fits = keys.filter(k => {
+    const kp = parts(k);
+    for (let i = 0; i + kp.length <= d.length; i++) {
+      if (!kp.every((w, j) => d[i + j] === w)) continue;
+      const choice = sizes.find(c => tidy(c[0]) === tidy(k));
+      const extra = typeof unit === 'number' && choice ? unit - Number(choice[1]) : undefined;
+      // without the menu's sizes (a recipe kept after the size was renamed), the label alone decides
+      if (!sizes.length || addOnsFit(item, d.slice(0, i).concat(d.slice(i + kp.length)), extra)) return true;
+    }
+    return false;
+  });
+  if (fits.length === 1) { const x = ings(r.v![fits[0]]); if (x.length) return x; }
   return ings(r.base);
 }
 
-type SoldLine = { uid?: unknown; id?: unknown; qty?: unknown; detail?: unknown; variant?: unknown; dest?: unknown; status?: unknown };
+type SoldLine = { uid?: unknown; id?: unknown; qty?: unknown; unit?: unknown; detail?: unknown; variant?: unknown; dest?: unknown; status?: unknown };
 
 /**
  * Takes the recipes of these order lines out of the stock of the station that prepares them (bar or cuisine).
@@ -113,7 +142,7 @@ export async function deductLines(c: Client, lines: SoldLine[], who: User, ref: 
   for (const l of live) {
     if (!take.has(String(l.uid))) continue;
     const loc: Loc = l.dest === 'bar' ? 'bar' : 'cui';
-    for (const [aid, q] of recipeOf(items.find(i => i && i.id === l.id), String(l.detail || ''), l.variant)) {
+    for (const [aid, q] of recipeOf(items.find(i => i && i.id === l.id), String(l.detail || ''), l.variant, l.unit)) {
       const k = aid + '\u0000' + loc;
       need.set(k, (need.get(k) || 0) + q * Number(l.qty));
     }
