@@ -292,3 +292,8 @@ textarea.input { height: auto; min-height: 84px; padding: 12px 14px; resize: ver
 .kds-switch.on { background: var(--ok); }
 .kds-switch.on i { left: 21px; }
 .kds-print-hint { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+@media print {
+  /* a table's QR code card */
+  #av-print .qr-img { width: 52mm; height: 52mm; margin: 3mm auto; }
+  #av-print .qr-img svg { width: 100%; height: 100%; }
+}

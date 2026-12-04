@@ -7,6 +7,7 @@ const Kitchen = lazy(() => import('../screens/kitchen/Kitchen'));
 const Cashier = lazy(() => import('../screens/cashier/Cashier'));
 const Manager = lazy(() => import('../screens/manager/Manager'));
 const StockApp = lazy(() => import('../screens/stock/StockApp'));
+const QrMenu = lazy(() => import('../screens/qr/QrMenu'));
 
 function route(): { screen: ScreenId | null; station: 'cuisine' | 'bar' } {
   const p = location.pathname.replace(/\/+$/, '') || '/';
@@ -17,6 +18,8 @@ function route(): { screen: ScreenId | null; station: 'cuisine' | 'bar' } {
 
 export function App() {
   const { screen, station } = route();
+  // the customer's menu: no account, no shared state
+  if ((location.pathname.replace(/\/+$/, '') || '/') === '/qr') return <Suspense fallback={<div className="loading"><div className="spinner" /></div>}><QrMenu /></Suspense>;
   if (!screen) return <Home />;
   return (
     <Boot screen={screen} station={station}>

@@ -5,6 +5,7 @@ import { slug } from '../../lib/format';
 import { toast } from '../../lib/toast';
 import { SHAPES } from '../../lib/refs';
 import type { Shape } from '../../lib/types';
+import { QrCodesSheet } from './QrCodes';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Sheet, TextInput, cx } from '../../ui/ui';
 import { saveFloor } from './actions';
 
@@ -15,6 +16,7 @@ export function Salle() {
   const refs = useRefs();
   const [zone, setZone] = useState<{ id: string | null } | null>(null);
   const [table, setTable] = useState<{ id: string | null; zone?: string } | null>(null);
+  const [qr, setQr] = useState(false);
   const fl = st.floor || { zones: [], tables: [] };
   const zones = fl.zones || [], tables = fl.tables || [];
   const newTable = (z?: string) => { if (!zones.length) return toast('Créez d’abord une zone', true); setTable({ id: null, zone: z }); };
@@ -24,6 +26,7 @@ export function Salle() {
       <div className="staff-bar">
         <span className="muted">{zones.length} zone{zones.length > 1 ? 's' : ''} · {tables.length} table{tables.length > 1 ? 's' : ''} · {tables.reduce((a, t) => a + (Number(t.seats) || 0), 0)} places</span>
         <div className="row-gap">
+          <Btn variant="outline" size="md" icon="qr_code_2" onClick={() => setQr(true)} disabled={!tables.length}>QR codes</Btn>
           <Btn variant="outline" size="md" icon="add" onClick={() => setZone({ id: null })}>Nouvelle zone</Btn>
           <Btn variant="primary" size="md" icon="add" onClick={() => newTable()}>Nouvelle table</Btn>
         </div>
@@ -61,6 +64,7 @@ export function Salle() {
         );
       })}
       {zone && <ZoneSheet id={zone.id} onClose={() => setZone(null)} />}
+      {qr && <QrCodesSheet name={st.settings?.name || 'Au Village'} onClose={() => setQr(false)} />}
       {table && <TableSheet id={table.id} zone={table.zone} onClose={() => setTable(null)} />}
     </div>
   );
