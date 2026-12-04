@@ -97,7 +97,7 @@ export const paidRule: Rule = {
     const value = { ...v, ticket: t.rows[0].n, paidAt: Number(t.rows[0].now) };
     await ctx.c.query('INSERT INTO payments(id, ticket_no, shift_id, total, cash, status, record, cashier) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [id, value.ticket, v.shiftId, v.total, v.total, 'paid', value, v.cashier]);
-    ctx.assigned[key] = { ticket: value.ticket, paidAt: value.paidAt, total: v.total, change: v.change, cashier: v.cashier };
+    ctx.assigned[key] = { ticket: value.ticket, paidAt: value.paidAt, total: v.total, change: v.change, cashier: v.cashier, lines: v.lines, discount: v.discount };
     return { value, rev: 1 };
   },
 };

@@ -87,9 +87,16 @@ window.AVBus = (function () {
     const v = view();
     subs.slice().forEach(f => { try { f(clone(v)); } catch (e) { console.error(e); } });
   }
+  // screens see the server's state with every unsent action played again on top of it, so an edit
+  // that arrives from another screen is kept under them; the action being sent shows its frozen changeset
   function rebuild() {
     S = clone(server);
-    queue.forEach(q => { Object.keys(q.ch.set).forEach(k => setKey(S, k, clone(q.ch.set[k]))); q.ch.del.forEach(k => setKey(S, k, undefined)); if (q.events) S.log = (S.log || []).concat(q.events); });
+    queue.forEach(q => {
+      let done = false;
+      if (q.fn && !q.frozen) { const d = clone(S); try { q.fn(d); S = d; done = true; } catch (e) { console.error(e); } }
+      if (!done) { Object.keys(q.ch.set).forEach(k => setKey(S, k, clone(q.ch.set[k]))); q.ch.del.forEach(k => setKey(S, k, undefined)); }
+      if (q.events) S.log = (S.log || []).concat(q.events);
+    });
   }
 
   // ---------- messages ----------
@@ -123,7 +130,7 @@ window.AVBus = (function () {
   function enqueue(ch, events, fn, auth) {
     const base = {};
     touched(ch).forEach(k => { base[k] = queue.some(q => touched(q.ch).includes(k)) ? 'chain' : (revs[k] ?? null); });
-    queue.push({ id: uid(), ch, base, events, fn, auth, tries: 0, user: me && me.id });
+    queue.push({ id: uid(), ch, base, events, fn, auth, tries: 0, user: me && me.id, hadKeys: touched(ch).length > 0 });
     persist(); pump();
   }
   let sending = false, retryT = null;
@@ -131,6 +138,20 @@ window.AVBus = (function () {
     if (sending || !queue.length || anon) return;
     sending = true;
     const q = queue[0];
+    // the action is played again on the server's latest state right before it leaves, and its changeset is
+    // then frozen: retries after a network error resend exactly the same thing (the server ignores a repeat)
+    if (q.fn && !q.frozen) {
+      const draft = clone(server); let ok = true;
+      try { q.fn(draft); } catch (e) { ok = false; console.error(e); }
+      if (ok) { q.ch = diff(server, draft); q.base = Object.fromEntries(touched(q.ch).map(k => [k, revs[k] ?? null])); }
+      q.frozen = true; persist();
+      if (q.hadKeys && !touched(q.ch).length) {
+        // nothing left to do: another screen already did it, or the table is gone
+        queue.shift(); persist(); sending = false;
+        if (q.tries) { const msg = 'Cette table a été modifiée sur un autre écran : vérifiez et recommencez'; toast(msg, true); if (q.onError) q.onError(msg); }
+        rebuild(); notify(); pump(); return;
+      }
+    }
     const base = {};
     Object.keys(q.base).forEach(k => { base[k] = q.base[k] === 'chain' ? (revs[k] ?? null) : q.base[k]; });
     const body = { id: q.id, base, set: q.ch.set, del: q.ch.del, events: q.events || [] };
@@ -162,55 +183,72 @@ window.AVBus = (function () {
     queue.shift(); persist();
     await refetch();
     if (r.status === 409 && q.fn && q.tries < 3) {
-      const draft = clone(S), ev = q.fn(draft), ch = diff(S, draft);
-      if (touched(ch).length) {
-        queue.unshift(Object.assign({}, q, { id: uid(), ch, tries: q.tries + 1, events: q.events, base: Object.fromEntries(touched(ch).map(k => [k, revs[k] ?? null])) }));
-        persist(); rebuild(); notify(); pump(); return;
-      }
-      void ev;
+      queue.unshift(Object.assign({}, q, { id: uid(), frozen: false, tries: q.tries + 1 }));
+      persist(); rebuild(); notify(); pump(); return;
     }
     const msg = r.status === 409 ? ((data && data.error && data.error !== 'Données modifiées ailleurs') ? data.error : 'Cette table a été modifiée sur un autre écran : vérifiez et recommencez') : ((data && data.error) || 'Action refusée');
     toast(msg, true);
     if (q.onError) q.onError(msg);
     pump();
   }
+  // live messages that arrive while the snapshot is loading are held, then played on top of it
+  let refetching = 0, held = [];
   async function refetch() {
+    refetching += 1;
     try {
       const r = await fetch('/api/state', { credentials: 'same-origin' });
       if (r.status === 401) { location.reload(); return; }
       if (!r.ok) return;
       const st = await r.json();
       me = st.me; server = Object.assign(EMPTY(), st.data); revs = Object.assign({}, st.revs);
-      rebuild(); notify();
     } catch (e) { setOnline(false); }
+    finally {
+      refetching -= 1;
+      if (!refetching) { const h = held; held = []; h.forEach(applyLive); rebuild(); notify(); }
+    }
+  }
+  function applyLive(m) {
+    let changed = false;
+    Object.keys(m.set || {}).forEach(k => {
+      const x = m.set[k]; if ((revs[k] ?? -1) >= x.rev) return;
+      revs[k] = x.rev; setKey(server, k, clone(x.value)); changed = true;
+    });
+    (m.del || []).forEach(k => { if (k in revs || k.startsWith('order:')) { delete revs[k]; setKey(server, k, undefined); changed = true; } });
+    return changed;
   }
 
   // ---------- live updates ----------
-  let ws = null, wsDelay = 1000, everOpen = false;
+  let ws = null, wsDelay = 1000, everOpen = false, lastMsg = Date.now(), offT = null;
   function connect() {
     if (anon) return;
-    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live');
-    let offT = null;
-    ws.onmessage = e => {
+    const sock = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live');
+    lastMsg = Date.now();
+    sock.onmessage = e => {
+      lastMsg = Date.now();
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (m.type === 'hello') { wsDelay = 1000; setOnline(true); if (everOpen) refetch(); everOpen = true; pump(); return; }
       if (m.type !== 'changes') return;
-      const pend = new Set(); queue.forEach(q => touched(q.ch).forEach(k => pend.add(k)));
-      let changed = false;
-      Object.keys(m.set || {}).forEach(k => {
-        const x = m.set[k]; if ((revs[k] ?? -1) >= x.rev) return;
-        revs[k] = x.rev; setKey(server, k, clone(x.value)); changed = true;
-      });
-      (m.del || []).forEach(k => { if (k in revs || k.startsWith('order:')) { delete revs[k]; setKey(server, k, undefined); changed = true; } });
-      if (changed) { rebuild(); void pend; notify(); }
+      if (refetching) { held.push(m); return; }
+      if (applyLive(m)) { rebuild(); notify(); }
     };
-    ws.onclose = ev => {
+    sock.onclose = ev => {
+      if (ws !== sock) return;
       if (ev.code === 4401) { location.reload(); return; }
-      clearTimeout(offT); offT = setTimeout(() => { if (!ws || ws.readyState !== 1) setOnline(false); }, 1500);
-      setTimeout(connect, wsDelay); wsDelay = Math.min(10000, wsDelay * 2);
+      lost();
     };
-    ws.onerror = () => { /* onclose follows */ };
+    sock.onerror = () => { /* onclose follows */ };
   }
+  function lost() {
+    ws = null;
+    clearTimeout(offT); offT = setTimeout(() => { if (!ws || ws.readyState !== 1) setOnline(false); }, 1500);
+    setTimeout(connect, wsDelay); wsDelay = Math.min(10000, wsDelay * 2);
+  }
+  // the server pings every 20 s: a connection silent for 45 s is dead even if the browser has not noticed
+  setInterval(() => {
+    if (!ws || ws.readyState !== 1 || Date.now() - lastMsg < 45000) return;
+    const dead = ws; dead.onmessage = dead.onclose = null; try { dead.close(); } catch (e) { /* already gone */ }
+    lost();
+  }, 5000);
 
   // ---------- prototype API ----------
   function read() { return view(); }

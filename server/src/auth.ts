@@ -38,6 +38,13 @@ export function publicRecord(rec: Record<string, unknown>, status: string): Staf
   return { ...(rest as StaffRecord), short: shortName(name), ini: initials(name), status, access: (rest.access as string[]) || [], perms: (rest.perms as string[]) || [] };
 }
 
+/** what a screen may see of a colleague: salary and phone stay in the back-office */
+export function forViewer(rec: StaffRecord, viewer: User): StaffRecord {
+  if (viewer.access.includes('admin')) return rec;
+  const { base, tel, ...rest } = rec;
+  return rest as StaffRecord;
+}
+
 export function toUser(rec: StaffRecord): User {
   return { id: rec.id, user: rec.user, name: rec.name, short: rec.short, ini: rec.ini, role: rec.role, access: rec.access, perms: rec.perms };
 }

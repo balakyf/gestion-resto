@@ -47,6 +47,14 @@ describe('payments and till shift', () => {
     expect(s.data.paid[0].lines.map((l: any) => l.name)).toEqual(['Poulet braisé', 'Pils']);
   });
 
+  it('the payment answer carries the lines and discount the server billed, so the printed ticket matches', async () => {
+    await openShift();
+    const { r, b } = await pay(10000);
+    const a = r.json().assigned['paid:' + b.id];
+    expect(a.lines.map((l: any) => [l.name, l.qty, l.unit])).toEqual([['Poulet braisé', 1, 7500], ['Pils', 2, 1000]]);
+    expect(a.discount).toBeNull();
+  });
+
   it('paid lines keep the item id and where it was prepared, for the sales split', async () => {
     await openShift();
     await pay(10000);

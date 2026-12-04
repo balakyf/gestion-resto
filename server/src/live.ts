@@ -1,26 +1,54 @@
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import websocket from '@fastify/websocket';
-import { COOKIE, userFromToken } from './auth.js';
+import { COOKIE, userFromToken, forViewer, type User, type StaffRecord } from './auth.js';
 import { onApplied, type Applied } from './changes.js';
 
-const sockets = new Set<WebSocket>();
+type Conn = { user: User; alive: boolean };
+const sockets = new Map<WebSocket, Conn>();
 
 export function broadcast(msg: unknown): void {
   const data = JSON.stringify(msg);
-  for (const ws of sockets) if (ws.readyState === 1) ws.send(data);
+  for (const ws of sockets.keys()) if (ws.readyState === 1) ws.send(data);
 }
 
-onApplied((a: Applied) => broadcast({ type: 'changes', set: a.set, del: a.del }));
+/** staff records are trimmed for screens that are not the back-office */
+function changesFor(a: Applied, user: User) {
+  const set: Applied['set'] = {};
+  for (const [k, v] of Object.entries(a.set)) set[k] = k.startsWith('staff:') && v ? { ...v, value: forViewer(v.value as StaffRecord, user) } : v;
+  return { type: 'changes', set, del: a.del };
+}
+
+onApplied((a: Applied) => {
+  const cache = new Map<boolean, string>();
+  for (const [ws, c] of sockets) {
+    if (ws.readyState !== 1) continue;
+    const admin = c.user.access.includes('admin');
+    if (!cache.has(admin)) cache.set(admin, JSON.stringify(changesFor(a, c.user)));
+    ws.send(cache.get(admin)!);
+  }
+});
 
 export async function liveRoutes(app: FastifyInstance): Promise<void> {
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+  // every PING_MS: a screen that did not answer the last ping is dropped (its network is gone);
+  // the others get a ping frame and a {type:'ping'} message, so a screen that hears nothing for long reconnects
+  const PING_MS = Number(process.env.LIVE_PING_MS) || 20000;
+  const timer = setInterval(() => {
+    for (const [ws, c] of sockets) {
+      if (!c.alive) { ws.terminate(); sockets.delete(ws); continue; }
+      c.alive = false;
+      try { ws.ping(); ws.send('{"type":"ping"}'); } catch { /* closing */ }
+    }
+  }, PING_MS);
+  app.addHook('onClose', async () => { clearInterval(timer); });
   app.get('/api/live', { websocket: true }, async (socket, req) => {
     const user = await userFromToken(req.cookies?.[COOKIE]);
     if (!user) { socket.close(4401, 'session'); return; }
-    sockets.add(socket);
+    const conn: Conn = { user, alive: true };
+    sockets.set(socket, conn);
+    socket.on('pong', () => { conn.alive = true; });
+    socket.on('close', () => { sockets.delete(socket); });
     socket.send(JSON.stringify({ type: 'hello' }));
-    const ping = setInterval(() => { if (socket.readyState === 1) socket.ping(); }, 25000);
-    socket.on('close', () => { clearInterval(ping); sockets.delete(socket); });
   });
 }

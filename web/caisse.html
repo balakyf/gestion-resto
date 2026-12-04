@@ -428,15 +428,15 @@ class Component extends DCLogic {
   cur() { return this.allBills().find(b => b.id === this.state.sel) || null; }
   allBills() {
     const s = this.state, sh = s.shared || { orders: {} }, out = [], shift = this.shift();
-    Object.keys(sh.orders || {}).forEach(tid => {
-      const o = sh.orders[tid]; if (!o.bill) return;
-      out.push({ id: tid, src: tid, zone: o.kind === 'take' ? 'À emporter · ' + (o.cust ? o.cust.name : '') : o.kind === 'deliv' ? 'Livraison · ' + (o.cust ? o.cust.name : '') : this.zoneOf(tid), w: o.w, g: o.g, at: o.bill.at, mode: o.bill.mode, outdated: o.bill.outdated || 0, status: 'pending', discount: o.discount || null,
-        lines: o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled').map(l => ({ name: l.name, qty: l.qty, detail: l.detail || '', unit: l.unit })).concat(o.fee ? [{ name: 'Frais de livraison', qty: 1, detail: '', unit: o.fee }] : []) });
-    });
+    Object.keys(sh.orders || {}).forEach(tid => { const o = sh.orders[tid]; if (o.bill) out.push(this.billOf(tid, o)); });
     // tickets of the current till only (a ticket being sent has no till number yet)
     const paid = (sh.paid || []).filter(b => !shift || b.shiftId == null || b.shiftId === shift.id)
       .map(b => Object.assign({}, b, { status: b.status === 'cancelled' ? 'cancelled' : 'paid' }));
     return out.concat(paid);
+  }
+  billOf(tid, o) {
+    return { id: tid, src: tid, zone: o.kind === 'take' ? 'À emporter · ' + (o.cust ? o.cust.name : '') : o.kind === 'deliv' ? 'Livraison · ' + (o.cust ? o.cust.name : '') : this.zoneOf(tid), w: o.w, g: o.g, at: o.bill.at, mode: o.bill.mode, outdated: o.bill.outdated || 0, status: 'pending', discount: o.discount || null,
+        lines: o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled').map(l => ({ name: l.name, qty: l.qty, detail: l.detail || '', unit: l.unit })).concat(o.fee ? [{ name: 'Frais de livraison', qty: 1, detail: '', unit: o.fee }] : []) };
   }
 
   init() {
@@ -463,8 +463,10 @@ class Component extends DCLogic {
     const pid = b.id + '-' + Date.now().toString(36), p = this.person(b.w);
     const rec = { id: pid, src: b.src, zone: b.zone, w: b.w || null, g: b.g, at: b.at, mode: b.mode, lines: b.lines, discount: b.discount, status: 'paid', paidAt: Date.now(), recv, total: tot, change: recv - tot, doc: s.doc, invName: s.doc === 'invoice' ? s.invName.trim() : '', invNif: s.doc === 'invoice' ? s.invNif.trim() : '' };
     window.AVBus.update(sh => {
-      if (!sh.orders[b.id]) return;
-      delete sh.orders[b.id]; sh.paid = (sh.paid || []).concat([rec]);
+      const o = sh.orders[b.id]; if (!o) return;
+      // billed from the order as it is when the payment leaves, not as it was on screen
+      const nb = this.billOf(b.id, o), t = this.total(nb);
+      delete sh.orders[b.id]; sh.paid = (sh.paid || []).concat([Object.assign({}, rec, { lines: nb.lines, discount: nb.discount, total: t, change: recv - t })]);
       return { kind: 'pay', tid: b.src, text: 'Encaissé · ' + this.label(b) + ' · ' + this.fmt(tot) + ' F' + (p ? ' · apporté par ' + p.short : '') };
     }, {
       onDone: () => setTimeout(() => this.printReceipt(pid), 30),

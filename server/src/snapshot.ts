@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { pool } from './db.js';
-import { requireUser, publicRecord, type User } from './auth.js';
+import { requireUser, publicRecord, forViewer, type User } from './auth.js';
 import { shiftValue, shiftRev } from './rules/money.js';
 
 export type Section = (user: User, revs: Record<string, number>, data: Record<string, any>) => Promise<void>;
@@ -23,7 +23,7 @@ export async function buildSnapshot(user: User) {
   }
   for (const s of sections) await s(user, revs, data);
   const st = await pool.query('SELECT id, record, status, rev FROM staff ORDER BY id');
-  for (const row of st.rows) { data.staff.push(publicRecord(row.record, row.status)); revs['staff:' + row.id] = row.rev; }
+  for (const row of st.rows) { data.staff.push(forViewer(publicRecord(row.record, row.status), user)); revs['staff:' + row.id] = row.rev; }
   const shift = await pool.query('SELECT * FROM shifts ORDER BY id DESC LIMIT 1');
   const sid = shift.rows[0]?.id ?? null;
   if (sid) {
