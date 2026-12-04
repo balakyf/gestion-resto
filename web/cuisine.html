@@ -52,8 +52,8 @@ button{font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent
   </sc-if>
   <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
     <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
-      <div style="position:absolute;left:0;top:0;width:1960px;height:1120px;transform:{{ devT }};transform-origin:0 0;background:#1B1D1C;border-radius:24px;padding:20px;box-shadow:0 40px 80px -30px rgba(20,32,27,.5),0 0 0 1px rgba(0,0,0,.25)">
-        <div style="position:relative;width:1920px;height:1080px;border-radius:8px;overflow:hidden;background:#F6F5F2;display:flex;flex-direction:column">
+      <div style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform:{{ devT }};transform-origin:0 0">
+        <div style="position:relative;width:1920px;height:1080px;overflow:hidden;background:#F6F5F2;display:flex;flex-direction:column">
           <header style="height:92px;flex:none;display:flex;align-items:center;gap:24px;padding:0 28px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
             <div style="display:flex;align-items:center;gap:16px">
               <span style="width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:{{ stBg }};color:{{ stInk }}"><span style="font-family:'Material Symbols Rounded';font-size:32px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ stIcon }}</span></span>
@@ -148,7 +148,6 @@ class Component extends DCLogic {
     const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
     wait();
     this.tick = setInterval(() => this.setState({ now: Date.now() }), 1000);
-    this.arr = setInterval(() => { if (this.state.loaded && (this.props.simulateArrivals ?? true)) this.arrive(); }, 20000);
     this.onResize = () => this.fit();
     window.addEventListener('resize', this.onResize);
     requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
@@ -167,12 +166,10 @@ class Component extends DCLogic {
     this.ro.observe(el);
     this.fit();
   };
-  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  guideOn() { return false; }
   fit() {
     if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
-    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0));
-    const pad = this.guideOn() ? 40 : 12;
-    const s = Math.max(0.08, Math.min(1, (avail - pad) / 1960, (window.innerHeight - pad) / 1120));
+    const s = Math.max(0.08, Math.min(2, window.innerWidth / 1920, window.innerHeight / 1080));
     if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
   }
   station() { const q = location.search; return this.state.st || (/[?&]station=bar/.test(q) ? 'bar' : /[?&]station=cuisine/.test(q) ? 'cuisine' : ((this.props.station ?? 'Cuisine') === 'Bar' ? 'bar' : 'cuisine')); }
@@ -212,7 +209,7 @@ class Component extends DCLogic {
   stockText(l) { const a = this.stockArt(l); if (!a) return null; const loc = this.loc(), q = a.qty[loc] || 0; return { t: 'Stock ' + (loc === 'bar' ? 'bar' : 'cuisine') + ' : ' + window.AVBus.qtyText(a, q), low: q <= (a.min[loc] || 0) }; }
   lowArts() { const sh = this.state.shared, loc = this.loc(); return ((sh && sh.stock && sh.stock.arts) || []).filter(a => a.active !== false && (a.min[loc] || 0) > 0 && (a.qty[loc] || 0) < a.min[loc]); }
   askTransfer() {
-    const loc = this.loc(), mgr = loc === 'bar' ? 'Edem A.' : 'Ama K.', low = this.lowArts(); let msg = '';
+    const loc = this.loc(), mgr = window.AVBus.me().short, low = this.lowArts(); let msg = '';
     const s2 = window.AVBus.update(sh => {
       const st = sh.stock, open = st.transfers.find(x => x.to === loc && x.status === 'requested');
       if (open) { msg = 'Demande ' + open.id + ' déjà en attente au magasin'; return; }
@@ -230,13 +227,13 @@ class Component extends DCLogic {
   toggleDone(uid) { this.setState(s => ({ done: Object.assign({}, s.done, { [uid]: !(s.done || {})[uid] }) })); }
   toggleUnav(uid) { this.setState(s => ({ unav: Object.assign({}, s.unav, { [uid]: !(s.unav || {})[uid] }) })); }
   backOnSale(id) {
-    const st = this.station(), mgr = st === 'bar' ? 'Edem A.' : 'Ama K.', x = ((this.state.shared || {}).menu || {})[id];
+    const st = this.station(), mgr = window.AVBus.me().short, x = ((this.state.shared || {}).menu || {})[id];
     const s2 = window.AVBus.update(sh => { if (sh.menu) delete sh.menu[id]; return { kind: 'menu', text: (x ? x.name : id) + ' remis en vente', who: mgr }; });
     this.setState({ shared: s2 }); this.showToast((x ? x.name : 'Article') + ' remis en vente sur les tablettes et le menu QR');
   }
   act(id) {
     const t = this.derive(this.state.shared).find(x => x.id === id); if (!t) return;
-    const now = Date.now(), lab = this.label(t), mgr = t.station === 'bar' ? 'Edem A.' : 'Ama K.', who = t.w ? this.person(t.w).short + ' est prévenu' : 'le serveur est prévenu', uids = t.lines.map(l => l.uid);
+    const now = Date.now(), lab = this.label(t), mgr = window.AVBus.me().short, who = t.w ? this.person(t.w).short + ' est prévenu' : 'le serveur est prévenu', uids = t.lines.map(l => l.uid);
     if (t.status === 'new') {
       const where = t.station === 'bar' ? 'au bar' : 'en cuisine', unav = this.state.unav || {};
       const off = t.lines.filter(l => !l.cancelled && l.sent && unav[l.uid]), offIds = off.map(l => l.uid), okN = t.lines.filter(l => !l.cancelled && !unav[l.uid]).length;
@@ -295,10 +292,10 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state, sc = s.scale, st = this.station(), cu = st === 'cuisine', now = s.now;
     const v = {
-      devW: Math.round(1960 * sc) + 'px', devH: Math.round(1120 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef,
-      showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px', clock: this.hm(now),
+      devW: Math.round(1920 * sc) + 'px', devH: Math.round(1080 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef,
+      showGuide: this.guideOn(), mainPad: '0', clock: this.hm(now),
       stTitle: cu ? 'Cuisine' : 'Bar', stIcon: cu ? 'skillet' : 'local_bar', stBg: cu ? '#FBEEE6' : '#E9F0FB', stInk: cu ? '#9E4215' : '#21509F',
-      mgrName: cu ? 'Ama Kodjo' : 'Edem Afeli', mgrRole: cu ? 'Responsable cuisine' : 'Responsable bar', mgrIni: cu ? 'AK' : 'EA',
+      mgrName: window.AVBus.me().name, mgrRole: window.AVBus.me().role || (cu ? 'Cuisine' : 'Bar'), mgrIni: window.AVBus.me().ini,
       setCuisine: () => this.setState({ st: 'cuisine' }), setBar: () => this.setState({ st: 'bar' }),
       swCBg: cu ? '#14201B' : '#FFFFFF', swCInk: cu ? '#FFFFFF' : '#14201B', swBBg: cu ? '#FFFFFF' : '#14201B', swBInk: cu ? '#14201B' : '#FFFFFF',
       soundIcon: s.sound ? 'volume_up' : 'volume_off', soundLabel: s.sound ? 'Son activé' : 'Son coupé', toggleSound: () => this.setState({ sound: !this.state.sound }),

@@ -144,6 +144,7 @@ window.AVBus = (function () {
     if (!r || r.status >= 500) { setOnline(false); clearTimeout(retryT); retryT = setTimeout(pump, 3000); return; }
     if (r.status === 401) { toast('Session expirée, reconnectez-vous', true); setTimeout(() => location.reload(), 1500); return; }
     if (r.status === 200) {
+      if (ws && ws.readyState === 1) setOnline(true);
       queue.shift(); persist();
       Object.keys(data.revs || {}).forEach(k => {
         if ((revs[k] ?? -1) >= data.revs[k]) return; // the live message already brought the server's version
