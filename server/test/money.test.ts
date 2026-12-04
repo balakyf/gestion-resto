@@ -103,6 +103,30 @@ describe('payments and till shift', () => {
     expect(del.statusCode).toBe(403);
   });
 
+  it('the cashier can cancel a ticket with the manager’s username and password', async () => {
+    await openShift();
+    const { b } = await pay(10000);
+    const key = 'paid:' + b.id;
+    const wrong = await post(app, cashier, cs({ [key]: { ...b, status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: 1 }, { auth: { user: 'selom', password: 'nope' } }));
+    expect(wrong.statusCode).toBe(403);
+    const notMgr = await post(app, cashier, cs({ [key]: { ...b, status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: 1 }, { auth: { user: 'akossiwa', password: 'secret123' } }));
+    expect(notMgr.statusCode).toBe(403);
+    const ok = await post(app, cashier, cs({ [key]: { ...b, status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: 1 }, { auth: { user: 'selom', password: 'secret123' } }));
+    expect(ok.statusCode).toBe(200);
+    const s = await state(app, cashier);
+    expect(s.data.paid[0]).toMatchObject({ status: 'cancelled', cancelReason: 'Erreur', cancelledBy: 'Selom T.' });
+  });
+
+  it('opening and closing the till return the server values in assigned', async () => {
+    const r = await openShift(15000);
+    expect(r.json().assigned.shift).toMatchObject({ closed: false, float: 15000, openedBy: 'Akossiwa T.' });
+    expect(r.json().assigned.shift.id).toBeGreaterThan(0);
+    expect(r.json().assigned.shift.openedAt).toBeGreaterThan(0);
+    const s = await state(app, cashier);
+    const c = await post(app, cashier, cs({ shift: { ...s.data.shift, closed: true, counted: 15000 } }, { shift: s.revs.shift }));
+    expect(c.json().assigned.shift).toMatchObject({ closed: true, expected: 15000, counted: 15000, gap: 0, closedBy: 'Akossiwa T.' });
+  });
+
   it('closing the till computes expected cash without cancelled tickets, and the gap', async () => {
     await openShift(20000);
     await pay(10000);

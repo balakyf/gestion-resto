@@ -53,7 +53,7 @@ export async function applyChangeset(user: User, raw: unknown): Promise<{ revs: 
     let authCache: Promise<User | null> | null = null;
     const ctx: Ctx = {
       c, user, cs, assigned: {}, touched: new Set(keys), next: {}, current,
-      authUser: perm => (authCache ||= verifyCredentials(String(cs.auth?.user || ''), String(cs.auth?.password || ''), perm)),
+      authUser: perm => (authCache ||= verifyCredentials(String(cs.auth?.user || ''), String(cs.auth?.password || ''))).then(u => (u && (!perm || u.perms.includes(perm)) ? u : null)),
     };
     const values: Record<string, unknown> = {};
     for (const k of keys) {

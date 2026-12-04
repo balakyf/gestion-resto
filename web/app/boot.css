@@ -17,3 +17,19 @@
 #av-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9998; max-width: min(640px, calc(100vw - 32px)); padding: 14px 20px; border-radius: 14px; background: #14201B; color: #FFFFFF; font: 500 15px/1.4 Geist, system-ui, sans-serif; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); display: none; }
 #av-toast.on { display: block; }
 #av-toast.err { background: #B3342D; }
+
+/* receipts and till reports: 80 mm thermal printer, only the #av-print block is printed */
+#av-print { display: none; }
+@media print {
+  @page { size: 80mm auto; margin: 0; }
+  html, body { background: #FFFFFF !important; margin: 0 !important; }
+  body > *:not(#av-print) { display: none !important; }
+  #av-print { display: block; width: 72mm; margin: 0 4mm; padding: 2mm 0 6mm; font: 400 11.5px/1.35 'Geist Mono', ui-monospace, monospace; color: #000000; }
+  #av-print .c { text-align: center; }
+  #av-print .b { font-weight: 700; }
+  #av-print .big { font-size: 14px; font-weight: 700; }
+  #av-print .r { display: flex; justify-content: space-between; gap: 3mm; }
+  #av-print .r span:last-child { white-space: nowrap; }
+  #av-print .d { padding-left: 4mm; font-size: 10.5px; }
+  #av-print hr { border: 0; border-top: 1px dashed #000000; margin: 2mm 0; }
+}

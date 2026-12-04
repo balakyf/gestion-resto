@@ -119,9 +119,118 @@ try {
     check(kds.errors.length === 0 && bar.errors.length === 0, 'no console errors on kitchen and bar (' + kds.errors.concat(bar.errors).slice(0, 3).join(' | ') + ')');
     globalThis.bar = bar;
   }
+
+  // ---------------- Task 9: cashier ----------------
+  if (want('cashier')) {
+    console.log('Cashier');
+    const tab = globalThis.tab, other = globalThis.other;
+    const srv = async () => (await kitchenApi.state()).data;
+    const billOf = o => { const ls = o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled'); return Math.max(0, ls.reduce((a, l) => a + l.qty * l.unit, 0) - ((o.discount && o.discount.amount) || 0)); };
+    const askBill = async (page, tid) => {
+      await page.getByText(tid, { exact: true }).first().click();
+      await page.waitForSelector('text=Table ' + tid, { timeout: 5000 });
+      await page.getByRole('button', { name: /Addition/ }).first().click();
+      await page.getByRole('button', { name: /Imprimer à la caisse/ }).click();
+      await waitFor(async () => !!((await srv()).orders[tid] || {}).bill, 5000, tid + ' bill asked');
+    };
+    await askBill(tab, 'E1');
+    const total1 = billOf((await srv()).orders.E1);
+
+    const caisse = await screen(browser, '/caisse');
+    globalThis.caisse = caisse;
+    await caisse.fill('#av-login-user', 'akossiwa.m'); await caisse.fill('#av-login-pass', 'demo1234'); await caisse.click('#av-login-go');
+    await caisse.waitForSelector('text=À encaisser', { timeout: 15000 });
+    await caisse.waitForSelector('text=Caisse fermée', { timeout: 5000 }).catch(() => {});
+    caisse.errors.length = 0;
+    await caisse.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed += 1; }; });
+    check(await caisse.isVisible('text=Caisse fermée'), 'with no till open the header says "Caisse fermée"');
+    check(await caisse.isVisible('text=Akossiwa Mensah'), 'the header shows the signed-in cashier');
+
+    await caisse.getByRole('button', { name: /Table E1/ }).first().click();
+    await caisse.getByRole('button', { name: 'Montant exact' }).click();
+    await caisse.getByRole('button', { name: /^Encaisser/ }).click();
+    await caisse.waitForSelector('#av-toast.on', { timeout: 3000 });
+    check((await caisse.textContent('#av-toast')).includes('Ouvrez la caisse avant d’encaisser'), '[RF 3] paying with no open till is refused with "Ouvrez la caisse avant d’encaisser"');
+    check(!!(await srv()).orders.E1, '[RF 3] the bill stays waiting');
+
+    await caisse.getByRole('button', { name: /Ouvrir la caisse/ }).first().click();
+    await caisse.fill('input[placeholder="Fond de caisse"]', '20000');
+    await caisse.getByRole('button', { name: /Ouvrir avec ce fond/ }).click();
+    const sh = await waitFor(async () => { const x = (await srv()).shift; return x && !x.closed && x; }, 5000, 'till open');
+    check(sh.float === 20000 && sh.openedBy === 'Akossiwa M.', 'the till opens with a 20 000 F float, by Akossiwa M.');
+    await caisse.waitForSelector('text=fond de caisse 20 000 F', { timeout: 3000 });
+
+    await caisse.getByRole('button', { name: /Table E1/ }).first().click();
+    await caisse.getByRole('button', { name: '+10 000' }).click();
+    await caisse.getByRole('button', { name: '+10 000' }).click();
+    await caisse.getByRole('button', { name: /^Encaisser/ }).click();
+    const p1 = await waitFor(async () => { const d = await srv(); return !d.orders.E1 && d.paid.length === 1 && d.paid[0]; }, 5000, 'E1 paid');
+    check(p1.ticket === 1 && p1.total === total1 && p1.change === 20000 - total1, `ticket n° 1, total ${total1} F, change ${20000 - total1} F`);
+    await caisse.waitForSelector('text=N° 000001', { timeout: 3000 });
+    const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    if (process.env.SHOTS) await caisse.screenshot({ path: process.env.SHOTS + '/caisse-receipt.png' });
+    check(await caisse.isVisible(`text=Remettez le ticket et ${fmt(20000 - total1)} F de monnaie`), 'the receipt sheet tells the change to give back');
+    await waitFor(() => caisse.evaluate(() => window.__printed === 1), 3000, 'printed');
+    const pr = await caisse.textContent('#av-print');
+    check(pr.includes('TICKET DE CAISSE') && pr.includes('N° 000001') && pr.includes('DEMO-NIF'), 'the ticket is printed once, with number and the restaurant’s NIF');
+    await waitFor(() => tab.evaluate(() => !window.AVBus.read().orders.E1), 3000, 'tablet E1 gone');
+    check(true, 'table E1 is free again on the tablet');
+    await caisse.getByRole('button', { name: 'Terminé' }).click();
+
+    // VAT invoice on a second bill
+    await other.getByText('E2', { exact: true }).first().click();
+    await other.getByRole('button', { name: '1', exact: true }).click();
+    await addItem(other, 'Sucreries & eaux', 'Coca-Cola', ['Petit 33 cl']);
+    await other.getByRole('button', { name: /Envoyer/ }).click();
+    await waitFor(async () => ((await srv()).orders.E2 || { lines: [] }).lines.some(l => l.status === 'sent'), 5000, 'E2 sent');
+    await askBill(other, 'E2');
+    const total2 = billOf((await srv()).orders.E2);
+    await caisse.getByRole('button', { name: /Table E2/ }).first().click();
+    await caisse.getByRole('button', { name: /Facture TVA/ }).click();
+    await caisse.fill('input[placeholder="Nom ou raison sociale"]', 'Société Lawson');
+    await caisse.fill('input[placeholder="NIF (facultatif)"]', 'NIF-778');
+    await caisse.getByRole('button', { name: 'Montant exact' }).click();
+    await caisse.getByRole('button', { name: /^Encaisser/ }).click();
+    const p2 = await waitFor(async () => { const d = await srv(); return d.paid.length === 2 && d.paid.find(x => x.ticket === 2); }, 5000, 'E2 paid');
+    check(p2.doc === 'invoice' && p2.invName === 'Société Lawson' && p2.change === 0, 'the invoice is recorded with the client’s name and no change');
+    await waitFor(() => caisse.evaluate(() => window.__printed === 2), 3000, 'invoice printed');
+    const inv = await caisse.textContent('#av-print');
+    check(inv.includes('FACTURE') && inv.includes('Société Lawson') && inv.includes('NIF-778') && inv.includes('DEMO-NIF') && inv.includes('TVA 18 %'), 'the VAT invoice shows the client, both NIFs and TVA 18 %');
+    await caisse.getByRole('button', { name: 'Terminé' }).click();
+
+    // the manager cancels the invoice with their password at the cashier
+    await caisse.getByRole('button', { name: /Encaissées/ }).click();
+    await caisse.getByRole('button', { name: /Ticket n° 2/ }).click();
+    await caisse.getByRole('button', { name: /Annuler le ticket/ }).click();
+    await caisse.fill('input[placeholder="Identifiant du manager"]', 'selom.a');
+    await caisse.fill('input[placeholder="Mot de passe du manager"]', 'demo1234');
+    await caisse.fill('input[placeholder="Motif de l’annulation"]', 'Erreur de table');
+    await caisse.getByRole('button', { name: /Confirmer l’annulation/ }).click();
+    const c2 = await waitFor(async () => { const x = (await srv()).paid.find(y => y.ticket === 2); return x.status === 'cancelled' && x; }, 5000, 'ticket 2 cancelled');
+    check(c2.cancelledBy === 'Sélom A.' && c2.cancelReason === 'Erreur de table', 'the manager cancels ticket n° 2 with a reason');
+    await caisse.waitForSelector('text=Ticket annulé', { timeout: 3000 });
+    check(true, 'the cancelled ticket shows as cancelled');
+
+    // close with an exact count
+    const expected = 20000 + total1;
+    check((await caisse.textContent('header')).includes(fmt(expected) + ' F'), `the header expects ${fmt(expected)} F in the drawer`);
+    await caisse.getByRole('button', { name: /Clôturer la caisse/ }).click();
+    const denoms = [10000, 5000, 2000, 1000, 500, 500, 250, 200, 100, 50, 25];
+    let left = expected; const inputs = caisse.locator('input[inputmode="numeric"]');
+    for (let i = 0; i < denoms.length; i++) { const n = Math.floor(left / denoms[i]); left -= n * denoms[i]; await inputs.nth(i).fill(String(n)); }
+    await caisse.waitForSelector('text=La caisse est juste.', { timeout: 3000 });
+    if (process.env.SHOTS) await caisse.screenshot({ path: process.env.SHOTS + '/caisse-close.png' });
+    await caisse.getByRole('button', { name: /Clôturer et imprimer le rapport/ }).click();
+    const z = await waitFor(async () => { const x = (await srv()).shift; return x && x.closed && x; }, 5000, 'till closed');
+    check(z.expected === expected && z.counted === expected && z.gap === 0, 'the till closes with gap 0');
+    await caisse.waitForSelector('text=Caisse clôturée', { timeout: 3000 });
+    check(await caisse.isVisible('text=Caisse fermée'), 'the header says the till is closed');
+    check(caisse.errors.length === 0, 'no console errors on the cashier (' + caisse.errors.slice(0, 3).join(' | ') + ')');
+    check(caisse.external.length === 0, 'the cashier loads nothing from outside the server');
+  }
 } catch (e) {
-  console.log('FAILED:', e.message);
-  for (const [n, pg] of Object.entries({ tab: globalThis.tab, other: globalThis.other, kds: globalThis.kds, bar: globalThis.bar })) if (pg) { await pg.screenshot({ path: '/tmp/claude-0/-home-user/37c0440c-d7b3-5236-a90e-c014b635a8f8/scratchpad/fail-' + n + '.png' }); console.log(n, 'errors', pg.errors.slice(0, 5)); }
+  check(false, 'FAILED: ' + e.message);
+  for (const [n, pg] of Object.entries({ tab: globalThis.tab, other: globalThis.other, kds: globalThis.kds, bar: globalThis.bar, caisse: globalThis.caisse })) if (pg) { await pg.screenshot({ path: '/tmp/claude-0/-home-user/37c0440c-d7b3-5236-a90e-c014b635a8f8/scratchpad/fail-' + n + '.png' }); console.log(n, 'errors', pg.errors.slice(0, 5)); }
   console.log('E1 on server:', String(JSON.stringify(await e1())).slice(0, 800));
   process.exitCode = 1;
 } finally {

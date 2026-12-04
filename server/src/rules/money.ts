@@ -46,11 +46,13 @@ export const shiftRule: Rule = {
     const c = ctx.c;
     if (!v.closed) {
       const r = await c.query('INSERT INTO shifts(opened_by, float) VALUES ($1,$2) RETURNING *', [ctx.user.short, Math.max(0, Math.round(Number(v.float) || 0))]);
+      ctx.assigned.shift = shiftValue(r.rows[0]);
       return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
     }
     const id = before!.value.id, counted = Math.round(Number(v.counted)), expected = await expectedCash(c, id);
     const r = await c.query(`UPDATE shifts SET closed_at = now(), closed_by = $2, counted = $3, counted_total = $4, expected = $5, gap = $6, rev = rev + 1 WHERE id = $1 RETURNING *`,
       [id, ctx.user.short, JSON.stringify(v.countedDetail ?? null), counted, expected, counted - expected]);
+    ctx.assigned.shift = shiftValue(r.rows[0]);
     return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
   },
 };
@@ -66,11 +68,12 @@ export const paidRule: Rule = {
   async check(ctx: Ctx, key, before, after) {
     if (after === undefined) throw new HttpError(403, 'Un ticket encaissé ne se supprime pas');
     if (before) {
-      if (!has(ctx.user, 'admin')) throw new HttpError(403, 'Seul le manager peut annuler un ticket encaissé');
+      const mgr = has(ctx.user, 'admin') ? ctx.user : await ctx.authUser();
+      if (!mgr || !has(mgr, 'admin')) throw new HttpError(403, ctx.cs.auth ? 'Identifiant ou mot de passe du manager incorrect' : 'Seul le manager peut annuler un ticket encaissé');
       const { status, cancelReason } = after;
       if (status !== 'cancelled' || before.value.status === 'cancelled') throw new HttpError(403, 'Un ticket encaissé ne se modifie pas, il s’annule');
       if (!String(cancelReason || '').trim()) throw new HttpError(400, 'Indiquez le motif de l’annulation');
-      return { ...before.value, status: 'cancelled', cancelReason: String(cancelReason).trim(), cancelledBy: ctx.user.short, cancelledAt: Date.now() };
+      return { ...before.value, status: 'cancelled', cancelReason: String(cancelReason).trim(), cancelledBy: mgr.short, cancelledAt: Date.now() };
     }
     if (!has(ctx.user, 'caisse', 'admin')) throw new HttpError(403, 'Seule la caisse peut encaisser');
     if (after.onTab) throw new HttpError(400, 'Les ardoises ne sont pas encore disponibles');

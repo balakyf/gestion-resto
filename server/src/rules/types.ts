@@ -21,7 +21,7 @@ export type Ctx = {
   user: User;
   cs: Changeset;
   /** credentials sent with the changeset, verified lazily */
-  authUser: (perm: string) => Promise<User | null>;
+  authUser: (perm?: string) => Promise<User | null>;
   assigned: Record<string, unknown>;
   /** keys this changeset sets or deletes */
   touched: Set<string>;
