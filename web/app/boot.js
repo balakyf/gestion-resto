@@ -13,6 +13,13 @@
     'https://unpkg.com/@babel/standalone@7.29.0/babel.min.js': '/vendor/babel.min.js'
   });
 
+  // Hide the raw template (<x-dc>) at once: support.js hides it too, but only once it runs, which is last.
+  // Until the runtime swaps <x-dc> for the real screen, show a plain loading line on the app's background.
+  const early = document.createElement('style');
+  early.textContent = 'x-dc{display:none!important}body:has(x-dc){background:#E7E5E1}' +
+    "body:has(x-dc)::before{content:'Chargement…';position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:500 16px/1 Geist,system-ui,sans-serif;color:#8E918D}";
+  document.head.appendChild(early);
+
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/app/boot.css'; document.head.appendChild(css);
   const fonts = document.createElement('link'); fonts.rel = 'stylesheet'; fonts.href = '/vendor/fonts.css'; document.head.appendChild(fonts);
 
