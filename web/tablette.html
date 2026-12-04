@@ -60,7 +60,7 @@ button{-webkit-tap-highlight-color:transparent}
   </sc-if>
   <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
     <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
-      <div style="position:absolute;left:0;top:0;width:1280px;height:800px;transform:{{ devT }};transform-origin:0 0">
+      <div style="position:absolute;left:0;top:0;width:{{ cw }};height:{{ ch }};transform:{{ devT }};transform-origin:0 0">
         <div style="position:relative;width:1280px;height:800px;overflow:hidden;background:#F6F5F2">
           <div style="position:absolute;left:0;right:0;top:0;height:28px;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:600;color:#14201B;font-variant-numeric:tabular-nums;pointer-events:none">
             <span style="color:{{ barColor }}">{{ clock }}</span>
@@ -848,7 +848,7 @@ button{-webkit-tap-highlight-color:transparent}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;simulateKitchen&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;tileStyle&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Photos&quot;,&quot;Texte&quot;],&quot;default&quot;:&quot;Photos&quot;,&quot;tsType&quot;:&quot;'Photos' | 'Texte'&quot;,&quot;section&quot;:&quot;Commande&quot;}}">
 class Component extends DCLogic {
-  state = { scale: 0.6, now: Date.now(), screen: 'login', user: null, since: null, lu: '', lp: '', lerr: '', showPass: false, zone: 'esplanade', orders: {}, resa: {}, tableId: null, cat: 'grillades', q: '', sheet: null, sd: null, toast: null, loaded: false };
+  state = { scale: 0.6, cw: 1280, ch: 800, now: Date.now(), screen: 'login', user: null, since: null, lu: '', lp: '', lerr: '', showPass: false, zone: 'esplanade', orders: {}, resa: {}, tableId: null, cat: 'grillades', q: '', sheet: null, sd: null, toast: null, loaded: false };
 
   componentDidMount() {
     const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
@@ -943,7 +943,9 @@ class Component extends DCLogic {
   fit() {
     if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
     const s = Math.max(0.08, Math.min(2, window.innerWidth / 1280, window.innerHeight / 800));
-    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+    // the canvas takes the window's shape: at least 1280×800 design pixels, stretched along the longer side
+    const cw = Math.max(1280, Math.floor(window.innerWidth / s)), ch = Math.max(800, Math.floor(window.innerHeight / s));
+    if (Math.abs(s - this.state.scale) > 0.002 || cw !== this.state.cw || ch !== this.state.ch) this.setState({ scale: s, cw, ch });
   }
   init() {
     const AV = window.AV, now = Date.now(), orders = {};
@@ -1536,7 +1538,7 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state, sc = s.scale, d = new Date(s.now);
     const v = {
-      devW: Math.round(1280 * sc) + 'px', devH: Math.round(800 * sc) + 'px', devT: 'scale(' + sc + ')',
+      devW: Math.floor(s.cw * sc) + 'px', devH: Math.floor(s.ch * sc) + 'px', cw: s.cw + 'px', ch: s.ch + 'px', devT: 'scale(' + sc + ')',
       stageRef: this.stageRef, clock: this.hm(s.now),
       dateLabel: d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
       showGuide: this.guideOn(), mainPad: '0',

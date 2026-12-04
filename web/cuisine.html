@@ -52,7 +52,7 @@ button{font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent
   </sc-if>
   <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
     <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
-      <div style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform:{{ devT }};transform-origin:0 0">
+      <div style="position:absolute;left:0;top:0;width:{{ cw }};height:{{ ch }};transform:{{ devT }};transform-origin:0 0">
         <div style="position:relative;width:1920px;height:1080px;overflow:hidden;background:#F6F5F2;display:flex;flex-direction:column">
           <header style="height:92px;flex:none;display:flex;align-items:center;gap:24px;padding:0 28px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
             <div style="display:flex;align-items:center;gap:16px">
@@ -142,7 +142,7 @@ button{font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;station&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Cuisine&quot;,&quot;Bar&quot;],&quot;default&quot;:&quot;Cuisine&quot;,&quot;tsType&quot;:&quot;'Cuisine' | 'Bar'&quot;,&quot;section&quot;:&quot;Écran&quot;},&quot;simulateArrivals&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
 class Component extends DCLogic {
-  state = { scale: 0.5, now: Date.now(), st: null, tickets: [], stock: {}, toast: null, flashId: null, sound: true, loaded: false, unav: {} };
+  state = { scale: 0.5, cw: 1920, ch: 1080, now: Date.now(), st: null, tickets: [], stock: {}, toast: null, flashId: null, sound: true, loaded: false, unav: {} };
 
   componentDidMount() {
     const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
@@ -170,7 +170,9 @@ class Component extends DCLogic {
   fit() {
     if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
     const s = Math.max(0.08, Math.min(2, window.innerWidth / 1920, window.innerHeight / 1080));
-    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+    // the canvas takes the window's shape: at least 1920×1080 design pixels, stretched along the longer side
+    const cw = Math.max(1920, Math.floor(window.innerWidth / s)), ch = Math.max(1080, Math.floor(window.innerHeight / s));
+    if (Math.abs(s - this.state.scale) > 0.002 || cw !== this.state.cw || ch !== this.state.ch) this.setState({ scale: s, cw, ch });
   }
   station() { const q = location.search; return this.state.st || (/[?&]station=bar/.test(q) ? 'bar' : /[?&]station=cuisine/.test(q) ? 'cuisine' : ((this.props.station ?? 'Cuisine') === 'Bar' ? 'bar' : 'cuisine')); }
   hm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
@@ -292,7 +294,7 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state, sc = s.scale, st = this.station(), cu = st === 'cuisine', now = s.now;
     const v = {
-      devW: Math.round(1920 * sc) + 'px', devH: Math.round(1080 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef,
+      devW: Math.floor(s.cw * sc) + 'px', devH: Math.floor(s.ch * sc) + 'px', cw: s.cw + 'px', ch: s.ch + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef,
       showGuide: this.guideOn(), mainPad: '0', clock: this.hm(now),
       stTitle: cu ? 'Cuisine' : 'Bar', stIcon: cu ? 'skillet' : 'local_bar', stBg: cu ? '#FBEEE6' : '#E9F0FB', stInk: cu ? '#9E4215' : '#21509F',
       mgrName: window.AVBus.me().name, mgrRole: window.AVBus.me().role || (cu ? 'Cuisine' : 'Bar'), mgrIni: window.AVBus.me().ini,

@@ -16,6 +16,17 @@
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/app/boot.css'; document.head.appendChild(css);
   const fonts = document.createElement('link'); fonts.rel = 'stylesheet'; fonts.href = '/vendor/fonts.css'; document.head.appendChild(fonts);
 
+  // Start every download now, side by side with the sign-in check. Without this each file waits for the one
+  // before it (state, data, bus, support, React, fonts): on a slow connection that is one round trip per file.
+  // The scripts still run in order below; they are just already downloaded by then.
+  [['/au-village-data.js', 'script'], ['/au-village-bus.js', 'script'], ['/support.js', 'script'],
+   ['/vendor/react.production.min.js', 'script'], ['/vendor/react-dom.production.min.js', 'script'],
+   ['/vendor/geist-latin.woff2', 'font'], ['/vendor/material-symbols-rounded.woff2', 'font']].forEach(([href, as]) => {
+    const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href;
+    if (as === 'font') { l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; }
+    document.head.appendChild(l);
+  });
+
   const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('chargement ' + src)); document.head.appendChild(s); });
   const api = async (method, url, body) => {
     const r = await fetch(url, { method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });

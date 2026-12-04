@@ -45,7 +45,7 @@ input,button,textarea{font-family:inherit;color:inherit}
   </sc-if>
   <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
     <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
-      <div style="position:absolute;left:0;top:0;width:1440px;height:900px;transform:{{ devT }};transform-origin:0 0;overflow:hidden;background:#F6F5F2;display:flex">
+      <div style="position:absolute;left:0;top:0;width:{{ cw }};height:{{ ch }};transform:{{ devT }};transform-origin:0 0;overflow:hidden;background:#F6F5F2;display:flex">
         <nav style="width:240px;flex:none;background:#FFFFFF;border-right:1px solid #E4E1DB;display:flex;flex-direction:column;padding:18px 12px">
           <div style="display:flex;align-items:center;gap:10px;padding:2px 8px 18px">
             <div style="width:34px;height:34px;border-radius:10px;background:#14201B;color:#F6F5F2;display:grid;place-items:center;font-weight:700;font-size:13px">AV</div>
@@ -633,7 +633,7 @@ input,button,textarea{font-family:inherit;color:inherit}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
 class Component extends DCLogic {
-  state = { scale: 0.6, loaded: false, page: 'dash', approvals: [], expenses: [], period: '7', expCat: 'all', staffTab: 'team', shared: null, ordFilter: 'all', ordSel: null, os: {}, sheet: null, sd: null, toast: null, aud: 'fideles', channel: 'whatsapp', msg: 'Bonjour {prénom} ! Ce vendredi, soirée grillades au Village avec un cocktail offert pour toute table de 4. Réservez au 90 00 00 00.' };
+  state = { scale: 0.6, cw: 1440, ch: 900, loaded: false, page: 'dash', approvals: [], expenses: [], period: '7', expCat: 'all', staffTab: 'team', shared: null, ordFilter: 'all', ordSel: null, os: {}, sheet: null, sd: null, toast: null, aud: 'fideles', channel: 'whatsapp', msg: 'Bonjour {prénom} ! Ce vendredi, soirée grillades au Village avec un cocktail offert pour toute table de 4. Réservez au 90 00 00 00.' };
 
   componentDidMount() {
     const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
@@ -650,7 +650,9 @@ class Component extends DCLogic {
   fit() {
     if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
     const s = Math.max(0.08, Math.min(2, window.innerWidth / 1440, window.innerHeight / 900));
-    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+    // the canvas takes the window's shape: at least 1440×900 design pixels, stretched along the longer side
+    const cw = Math.max(1440, Math.floor(window.innerWidth / s)), ch = Math.max(900, Math.floor(window.innerHeight / s));
+    if (Math.abs(s - this.state.scale) > 0.002 || cw !== this.state.cw || ch !== this.state.ch) this.setState({ scale: s, cw, ch });
   }
   init() {
     this.setState({ shared: window.AVBus.ensure(), loaded: true });
@@ -1247,7 +1249,7 @@ class Component extends DCLogic {
 
   renderVals() {
     const s = this.state, sc = s.scale, F = n => this.fmt(n);
-    const v = { devW: Math.round(1440 * sc) + 'px', devH: Math.round(900 * sc) + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef, showGuide: false, mainPad: '0',
+    const v = { devW: Math.floor(s.cw * sc) + 'px', devH: Math.floor(s.ch * sc) + 'px', cw: s.cw + 'px', ch: s.ch + 'px', devT: 'scale(' + sc + ')', stageRef: this.stageRef, showGuide: false, mainPad: '0',
       hasToast: !!s.toast, toast: s.toast || '', nav: [], kpis: [], hourBars: [], approvals: [], alerts: [], tops: [], pageTitle: 'Tableau de bord', pageSub: '', salleZones: [], etabFields: [] };
     if (!s.loaded) return v;
     const pages = [['dash', 'space_dashboard', 'Tableau de bord', this.liveApprovals().length], ['orders', 'receipt_long', 'Commandes en cours', 0], ['carte', 'restaurant_menu', 'Carte & prix', 0], ['staff', 'badge', 'Équipe & comptes', 0], ['salle', 'table_restaurant', 'Salle', 0], ['etab', 'storefront', 'Établissement', 0]];
