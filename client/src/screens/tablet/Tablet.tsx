@@ -1,0 +1,117 @@
+// Waiter tablet: sign-in, floor plan, order taking, bill, profile.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getStore, logout } from '../../lib/store';
+import { useAppState, useRefs } from '../../lib/hooks';
+import { toast } from '../../lib/toast';
+import { orderTitle } from '../../lib/refs';
+import type { Alert, Order, State } from '../../lib/types';
+import { TabletLogin } from './Login';
+import { Plan } from './Plan';
+import { OrderScreen } from './OrderScreen';
+import { BillView } from './BillView';
+import { Profile } from './Profile';
+import { dropIfEmpty, markSeen } from './actions';
+import './tablet.css';
+
+export type TabletScreen = { k: 'plan' } | { k: 'order'; tid: string } | { k: 'bill'; tid: string } | { k: 'profile' };
+
+export default function Tablet() {
+  const store = getStore();
+  if (store.anon || !store.me) return <TabletLogin />;
+  return <TabletApp me={store.me.id} />;
+}
+
+/** a recent sign-in on this device, shown as a shortcut on the sign-in screen */
+export function rememberUser(): void {
+  const me = getStore().me;
+  if (!me) return;
+  try {
+    const r = JSON.parse(localStorage.getItem('av-recent') || '[]').filter((x: { user: string }) => x.user !== me.user);
+    r.unshift({ user: me.user, ini: me.ini, short: me.short });
+    localStorage.setItem('av-recent', JSON.stringify(r.slice(0, 6)));
+    localStorage.removeItem('av-since-' + me.id);
+  } catch { /* private mode */ }
+}
+export function lock(): void { rememberUser(); void logout(); }
+
+function signedInSince(id: string): number {
+  let since = Date.now();
+  try {
+    const k = 'av-since-' + id, v = Number(localStorage.getItem(k));
+    if (v && Date.now() - v < 16 * 3600000) since = v; else localStorage.setItem(k, String(since));
+  } catch { /* private mode */ }
+  return since;
+}
+
+function TabletApp({ me }: { me: string }) {
+  const st = useAppState();
+  const refs = useRefs();
+  const [screen, setScreen] = useState<TabletScreen>({ k: 'plan' });
+  const [since] = useState(() => signedInSince(me));
+  const store = getStore();
+
+  const leave = useCallback((tid: string | null) => { if (tid) store.update(dropIfEmpty(tid, me)); }, [store, me]);
+  const go = useCallback((next: TabletScreen) => {
+    setScreen(cur => {
+      const curTid = cur.k === 'order' ? cur.tid : null, nextTid = next.k === 'order' || next.k === 'bill' ? next.tid : null;
+      if (curTid && curTid !== nextTid) leave(curTid);
+      return next;
+    });
+    if (next.k === 'order') { const o = store.state.orders[next.tid]; if (o && o.ready) store.update(markSeen(next.tid)); }
+  }, [leave, store]);
+
+  // messages for this waiter when other screens change their tables, and following a table the manager moved
+  const prev = useRef<State | null>(null);
+  useEffect(() => {
+    const a = prev.current, b = st;
+    prev.current = st;
+    if (!a) return;
+    const msgs: string[] = [];
+    const seen: Record<string, string> = {};
+    for (const x of a.inbox || []) seen[x.id] = x.status;
+    for (const x of b.inbox || []) if (x.status === 'new' && !seen[x.id] && alertForMe(x, me)) msgs.push(alertText(x));
+    const title = (k: string, o?: Order) => orderTitle(k, o || b.orders[k] || a.orders[k]);
+    const who = (id: string | null) => refs.person(id)?.short || 'un autre serveur';
+    for (const k of Object.keys(b.orders)) {
+      const x = a.orders[k], y = b.orders[k];
+      if (!x || !y) continue;
+      if (x.w === me && y.w && y.w !== me) msgs.push(title(k) + ' confiée à ' + who(y.w) + ' par le manager');
+      if (y.w !== me) continue;
+      if (x.w && x.w !== me) { msgs.push(title(k) + ' vous est confiée par le manager'); continue; }
+      if (y.mgrAt && y.mgrAt !== x.mgrAt) msgs.push(title(k) + ' modifiée par le manager');
+      const fresh = y.lines.filter(l => l.status === 'ready' && !x.lines.some(z => z.uid === l.uid && z.status === 'ready'));
+      if (fresh.length) msgs.push(title(k) + ' · ' + (fresh.some(l => l.dest === 'bar') ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
+    }
+    // a table the manager moved: the new order says where it came from
+    const mv: Record<string, string> = {};
+    for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.movedFrom && Date.now() - (o.movedAt || 0) < 120000) mv[o.movedFrom] = t; }
+    for (const k of Object.keys(a.orders)) if (a.orders[k].w === me && !b.orders[k] && b.orders[mv[k]]) msgs.push(title(k, a.orders[k]) + ' déplacée en ' + mv[k] + ' par le manager');
+    if (msgs.length) toast(msgs[0]);
+    setScreen(cur => {
+      if (cur.k !== 'order' && cur.k !== 'bill') return cur;
+      let tid = cur.tid;
+      if (!b.orders[tid] && mv[tid] && b.orders[mv[tid]]) tid = mv[tid];
+      const o = b.orders[tid];
+      if (o && o.w && o.w !== me) return { k: 'plan' };
+      if (!o && a.orders[cur.tid]) return { k: 'plan' }; // paid or removed elsewhere
+      return tid === cur.tid ? cur : { ...cur, tid };
+    });
+  }, [st, me, refs]);
+
+  const common = { me, since, go };
+  const view: TabletScreen = (screen.k === 'order' || screen.k === 'bill') && !st.orders[screen.tid] ? { k: 'plan' } : screen;
+  return (
+    <div className="tab-app">
+      {view.k === 'plan' && <Plan {...common} />}
+      {view.k === 'order' && <OrderScreen {...common} tid={view.tid} />}
+      {view.k === 'bill' && <BillView {...common} tid={view.tid} />}
+      {view.k === 'profile' && <Profile {...common} />}
+    </div>
+  );
+}
+
+export const alertForMe = (x: Alert, me: string): boolean => x.kind === 'unavail' && (!x.to || x.to === me);
+export function alertText(x: Alert): string {
+  if (x.kind === 'unavail') return (x.station === 'bar' ? 'Bar' : 'Cuisine') + ' : ' + x.lines.map(l => l.qty + ' × ' + l.name).join(', ') + ' indisponible · Table ' + x.table;
+  return x.kind === 'bill' ? 'Table ' + x.table + ' demande l’addition' : 'Table ' + x.table + ' appelle un serveur';
+}

@@ -114,6 +114,6 @@ The app is down for about a minute. Database changes are applied automatically o
 ## For developers
 
 - `server/`: Node 22, Fastify, PostgreSQL. `npm test` runs the API tests against a local database (`DATABASE_URL`, default `postgres://postgres@127.0.0.1:5433/av_test`).
-- `web/`: the screens, served by the app. `npm run vendor` (in `server/`) copies React, Babel and the fonts into `web/vendor` so no device loads anything from the internet.
-- `e2e/`: browser tests of a whole service (`node e2e/service.mjs`) and of edits queued on a slow connection (`node e2e/sync.mjs`); `E2E_BUILT=1` tests the compiled server.
+- `client/`: the screens, in React and TypeScript (Vite). `npm run build` writes `client/dist`, which the app serves at `/tablette`, `/cuisine`, `/bar`, `/caisse` and `/manager`; the Docker image builds it for you. Fonts and icons are bundled, so no device loads anything from the internet. To work on the screens: start the server on port 3000, then `cd client && npm ci && npm run dev`, which proxies `/api` to it. `npm test` runs the client's unit tests.
+- `e2e/`: browser tests of a whole service (`node e2e/service.mjs`) and of edits queued on a slow connection (`node e2e/sync.mjs`); they build `client/dist` if it's missing (`E2E_BUILD=1` rebuilds it), and `E2E_BUILT=1` tests the compiled server.
 - `npm run seed-demo` fills a **test** database with the prototype's menu, floor and staff (password `demo1234`). Never run it on the real server.

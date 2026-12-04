@@ -2,7 +2,7 @@
 .superpowers
 **/node_modules
 server/dist
-web/vendor
+client/dist
 e2e
 docs
 deploy/.env

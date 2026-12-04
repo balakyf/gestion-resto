@@ -1,0 +1,386 @@
+// Shared state backed by the server.
+//
+// Every action is a function that changes a draft of the state (`update(fn)`). The store turns it into a
+// changeset: the records the action touched, each with the revision it was based on. The server checks and
+// stores it, then pushes it to every screen over the WebSocket. Unsent actions survive a dropped connection
+// and a page reload, and each is played again on the server's latest state right before it leaves, so an
+// edit made meanwhile on another screen is kept.
+import { emptyState, type Snapshot, type State, type User, type LogEvent } from './types';
+import { api } from './api';
+
+type Change = { set: Record<string, unknown>; del: string[] };
+type Base = Record<string, number | null | 'chain'>;
+type Done = (data: { revs: Record<string, number>; assigned: Record<string, any> }) => void;
+type Mutator = (draft: State) => EventInput | EventInput[] | void | undefined | null;
+export type EventInput = { kind: string; text: string; tid?: string; who?: string };
+
+interface QItem {
+  id: string;
+  ch: Change;
+  base: Base;
+  events: LogEvent[];
+  user: string | null;
+  fn?: Mutator;
+  auth?: { user: string; password: string };
+  tries: number;
+  hadKeys: boolean;
+  frozen?: boolean;
+  onDone?: Done;
+  onError?: (msg: string) => void;
+}
+type Saved = Pick<QItem, 'id' | 'ch' | 'base' | 'events' | 'user'>;
+
+export interface UpdateOpts { auth?: { user: string; password: string }; onDone?: Done; onError?: (msg: string) => void }
+
+const OUTBOX = 'av-outbox-v1';
+const CONFLICT = 'Cette table a été modifiée sur un autre écran : vérifiez et recommencez';
+
+const clone = <T,>(x: T): T => (x === undefined ? x : structuredClone(x));
+
+function deepFreeze<T>(o: T): T {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const v of Object.values(o as object)) deepFreeze(v);
+  }
+  return o;
+}
+
+/** The menu can weigh megabytes (photos): it is shared, frozen, between copies and replaced as a whole when edited. */
+export function cloneState(s: State): State {
+  const { carte, ...rest } = s;
+  const c = structuredClone(rest) as State;
+  c.carte = carte;
+  return c;
+}
+
+// ---------- records <-> state ----------
+export function entities(d: State): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(d.orders || {})) out['order:' + k] = d.orders[k];
+  for (const x of d.inbox || []) if (x && x.id != null) out['alert:' + x.id] = x;
+  for (const k of Object.keys(d.menu || {})) out['soldout:' + k] = d.menu[k];
+  if (d.carte) out.carte = d.carte;
+  if (d.floor) out.floor = d.floor;
+  if (d.settings) out.settings = d.settings;
+  if (d.shift) out.shift = d.shift;
+  for (const x of d.staff || []) if (x && x.id) out['staff:' + x.id] = x;
+  for (const x of d.paid || []) if (x && x.id) out['paid:' + x.id] = x;
+  return out;
+}
+
+export function setKey(d: State, key: string, v: any): void {
+  const i = key.indexOf(':'), kind = i < 0 ? key : key.slice(0, i), id = i < 0 ? '' : key.slice(i + 1);
+  const arr = (field: 'inbox' | 'staff' | 'paid', match: (x: any) => boolean) => {
+    const a = (d[field] || (d[field] = [])) as any[], j = a.findIndex(match);
+    if (v === undefined) { if (j >= 0) a.splice(j, 1); } else if (j >= 0) a[j] = v; else a.push(v);
+  };
+  if (kind === 'order') { if (v === undefined) delete d.orders[id]; else d.orders[id] = v; }
+  else if (kind === 'soldout') { if (v === undefined) delete d.menu[id]; else d.menu[id] = v; }
+  else if (kind === 'alert') arr('inbox', x => String(x.id) === id);
+  else if (kind === 'staff') { if (v) { delete v.pw; delete v.pin; } arr('staff', x => x.id === id); } // codes are never kept on screen
+  else if (kind === 'paid') arr('paid', x => x.id === id);
+  else if (kind === 'carte') { d.carte = deepFreeze(v || { cats: [], items: [] }); d.carteRev = (d.carteRev || 0) + 1; }
+  else if (kind === 'floor') d.floor = v || { zones: [], tables: [] };
+  else if (kind === 'settings') d.settings = v || {};
+  else if (kind === 'shift') d.shift = v || null;
+}
+
+export function diff(a: State, b: State): Change {
+  const ea = entities(a), eb = entities(b), set: Record<string, unknown> = {}, del: string[] = [];
+  for (const k of Object.keys(eb)) if (ea[k] !== eb[k] && JSON.stringify(ea[k]) !== JSON.stringify(eb[k])) set[k] = eb[k];
+  for (const k of Object.keys(ea)) if (!(k in eb)) del.push(k);
+  return { set, del };
+}
+const touched = (ch: Change) => Object.keys(ch.set).concat(ch.del);
+
+const uid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+
+export type ToastFn = (msg: string, err?: boolean) => void;
+
+export class Store {
+  me: User | null;
+  readonly anon: boolean;
+  private server: State;
+  private revs: Record<string, number>;
+  private S: State;
+  private queue: QItem[] = [];
+  private others: Saved[] = [];
+  private subs = new Set<() => void>();
+  private statusSubs = new Set<(on: boolean) => void>();
+  private _online: boolean;
+  private sending = false;
+  private retryT: ReturnType<typeof setTimeout> | undefined;
+  private refetching = 0;
+  private held: any[] = [];
+  private ws: WebSocket | null = null;
+  private wsDelay = 1000;
+  private lastMsg = Date.now();
+  private offT: ReturnType<typeof setTimeout> | undefined;
+  private watchdog: ReturnType<typeof setInterval> | undefined;
+  private stopped = false;
+  toast: ToastFn = () => {};
+
+  constructor(snap: Snapshot | null) {
+    this.anon = !snap;
+    this.me = snap ? snap.me : null;
+    this.server = this.fromSnapshot(snap);
+    this.revs = { ...(snap ? snap.revs : {}) };
+    this._online = !this.anon;
+    this.S = cloneState(this.server);
+    this.restore();
+    this.rebuild();
+  }
+
+  private fromSnapshot(snap: Snapshot | null): State {
+    const s = Object.assign(emptyState(), snap ? snap.data : {});
+    deepFreeze(s.carte);
+    return s;
+  }
+
+  start(): void {
+    if (this.anon) return;
+    this.connect();
+    this.pump();
+    // the server pings every 20 s: a connection silent for 45 s is dead even if the browser has not noticed
+    this.watchdog = setInterval(() => {
+      const ws = this.ws;
+      if (!ws || ws.readyState !== 1 || Date.now() - this.lastMsg < 45000) return;
+      ws.onmessage = ws.onclose = null;
+      try { ws.close(); } catch { /* already gone */ }
+      this.lost();
+    }, 5000);
+  }
+
+  stop(): void {
+    this.stopped = true;
+    clearInterval(this.watchdog); clearTimeout(this.retryT); clearTimeout(this.offT);
+    if (this.ws) { this.ws.onclose = null; this.ws.close(); }
+  }
+
+  // ---------- reading ----------
+  get state(): State { return this.S; }
+  get online(): boolean { return this._online; }
+  pending(): number { return this.queue.length; }
+  subscribe = (f: () => void): (() => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
+  onStatus(f: (on: boolean) => void): () => void { this.statusSubs.add(f); return () => { this.statusSubs.delete(f); }; }
+  getState = (): State => this.S;
+
+  private notify(): void { for (const f of [...this.subs]) { try { f(); } catch (e) { console.error(e); } } }
+
+  /** screens see the server's state with every unsent action played again on top of it */
+  private rebuild(): void {
+    let S = cloneState(this.server);
+    for (const q of this.queue) {
+      let done = false;
+      if (q.fn && !q.frozen) {
+        const d = cloneState(S);
+        try { q.fn(d); S = d; done = true; } catch (e) { console.error(e); }
+      }
+      if (!done) {
+        for (const k of Object.keys(q.ch.set)) setKey(S, k, clone(q.ch.set[k]));
+        for (const k of q.ch.del) setKey(S, k, undefined);
+      }
+      if (q.events.length) S.log = (S.log || []).concat(q.events);
+    }
+    this.S = S;
+  }
+
+  private setOnline(v: boolean): void {
+    if (this._online === v) return;
+    this._online = v;
+    for (const f of this.statusSubs) { try { f(v); } catch (e) { console.error(e); } }
+  }
+
+  // ---------- outbox ----------
+  private persist(): void {
+    try {
+      const mine: Saved[] = this.queue.map(q => ({ id: q.id, ch: q.ch, base: q.base, events: q.events, user: q.user }));
+      localStorage.setItem(OUTBOX, JSON.stringify(this.others.concat(mine)));
+    } catch { /* storage full or blocked */ }
+  }
+  private restore(): void {
+    let saved: Saved[] = [];
+    try { saved = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); } catch { saved = []; }
+    if (!Array.isArray(saved)) saved = [];
+    const me = this.me;
+    // the device's outbox may also hold another person's unsent actions (shared tablet): they are kept for them
+    this.queue = saved.filter(q => me && q.user === me.id).map(q => ({ ...q, tries: 0, hadKeys: touched(q.ch).length > 0, frozen: true }));
+    this.others = saved.filter(q => !me || q.user !== me.id);
+  }
+
+  private enqueue(ch: Change, events: LogEvent[], fn: Mutator, opts: UpdateOpts | undefined): void {
+    const base: Base = {};
+    for (const k of touched(ch)) base[k] = this.queue.some(q => touched(q.ch).includes(k)) ? 'chain' : (this.revs[k] ?? null);
+    this.queue.push({ id: uid(), ch, base, events, fn, auth: opts?.auth, tries: 0, user: this.me && this.me.id, hadKeys: touched(ch).length > 0, onDone: opts?.onDone, onError: opts?.onError });
+    this.persist();
+    void this.pump();
+  }
+
+  private async pump(): Promise<void> {
+    if (this.sending || !this.queue.length || this.anon || this.stopped) return;
+    this.sending = true;
+    const q = this.queue[0];
+    // the action is played again on the server's latest state right before it leaves, and its changeset is
+    // then frozen: retries after a network error resend exactly the same thing (the server ignores a repeat)
+    if (q.fn && !q.frozen) {
+      const draft = cloneState(this.server);
+      let ok = true;
+      try { q.fn(draft); } catch (e) { ok = false; console.error(e); }
+      if (ok) { q.ch = diff(this.server, draft); q.base = Object.fromEntries(touched(q.ch).map(k => [k, this.revs[k] ?? null])); }
+      q.frozen = true; this.persist();
+      if (q.hadKeys && !touched(q.ch).length) {
+        // nothing left to do: another screen already did it, or the table is gone
+        this.queue.shift(); this.persist(); this.sending = false;
+        if (q.tries) { this.toast(CONFLICT, true); q.onError?.(CONFLICT); }
+        this.rebuild(); this.notify(); void this.pump();
+        return;
+      }
+    }
+    const base: Record<string, number | null> = {};
+    for (const k of Object.keys(q.base)) base[k] = q.base[k] === 'chain' ? (this.revs[k] ?? null) : (q.base[k] as number | null);
+    const body: Record<string, unknown> = { id: q.id, base, set: q.ch.set, del: q.ch.del, events: q.events };
+    if (q.auth) body.auth = q.auth;
+    let status = 0, data: any = null;
+    try {
+      const r = await fetch('/api/changes', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      status = r.status;
+      try { data = await r.json(); } catch { data = null; }
+    } catch { status = 0; }
+    this.sending = false;
+    if (this.stopped) return;
+    const retry = () => { this.setOnline(false); clearTimeout(this.retryT); this.retryT = setTimeout(() => void this.pump(), 3000); };
+    if (!status || status >= 500) return retry();
+    if (status === 401) { this.toast('Session expirée, reconnectez-vous', true); setTimeout(() => location.reload(), 1500); return; }
+    // not the server's answer (a proxy page, a cut connection): keep the action and try again
+    if (status === 200 && (!data || typeof data.revs !== 'object' || !data.revs)) return retry();
+    if (status === 200) {
+      if (this.ws && this.ws.readyState === 1) this.setOnline(true);
+      this.queue.shift(); this.persist();
+      for (const k of Object.keys(data.revs)) {
+        if ((this.revs[k] ?? -1) >= data.revs[k]) continue; // the live message already brought the server's version
+        this.revs[k] = data.revs[k];
+        const v: any = clone(q.ch.set[k]);
+        if (v && data.assigned && data.assigned[k]) Object.assign(v, data.assigned[k]);
+        setKey(this.server, k, v);
+      }
+      for (const k of q.ch.del) if (!(k in data.revs)) { delete this.revs[k]; setKey(this.server, k, undefined); }
+      if (q.events.length) this.server.log = (this.server.log || []).concat(q.events).slice(-300);
+      q.onDone?.(data);
+      this.rebuild(); this.notify(); void this.pump();
+      return;
+    }
+    // refused: start again from the server's truth; nothing else leaves until this action is settled
+    this.queue.shift(); this.persist();
+    this.sending = true;
+    await this.refetch();
+    this.sending = false;
+    if (status === 409 && q.fn && q.tries < 3) {
+      this.queue.unshift({ ...q, id: uid(), frozen: false, tries: q.tries + 1 });
+      this.persist(); this.rebuild(); this.notify(); void this.pump();
+      return;
+    }
+    const msg = status === 409
+      ? ((data && data.error && data.error !== 'Données modifiées ailleurs') ? data.error : CONFLICT)
+      : ((data && data.error) || 'Action refusée');
+    this.toast(msg, true);
+    q.onError?.(msg);
+    void this.pump();
+  }
+
+  // live messages that arrive while the snapshot is loading are held, then played on top of it
+  async refetch(): Promise<void> {
+    this.refetching += 1;
+    try {
+      const r = await fetch('/api/state', { credentials: 'same-origin' });
+      if (r.status === 401) { location.reload(); return; }
+      if (!r.ok) return;
+      const st: Snapshot = await r.json();
+      this.me = st.me; this.server = this.fromSnapshot(st); this.revs = { ...st.revs };
+    } catch { this.setOnline(false); }
+    finally {
+      this.refetching -= 1;
+      if (!this.refetching) { const h = this.held; this.held = []; h.forEach(m => this.applyLive(m)); this.rebuild(); this.notify(); }
+    }
+  }
+
+  private applyLive(m: { set?: Record<string, { value: unknown; rev: number }>; del?: string[] }): boolean {
+    let changed = false;
+    for (const k of Object.keys(m.set || {})) {
+      const x = m.set![k];
+      if ((this.revs[k] ?? -1) >= x.rev) continue;
+      this.revs[k] = x.rev; setKey(this.server, k, clone(x.value)); changed = true;
+    }
+    for (const k of m.del || []) {
+      if (k in this.revs || k.startsWith('order:')) { delete this.revs[k]; setKey(this.server, k, undefined); changed = true; }
+    }
+    return changed;
+  }
+
+  // ---------- live updates ----------
+  private connect(): void {
+    if (this.anon || this.stopped) return;
+    const sock = this.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live');
+    this.lastMsg = Date.now();
+    sock.onmessage = e => {
+      this.lastMsg = Date.now();
+      let m: any; try { m = JSON.parse(e.data); } catch { return; }
+      // the page's snapshot is older than this connection: reload it so nothing sent in between is missed
+      if (m.type === 'hello') { this.wsDelay = 1000; this.setOnline(true); void this.refetch(); void this.pump(); return; }
+      if (m.type !== 'changes') return;
+      if (this.refetching) { this.held.push(m); return; }
+      if (this.applyLive(m)) { this.rebuild(); this.notify(); }
+    };
+    sock.onclose = ev => {
+      if (this.ws !== sock) return;
+      if (ev.code === 4401) { location.reload(); return; }
+      this.lost();
+    };
+    sock.onerror = () => { /* onclose follows */ };
+  }
+  private lost(): void {
+    this.ws = null;
+    clearTimeout(this.offT);
+    this.offT = setTimeout(() => { if (!this.ws || this.ws.readyState !== 1) this.setOnline(false); }, 1500);
+    setTimeout(() => this.connect(), this.wsDelay);
+    this.wsDelay = Math.min(10000, this.wsDelay * 2);
+  }
+
+  // ---------- writing ----------
+  /** Applies an action at once on screen and sends it. The function may return log events. */
+  update(fn: Mutator, opts?: UpdateOpts): State {
+    const before = this.S, draft = cloneState(this.S);
+    const ev = fn(draft);
+    const me = this.me;
+    const events: LogEvent[] = ev ? (Array.isArray(ev) ? ev : [ev]).map(x => ({ at: Date.now(), ...x, ...(me ? { who: me.short } : {}) })) : [];
+    const ch = diff(before, draft);
+    if (!touched(ch).length && !events.length) return this.S;
+    if (this.anon) { this.toast('Connectez-vous d’abord', true); return this.S; }
+    draft.log = (before.log || []).concat(events).slice(-300);
+    this.S = draft;
+    this.enqueue(ch, events, fn, opts);
+    this.notify();
+    return this.S;
+  }
+}
+
+// ---------- the one store of this page ----------
+let current: Store | null = null;
+export const getStore = (): Store => { if (!current) throw new Error('store not started'); return current; };
+export function startStore(snap: Snapshot | null, toast: ToastFn): Store {
+  current?.stop();
+  const s = new Store(snap);
+  s.toast = toast;
+  current = s;
+  s.start();
+  return s;
+}
+
+export async function login(user: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await api('POST', '/api/auth/login', { user, password });
+  if (r.status === 200) return { ok: true };
+  return { ok: false, error: (r.data && r.data.error) || 'Serveur injoignable, vérifiez le réseau' };
+}
+export async function logout(): Promise<void> {
+  await api('POST', '/api/auth/logout').catch(() => null);
+  location.reload();
+}

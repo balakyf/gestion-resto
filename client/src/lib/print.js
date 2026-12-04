@@ -1,0 +1,63 @@
+// Receipts and till reports, printed by the browser on the 80 mm thermal printer (#av-print, see base.css).
+import { fmt, hm } from './format';
+import { vatOf } from './money';
+import { toast } from './toast';
+/** "Table E4", "À emporter A-003", "Livraison L-002" */
+export const billLabel = (src) => src.indexOf('A-') === 0 ? 'À emporter ' + src : src.indexOf('L-') === 0 ? 'Livraison ' + src : 'Table ' + src;
+export const subTotal = (b) => b.lines.reduce((a, l) => a + l.qty * l.unit, 0);
+export function receipt(b, st, waiter, cashier) {
+    const tot = b.total, d = new Date(b.paidAt || Date.now()), inv = b.doc === 'invoice', vat = vatOf(tot);
+    return {
+        name: (st.name || 'Au Village').toUpperCase(), addr: [st.address, st.phone ? 'Tél. ' + st.phone : ''].filter(Boolean).join(' · '),
+        ids: [st.nif ? 'NIF : ' + st.nif : '', st.rccm ? 'RCCM : ' + st.rccm : ''].filter(Boolean).join(' · '), footer: st.footer || 'Merci de votre visite',
+        doc: inv ? 'FACTURE' : 'TICKET DE CAISSE', no: 'N° ' + (b.ticket ? String(b.ticket).padStart(6, '0') : '……'),
+        date: d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + hm(d), table: billLabel(b.src),
+        who: 'Serveur : ' + (waiter || 'Comptoir') + ' · Caisse : ' + (b.cashier || cashier), inv,
+        client: 'Client : ' + (b.invName || '—'), clientNif: 'NIF client : ' + (b.invNif || '—'),
+        lines: b.lines.map(l => ({ text: l.qty + ' ' + l.name, detail: l.detail || '', total: fmt(l.qty * l.unit) })),
+        sub: fmt(subTotal(b)), disc: b.discount ? '−' + fmt(b.discount.amount) : '', discLabel: b.discount ? 'Remise ' + b.discount.label : '',
+        total: fmt(tot) + ' FCFA', ht: fmt(tot - vat), vat: fmt(vat), recv: fmt(b.recv || 0), change: fmt(b.change || 0), cancelled: b.status === 'cancelled',
+    };
+}
+const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const row = (a, b, cls) => '<div class="r' + (cls ? ' ' + cls : '') + '"><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
+export function printHtml(html) {
+    let el = document.getElementById('av-print');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'av-print';
+        document.body.appendChild(el);
+    }
+    el.innerHTML = html;
+    try {
+        window.print();
+    }
+    catch {
+        toast('Impression impossible : vérifiez l’imprimante', true);
+    }
+}
+export function printReceipt(r, copy = false) {
+    let h = '<div class="c big">' + esc(r.name) + '</div>' + (r.addr ? '<div class="c">' + esc(r.addr) + '</div>' : '') + (r.ids ? '<div class="c">' + esc(r.ids) + '</div>' : '') + '<hr>';
+    h += row(r.doc, r.no, 'b') + row(r.date, r.table) + '<div>' + esc(r.who) + '</div>';
+    if (r.inv)
+        h += '<div>' + esc(r.client) + '</div><div>' + esc(r.clientNif) + '</div>';
+    if (copy)
+        h += '<div class="c b">COPIE</div>';
+    if (r.cancelled)
+        h += '<div class="c b">ANNULÉ</div>';
+    h += '<hr>' + r.lines.map(l => row(l.text, l.total) + (l.detail ? '<div class="d">' + esc(l.detail) + '</div>' : '')).join('') + '<hr>';
+    h += row('Sous-total', r.sub) + (r.disc ? row(r.discLabel, r.disc) : '') + row('TOTAL TTC', r.total, 'b big') + row('Total HT', r.ht) + row('TVA 18 %', r.vat);
+    h += row('Espèces reçues', r.recv) + row('Monnaie rendue', r.change) + '<hr><div class="c">' + esc(r.footer) + '</div>';
+    printHtml(h);
+}
+export function printZ(z, st, nPaid, nCancelled) {
+    const F = (n) => fmt(n) + ' F', d = new Date(z.closedAt || Date.now()), gap = z.gap || 0;
+    let h = '<div class="c big">' + esc((st.name || 'Au Village').toUpperCase()) + '</div><div class="c b">CLÔTURE DE CAISSE</div><hr>';
+    h += row('Ouverte', (z.openedAt ? hm(z.openedAt) : '') + ' · ' + (z.openedBy || '')) + row('Clôturée', d.toLocaleDateString('fr-FR') + ' ' + hm(d) + ' · ' + (z.closedBy || '')) + '<hr>';
+    h += row('Tickets encaissés', String(nPaid)) + row('Tickets annulés', String(nCancelled)) + row('Fond de caisse', F(z.float)) + row('Encaissements espèces', F((z.expected || 0) - z.float));
+    h += row('Attendu', F(z.expected || 0), 'b') + row('Compté', F(z.counted || 0), 'b') + row('Écart', (gap > 0 ? '+' : gap < 0 ? '−' : '') + F(Math.abs(gap)), 'b big');
+    if (z.countedDetail?.length) {
+        h += '<hr>' + z.countedDetail.filter(x => x.n).map(x => row(x.n + ' × ' + fmt(x.value) + ' (' + x.kind.toLowerCase() + ')', fmt(x.n * x.value))).join('');
+    }
+    printHtml(h);
+}
