@@ -118,6 +118,12 @@ describe('stock', () => {
     expect((await rec()).statusCode).toBe(200);
     expect((await rec()).statusCode).toBe(200);
     expect((await art(id)).qty.mag).toBe(24);
+    // stock access taken away before the retry: the retry still learns the first write was recorded
+    await pool.query(`UPDATE staff SET record = jsonb_set(record, '{access}', '[]'::jsonb) WHERE id = 'kodjo'`);
+    expect((await rec()).statusCode).toBe(200);
+    const fresh = await app.inject({ method: 'POST', url: '/api/stock/moves', headers: { cookie: keeper, 'x-request-id': 'rq-2' }, payload: { dir: 'in', why: 'reception', loc: 'mag', art: id, qty: 24 } });
+    expect(fresh.statusCode).toBe(403);
+    expect((await art(id)).qty.mag).toBe(24);
   });
 
   it('a transfer not yet sent can be cancelled', async () => {

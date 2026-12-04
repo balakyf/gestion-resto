@@ -145,7 +145,7 @@ function hash(s: string): string {
 
 /** no answer, or the proxy gave up waiting: the server may have recorded it */
 const lost = (status: number) => status === 0 || status === 502 || status === 503 || status === 504;
-/** an answer that does not say what became of a write sent before: signed out (checked before the request
+/** an answer that does not say what became of a write sent before: signed out (the only check made before the request
  *  id), or a server error. Only a success or a refusal of the write itself settles it. */
 const undecided = (status: number) => lost(status) || status === 401 || status >= 500;
 

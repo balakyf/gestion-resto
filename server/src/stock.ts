@@ -366,7 +366,9 @@ export function stockRoutes(app: FastifyInstance): void {
     if (reply.sent) return;
     if (!canSee(req.user!)) reply.code(403).send({ error: 'Action non autorisée pour ce compte' });
   };
-  const write = (url: string, fn: Handler) => app.post(url, { preHandler: guard }, async (req, reply) => {
+  // a write checks its request id before the stock access, so that any answer but « signed out » says what
+  // became of a write sent before: done (its first answer), or refused and never recorded
+  const write = (url: string, fn: Handler) => app.post(url, { preHandler: requireUser }, async (req, reply) => {
     // a retry after a lost answer carries the same request id: it gets the first answer and changes nothing
     const rid = String((req.headers['x-request-id'] as string) || '').slice(0, 80);
     try {
@@ -377,6 +379,7 @@ export function stockRoutes(app: FastifyInstance): void {
           const prev = await c.query('SELECT response FROM applied_changesets WHERE id = $1', ['stock:' + rid]);
           if (prev.rows[0]) { again = true; return prev.rows[0].response; }
         }
+        if (!canSee(req.user!)) throw new HttpError(403, 'Action non autorisée pour ce compte');
         const out = await fn(c, req.user!, req);
         const r = { ok: true, ...(out && typeof out === 'object' ? out : {}) };
         if (rid) await c.query('INSERT INTO applied_changesets(id, response) VALUES ($1,$2)', ['stock:' + rid, JSON.stringify(r)]);
