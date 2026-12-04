@@ -344,7 +344,8 @@ export class Store {
       this.lastMsg = Date.now();
       let m: any; try { m = JSON.parse(e.data); } catch { return; }
       // the page's snapshot is older than this connection: reload it so nothing sent in between is missed
-      if (m.type === 'hello') { this.wsDelay = 1000; this.setOnline(true); void this.refetch(); void this.pump(); return; }
+      if (m.type === 'hello') { this.wsDelay = 1000; this.setOnline(true); void this.refetch(); void this.pump(); liveSubs.forEach(f => f('hello')); return; }
+      if (m.type === 'stock') { liveSubs.forEach(f => f('stock')); return; }
       if (m.type !== 'changes') return;
       if (this.refetching) { this.held.push(m); return; }
       if (this.applyLive(m)) { this.rebuild(); this.notify(); }
@@ -382,6 +383,11 @@ export class Store {
     return this.S;
   }
 }
+
+// ---------- other live messages ----------
+/** data kept outside the shared state (the stock) reloads on these: 'stock' when it changed, 'hello' after a reconnection */
+const liveSubs = new Set<(type: 'stock' | 'hello') => void>();
+export const onLive = (fn: (type: 'stock' | 'hello') => void): (() => void) => { liveSubs.add(fn); return () => { liveSubs.delete(fn); }; };
 
 // ---------- the one store of this page ----------
 let current: Store | null = null;

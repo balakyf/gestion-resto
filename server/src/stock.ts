@@ -1,0 +1,344 @@
+// Stock: articles kept in three places (magasin, bar, cuisine). A quantity only ever changes through a movement:
+// reception, sale, transfer, loss, count. Sales take each dish's recipe (fiche technique, set on the menu item in
+// Carte & prix) out of the station that prepared it, once, when the line is marked ready or at the latest when paid.
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { pool, tx, type Client } from './db.js';
+import { requireUser, type User } from './auth.js';
+import { HttpError, has } from './rules/types.js';
+
+export const LOCS = ['mag', 'bar', 'cui'] as const;
+export type Loc = typeof LOCS[number];
+export const LOC_NAME: Record<Loc, string> = { mag: 'Magasin', bar: 'Bar', cui: 'Cuisine' };
+export const CATS = ['bieres', 'sucreries', 'spiritueux', 'bar_ing', 'viandes', 'epicerie', 'frais', 'energie', 'autres'];
+export const UNITS = ['btl', 'brique', 'pièce', 'kg', 'L', 'botte', 'sac', 'bouteille'];
+export const BUYS = ['casier', 'carton', 'pack', 'sac', 'bidon', 'régime'];
+/** units that can be served by the glass and measured in cl */
+export const GLASS_UNITS = ['btl', 'brique', 'bouteille'];
+export const WHY = { in: ['reception', 'marche', 'retour'], out: ['casse', 'perime', 'repas', 'offert'] } as const;
+const WHY_LABEL: Record<string, string> = { reception: 'Réception fournisseur', marche: 'Achat au marché', retour: 'Retour en stock', casse: 'Casse', perime: 'Périmé ou abîmé', repas: 'Repas du personnel', offert: 'Offert' };
+
+export type Article = {
+  id: string; name: string; cat: string; sup: string; unit: string;
+  buy: { unit: string; n: number } | null; use: { unit: 'cl'; n: number } | null;
+  cost: number; min: Record<Loc, number>; track: 'v' | 'i'; active: boolean; qty: Record<Loc, number>;
+};
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const bad = (m: string): never => { throw new HttpError(400, m); };
+const isLoc = (l: unknown): l is Loc => typeof l === 'string' && (LOCS as readonly string[]).includes(l);
+const num = (x: unknown) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() ? Number(x.replace(',', '.')) : NaN);
+const qtyOk = (n: number, min = 0) => Number.isFinite(n) && n >= min && n <= 1e7;
+
+/** stock is used by the back-office and by the storekeeper's screen */
+export const canSee = (u: User) => has(u, 'admin', 'stock');
+/** losses and inventories change what the stock is worth: the back-office, or the storekeeper with « Ajuster le stock » */
+export const canAdjust = (u: User) => has(u, 'admin') || (has(u, 'stock') && u.perms.includes('stockAdj'));
+
+function rowToArt(r: any): Article {
+  return { ...r.record, id: r.id, active: r.active, qty: { mag: Number(r.qty_mag), bar: Number(r.qty_bar), cui: Number(r.qty_cui) } };
+}
+
+async function lockArt(c: Client, id: string): Promise<Article | null> {
+  const r = await c.query('SELECT * FROM stock_articles WHERE id = $1 FOR UPDATE', [id]);
+  return r.rows[0] ? rowToArt(r.rows[0]) : null;
+}
+
+/** the only way a quantity changes */
+export async function move(c: Client, a: Article, type: string, loc: Loc, qty: number, who: User | { id: string | null; short: string }, ref = ''): Promise<void> {
+  const q = r3(qty);
+  if (!q) return;
+  await c.query(`UPDATE stock_articles SET qty_${loc} = qty_${loc} + $2 WHERE id = $1`, [a.id, q]);
+  await c.query('INSERT INTO stock_moves(type, art, loc, qty, cost, who, staff_id, ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+    [type, a.id, loc, q, Math.round(a.cost || 0), who.short, who.id, String(ref || '').slice(0, 160)]);
+  a.qty[loc] = r3((a.qty[loc] || 0) + q);
+}
+
+async function log(c: Client, u: User, text: string): Promise<void> {
+  const s = await c.query('SELECT id FROM shifts WHERE closed_at IS NULL LIMIT 1');
+  await c.query('INSERT INTO activity_log(staff_id, who, kind, text, shift_id) VALUES ($1,$2,$3,$4,$5)', [u.id, u.short, 'stock', text.slice(0, 500), s.rows[0]?.id ?? null]);
+}
+
+// ---------- recipes and sales ----------
+type Recipe = { base?: unknown; v?: Record<string, unknown> };
+type Ing = [string, number];
+const ings = (x: unknown): Ing[] => (Array.isArray(x) ? x : []).filter((e): e is Ing => Array.isArray(e) && typeof e[0] === 'string' && Number(e[1]) > 0).map(e => [e[0], Number(e[1])]);
+
+/** what one sale of a menu item takes from stock: the recipe of the chosen size if it has one, otherwise the base recipe */
+export function recipeOf(item: { recipe?: Recipe | null } | undefined, detail: string): Ing[] {
+  const r = item?.recipe;
+  if (!r || typeof r !== 'object') return [];
+  const parts = String(detail || '').split(' · ').map(s => s.trim());
+  if (r.v && typeof r.v === 'object') for (const p of parts) if (Object.prototype.hasOwnProperty.call(r.v, p)) { const x = ings(r.v[p]); if (x.length) return x; }
+  return ings(r.base);
+}
+
+type SoldLine = { uid?: unknown; id?: unknown; qty?: unknown; detail?: unknown; dest?: unknown; status?: unknown };
+
+/**
+ * Takes the recipes of these order lines out of the stock of the station that prepares them (bar or cuisine).
+ * Each line is taken once, however often it is passed. Articles « compté à l'inventaire » are left to the count.
+ * Returns whether any quantity changed.
+ */
+export async function deductLines(c: Client, lines: SoldLine[], who: User, ref: string): Promise<boolean> {
+  const live = lines.filter(l => l && typeof l.uid === 'string' && l.uid && l.status !== 'draft' && l.status !== 'cancelled' && Number(l.qty) > 0);
+  if (!live.length) return false;
+  const any = await c.query('SELECT 1 FROM stock_articles WHERE active LIMIT 1');
+  if (!any.rows[0]) return false;
+  const fresh = await c.query('INSERT INTO stock_sold(line) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING RETURNING line', [live.map(l => String(l.uid))]);
+  const take = new Set<string>(fresh.rows.map((r: any) => r.line));
+  if (!take.size) return false;
+  const carte = (await c.query(`SELECT value FROM entities WHERE key = 'carte'`)).rows[0]?.value || {};
+  const items: any[] = carte.items || [];
+  // one total per article and place, taken in a fixed order so two stations never wait on each other
+  const need = new Map<string, number>();
+  for (const l of live) {
+    if (!take.has(String(l.uid))) continue;
+    const loc: Loc = l.dest === 'bar' ? 'bar' : 'cui';
+    for (const [aid, q] of recipeOf(items.find(i => i && i.id === l.id), String(l.detail || ''))) {
+      const k = aid + '\u0000' + loc;
+      need.set(k, (need.get(k) || 0) + q * Number(l.qty));
+    }
+  }
+  let changed = false;
+  for (const k of [...need.keys()].sort()) {
+    const [aid, loc] = k.split('\u0000') as [string, Loc];
+    const a = await lockArt(c, aid);
+    if (!a || !a.active || a.track === 'i') continue;
+    const n = r3((a.use ? need.get(k)! / a.use.n : need.get(k)!));
+    if (!n) continue;
+    await move(c, a, 'vente', loc, -n, who, ref);
+    changed = true;
+  }
+  return changed;
+}
+
+let pending: ReturnType<typeof setTimeout> | undefined;
+let notify: () => void = () => {};
+/** live.ts registers how to reach the screens (kept out of this module's imports, which the order rules share) */
+export const onStockChange = (fn: () => void) => { notify = fn; };
+/** tells every screen that the stock changed, once committed; a burst of sales is sent as one message */
+export function stockChanged(): void {
+  clearTimeout(pending);
+  pending = setTimeout(() => notify(), 150);
+}
+
+// ---------- reading ----------
+export async function stockState() {
+  const arts = (await pool.query('SELECT * FROM stock_articles ORDER BY created_at, id')).rows.map(rowToArt);
+  const trs = (await pool.query('SELECT record FROM stock_transfers ORDER BY at DESC LIMIT 40')).rows.map((r: any) => r.record);
+  const counts = (await pool.query(`SELECT id, loc, extract(epoch from at)*1000 AS at, who, n, gaps, value FROM stock_counts ORDER BY at DESC LIMIT 30`)).rows.map((r: any) => ({ ...r, at: Number(r.at) }));
+  return { arts, transfers: trs, counts };
+}
+
+const GROUPS: Record<string, string[]> = { vente: ['vente'], in: ['reception', 'marche', 'retour', 'ouverture'], tr: ['envoi', 'transfert', 'ecart'], loss: ['casse', 'perime', 'repas', 'offert'], inv: ['inventaire'] };
+
+export async function stockMoves(q: { art?: string; loc?: string; group?: string; limit?: string | number }) {
+  const where: string[] = [], args: unknown[] = [];
+  if (q.art) { args.push(String(q.art)); where.push('art = $' + args.length); }
+  if (isLoc(q.loc)) { args.push(q.loc); where.push('loc = $' + args.length); }
+  if (q.group && GROUPS[q.group]) { args.push(GROUPS[q.group]); where.push('type = ANY($' + args.length + ')'); }
+  const limit = Math.min(500, Math.max(1, Number(q.limit) || 200));
+  const r = await pool.query(`SELECT id, extract(epoch from at)*1000 AS at, type, art, loc, qty, cost, who, ref FROM stock_moves ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ${limit}`, args);
+  return r.rows.map((m: any) => ({ id: String(m.id), at: Number(m.at), type: m.type, art: m.art, loc: m.loc, qty: Number(m.qty), cost: m.cost, by: m.who || '', ref: m.ref || '' }));
+}
+
+// ---------- writing ----------
+function cleanArticle(b: any) {
+  const name = String(b?.name || '').trim().replace(/\s+/g, ' ');
+  if (!name) bad('Indiquez le nom de l’article.');
+  if (name.length > 80) bad('Nom trop long.');
+  const cat = CATS.includes(b.cat) ? b.cat : bad('Catégorie inconnue.');
+  const unit = UNITS.includes(b.unit) ? b.unit : bad('Unité inconnue.');
+  let buy: Article['buy'] = null;
+  if (b.buy) {
+    const n = num(b.buy.n);
+    if (!BUYS.includes(b.buy.unit)) bad('Conditionnement inconnu.');
+    if (!Number.isInteger(n) || n < 1 || n > 1000) bad('Indiquez combien d’unités contient un ' + b.buy.unit + '.');
+    buy = { unit: b.buy.unit, n };
+  }
+  let use: Article['use'] = null;
+  if (b.use) {
+    const n = num(b.use.n);
+    if (!GLASS_UNITS.includes(unit)) bad('Seules les bouteilles et les briques se servent au verre.');
+    if (!qtyOk(n, 1) || n > 1000) bad('Indiquez la contenance en cl.');
+    use = { unit: 'cl', n };
+  }
+  const cost = Math.round(num(b.cost));
+  if (!Number.isFinite(cost) || cost < 0 || cost > 1e8) bad('Indiquez le coût d’achat.');
+  const min = {} as Record<Loc, number>;
+  for (const l of LOCS) { const v = num(b.min?.[l] ?? 0); min[l] = Number.isFinite(v) && v >= 0 ? r3(v) : bad('Seuil minimum invalide.'); }
+  const track = b.track === 'i' ? 'i' : 'v';
+  const sup = String(b.sup || '').trim().slice(0, 60);
+  return { name, cat, sup, unit, buy, use, cost, min, track };
+}
+
+const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 18);
+
+async function saveArticle(c: Client, u: User, b: any) {
+  const rec = cleanArticle(b);
+  const dup = await c.query(`SELECT id FROM stock_articles WHERE active AND lower(record->>'name') = lower($1) AND id <> $2`, [rec.name, String(b.id || '')]);
+  if (dup.rows[0]) bad('Un article porte déjà ce nom.');
+  if (b.id) {
+    const a = await lockArt(c, String(b.id));
+    if (!a) throw new HttpError(404, 'Article introuvable');
+    await c.query('UPDATE stock_articles SET record = $2, active = true WHERE id = $1', [a.id, rec]);
+    await log(c, u, 'Article de stock modifié · ' + rec.name);
+    return a.id;
+  }
+  const id = (slug(rec.name) || 'article') + '_' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 4);
+  await c.query('INSERT INTO stock_articles(id, record) VALUES ($1,$2)', [id, rec]);
+  const a = (await lockArt(c, id))!;
+  for (const l of LOCS) {
+    const q = num(b.init?.[l] ?? 0);
+    if (!Number.isFinite(q) || q < 0) bad('Stock de départ invalide.');
+    if (q > 0) await move(c, a, 'ouverture', l, q, u, 'Stock de départ');
+  }
+  await log(c, u, 'Article de stock créé · ' + rec.name);
+  return id;
+}
+
+async function recordMove(c: Client, u: User, b: any) {
+  const dir = b?.dir === 'in' ? 'in' : b?.dir === 'out' ? 'out' : bad('Choisissez entrée ou sortie.');
+  if (dir === 'out' && !canAdjust(u)) throw new HttpError(403, 'Il faut le droit « Ajuster le stock » pour déclarer une sortie');
+  const why = (WHY[dir] as readonly string[]).includes(b.why) ? String(b.why) : bad('Choisissez le motif.');
+  const loc: Loc = isLoc(b.loc) ? b.loc : bad('Choisissez l’emplacement.');
+  const q = num(b.qty);
+  if (!qtyOk(q) || q <= 0) bad('Indiquez la quantité.');
+  const a = await lockArt(c, String(b.art || ''));
+  if (!a || !a.active) bad('Choisissez l’article.');
+  const note = String(b.note || '').trim().slice(0, 120);
+  await move(c, a!, why, loc, dir === 'out' ? -q : q, u, note || WHY_LABEL[why]);
+  await log(c, u, WHY_LABEL[why] + ' · ' + r3(q) + ' ' + a!.unit + ' ' + a!.name + ' · ' + LOC_NAME[loc]);
+}
+
+async function lockTransfer(c: Client, id: string) {
+  const r = await c.query('SELECT record FROM stock_transfers WHERE id = $1 FOR UPDATE', [id]);
+  if (!r.rows[0]) throw new HttpError(404, 'Transfert introuvable');
+  return r.rows[0].record;
+}
+const saveTransfer = (c: Client, t: any) => c.query('UPDATE stock_transfers SET status = $2, record = $3 WHERE id = $1', [t.id, t.status, t]);
+
+async function createTransfer(c: Client, u: User, b: any) {
+  const to: Loc = b?.to === 'bar' || b?.to === 'cui' ? b.to : bad('Choisissez la destination.');
+  const lines: { art: string; ask: number }[] = [];
+  for (const l of Array.isArray(b.lines) ? b.lines.slice(0, 80) : []) {
+    const q = num(l?.qty ?? l?.ask);
+    if (!qtyOk(q) || q <= 0) bad('Quantité invalide.');
+    const a = await lockArt(c, String(l.art || ''));
+    if (!a || !a.active) bad('Article introuvable.');
+    if (lines.some(x => x.art === a!.id)) bad('Article en double : ' + a!.name);
+    lines.push({ art: a!.id, ask: r3(q) });
+  }
+  if (!lines.length) bad('Ajoutez au moins un article.');
+  const n = Number((await c.query(`SELECT nextval('stock_tr_seq') AS n`)).rows[0].n);
+  const id = 'TR-' + String(n).padStart(3, '0');
+  const t = { id, status: 'requested', at: Date.now(), by: u.short, to, lines };
+  await c.query('INSERT INTO stock_transfers(id, status, record) VALUES ($1,$2,$3)', [id, t.status, t]);
+  await log(c, u, 'Transfert préparé · ' + id + ' · magasin → ' + LOC_NAME[to as Loc].toLowerCase());
+  return id;
+}
+
+async function sendTransfer(c: Client, u: User, id: string, b: any) {
+  const t = await lockTransfer(c, id);
+  if (t.status !== 'requested') throw new HttpError(409, 'Ce transfert a déjà été envoyé');
+  const sent = b?.sent && typeof b.sent === 'object' ? b.sent : {};
+  for (const l of t.lines) {
+    const a = await lockArt(c, l.art);
+    const q = l.art in sent ? num(sent[l.art]) : l.ask;
+    if (!qtyOk(q)) bad('Quantité envoyée invalide.');
+    l.sent = r3(q);
+    if (a && l.sent) await move(c, a, 'envoi', 'mag', -l.sent, u, t.id);
+  }
+  Object.assign(t, { status: 'sent', sentBy: u.short, sentAt: Date.now() });
+  await saveTransfer(c, t);
+  await log(c, u, 'Transfert envoyé · ' + t.id + ' · magasin → ' + LOC_NAME[t.to as Loc].toLowerCase());
+}
+
+async function receiveTransfer(c: Client, u: User, id: string, b: any) {
+  const t = await lockTransfer(c, id);
+  if (t.status !== 'sent') throw new HttpError(409, t.status === 'received' ? 'Ce transfert a déjà été reçu' : 'Ce transfert n’a pas encore été envoyé');
+  const recv = b?.recv && typeof b.recv === 'object' ? b.recv : {};
+  let gaps = 0;
+  for (const l of t.lines) {
+    const a = await lockArt(c, l.art);
+    const q = l.art in recv ? num(recv[l.art]) : l.sent || 0;
+    if (!qtyOk(q) || q > (l.sent || 0) + 1e-9) bad('Quantité reçue invalide : pas plus que la quantité envoyée.');
+    l.recv = r3(q);
+    if (!a || !l.sent) continue;
+    await move(c, a, 'transfert', t.to, l.sent, u, t.id);
+    if (l.recv < l.sent) { gaps += 1; await move(c, a, 'ecart', t.to, -(l.sent - l.recv), u, t.id + ' · ' + l.recv + ' reçu(s) sur ' + l.sent); }
+  }
+  Object.assign(t, { status: 'received', recvBy: u.short, recvAt: Date.now() });
+  await saveTransfer(c, t);
+  await log(c, u, 'Transfert reçu · ' + t.id + (gaps ? ' · ' + gaps + ' écart(s)' : ''));
+  return gaps;
+}
+
+async function cancelTransfer(c: Client, u: User, id: string) {
+  const t = await lockTransfer(c, id);
+  if (t.status !== 'requested') throw new HttpError(409, 'Un transfert envoyé ne s’annule plus : la cuisine ou le bar confirme ce qu’il a reçu');
+  await c.query('DELETE FROM stock_transfers WHERE id = $1', [id]);
+  await log(c, u, 'Transfert annulé · ' + id);
+}
+
+async function validateCount(c: Client, u: User, b: any) {
+  if (!canAdjust(u)) throw new HttpError(403, 'Il faut le droit « Ajuster le stock » pour valider un inventaire');
+  const loc: Loc = isLoc(b?.loc) ? b.loc : bad('Choisissez l’emplacement.');
+  const counted = b.counted && typeof b.counted === 'object' ? b.counted : {};
+  const ids = Object.keys(counted).sort();
+  if (!ids.length) bad('Comptez au moins un article.');
+  const n = Number((await c.query(`SELECT nextval('stock_inv_seq') AS n`)).rows[0].n);
+  const id = 'INV-' + n;
+  let gaps = 0, value = 0;
+  for (const aid of ids) {
+    const q = num(counted[aid]);
+    if (!qtyOk(q)) bad('Quantité comptée invalide.');
+    const a = await lockArt(c, aid);
+    if (!a) bad('Article introuvable.');
+    const g = r3(q - (a!.qty[loc] || 0));
+    if (Math.abs(g) < 1e-6) continue;
+    gaps += 1; value += g * a!.cost;
+    await move(c, a!, 'inventaire', loc, g, u, id);
+  }
+  await c.query('INSERT INTO stock_counts(id, loc, who, n, gaps, value) VALUES ($1,$2,$3,$4,$5,$6)', [id, loc, u.short, ids.length, gaps, Math.round(value)]);
+  await log(c, u, 'Inventaire ' + LOC_NAME[loc as Loc].toLowerCase() + ' validé · ' + id + ' · ' + gaps + ' écart(s) · ' + Math.round(value) + ' F');
+  return { id, gaps, value: Math.round(value) };
+}
+
+// ---------- routes ----------
+type Handler = (c: Client, u: User, req: FastifyRequest) => Promise<unknown>;
+
+export function stockRoutes(app: FastifyInstance): void {
+  const guard = async (req: FastifyRequest, reply: FastifyReply) => {
+    await requireUser(req, reply);
+    if (reply.sent) return;
+    if (!canSee(req.user!)) reply.code(403).send({ error: 'Action non autorisée pour ce compte' });
+  };
+  const write = (url: string, fn: Handler) => app.post(url, { preHandler: guard }, async (req, reply) => {
+    try {
+      const out = await tx(c => fn(c, req.user!, req));
+      stockChanged();
+      return { ok: true, ...(out && typeof out === 'object' ? out : {}) };
+    } catch (e) {
+      if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message, ...e.extra });
+      throw e;
+    }
+  });
+  const p = (req: FastifyRequest) => req.params as Record<string, string>;
+
+  app.get('/api/stock', { preHandler: guard }, async () => stockState());
+  app.get('/api/stock/moves', { preHandler: guard }, async req => ({ moves: await stockMoves(req.query as any) }));
+  write('/api/stock/articles', async (c, u, req) => ({ id: await saveArticle(c, u, req.body) }));
+  write('/api/stock/articles/:id/archive', async (c, u, req) => {
+    const a = await lockArt(c, p(req).id);
+    if (!a) throw new HttpError(404, 'Article introuvable');
+    await c.query('UPDATE stock_articles SET active = false WHERE id = $1', [a.id]);
+    await log(c, u, 'Article retiré du stock · ' + a.name);
+  });
+  write('/api/stock/moves', (c, u, req) => recordMove(c, u, req.body));
+  write('/api/stock/transfers', async (c, u, req) => ({ id: await createTransfer(c, u, req.body) }));
+  write('/api/stock/transfers/:id/send', (c, u, req) => sendTransfer(c, u, p(req).id, req.body));
+  write('/api/stock/transfers/:id/receive', async (c, u, req) => ({ gaps: await receiveTransfer(c, u, p(req).id, req.body) }));
+  write('/api/stock/transfers/:id/cancel', (c, u, req) => cancelTransfer(c, u, p(req).id));
+  write('/api/stock/counts', (c, u, req) => validateCount(c, u, req.body));
+}

@@ -6,11 +6,12 @@ const Tablet = lazy(() => import('../screens/tablet/Tablet'));
 const Kitchen = lazy(() => import('../screens/kitchen/Kitchen'));
 const Cashier = lazy(() => import('../screens/cashier/Cashier'));
 const Manager = lazy(() => import('../screens/manager/Manager'));
+const StockApp = lazy(() => import('../screens/stock/StockApp'));
 
 function route(): { screen: ScreenId | null; station: 'cuisine' | 'bar' } {
   const p = location.pathname.replace(/\/+$/, '') || '/';
   const station = /[?&]station=bar/.test(location.search) || p === '/bar' ? 'bar' : 'cuisine';
-  const screen = ({ '/tablette': 'tablette', '/cuisine': 'cuisine', '/bar': 'cuisine', '/caisse': 'caisse', '/manager': 'manager' } as Record<string, ScreenId>)[p] || null;
+  const screen = ({ '/tablette': 'tablette', '/cuisine': 'cuisine', '/bar': 'cuisine', '/caisse': 'caisse', '/manager': 'manager', '/stock': 'stock' } as Record<string, ScreenId>)[p] || null;
   return { screen, station };
 }
 
@@ -24,6 +25,7 @@ export function App() {
         {screen === 'cuisine' && <Kitchen station={station} />}
         {screen === 'caisse' && <Cashier />}
         {screen === 'manager' && <Manager />}
+        {screen === 'stock' && <StockApp />}
       </Suspense>
     </Boot>
   );

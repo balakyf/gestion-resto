@@ -39,13 +39,13 @@ export const PERMS: Record<string, string> = {
   remise: 'Accorder remises et offerts', annul: 'Annuler un article sans validation', modif: 'Modifier la commande d’un autre serveur',
   tiroir: 'Faire une sortie de caisse', rapports: 'Voir ventes et rapports', stockAdj: 'Ajuster le stock et valider les inventaires',
 };
-/** what the back-office offers today: stock, reports and cash-outs come later, so their switches are not shown (values are kept) */
-export const SHOWN_ACCESS = ['tablette', 'cuisine', 'bar', 'caisse', 'admin'];
-export const SHOWN_PERMS = ['remise', 'annul', 'modif'];
+/** what the back-office offers today: reports and cash-outs come later, so their switches are not shown (values are kept) */
+export const SHOWN_ACCESS = ['tablette', 'cuisine', 'bar', 'caisse', 'stock', 'admin'];
+export const SHOWN_PERMS = ['remise', 'annul', 'modif', 'stockAdj'];
 export const ROLES: Record<string, [string[], string[]]> = {
   'Serveur': [['tablette'], []], 'Serveuse': [['tablette'], []], 'Barman': [['bar'], []], 'Responsable bar': [['bar'], []],
   'Cuisinier': [['cuisine'], []], 'Aide-cuisinière': [['cuisine'], []], 'Responsable cuisine': [['cuisine'], []],
-  'Caissière': [['caisse'], ['tiroir']], 'Caissier': [['caisse'], ['tiroir']], 'Magasinier': [[], []], 'Livreur': [[], []],
+  'Caissière': [['caisse'], ['tiroir']], 'Caissier': [['caisse'], ['tiroir']], 'Magasinier': [['stock'], ['stockAdj']], 'Livreur': [[], []],
   'Gérant': [Object.keys(ACCESS), Object.keys(PERMS)],
 };
 export const NOTES: Record<Dest, string[]> = {

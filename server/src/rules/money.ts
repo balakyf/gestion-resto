@@ -2,6 +2,8 @@ import { HttpError, has, type Rule, type Ctx } from './types.js';
 import { forbid } from './basic.js';
 import { currentShiftId } from '../changes.js';
 import type { Client } from '../db.js';
+import { deductLines, stockChanged } from '../stock.js';
+import { orderRef } from './order.js';
 
 type Line = { id?: string; dest?: string; name: string; qty: number; detail?: string; unit: number; status?: string };
 
@@ -99,6 +101,9 @@ export const paidRule: Rule = {
     const value = { ...v, ticket: t.rows[0].n, paidAt: Number(t.rows[0].now) };
     await ctx.c.query('INSERT INTO payments(id, ticket_no, shift_id, total, cash, status, record, cashier) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [id, value.ticket, v.shiftId, v.total, v.total, 'paid', value, v.cashier]);
+    // whatever the kitchen or the bar did not mark ready leaves their stock now, as sold
+    const order = ctx.current['order:' + String(v.src || '')]?.value;
+    if (order && await deductLines(ctx.c, order.lines || [], ctx.user, 'Ticket ' + value.ticket + ' · ' + orderRef(String(v.src), order))) ctx.after.push(stockChanged);
     ctx.assigned[key] = { ticket: value.ticket, paidAt: value.paidAt, total: v.total, change: v.change, cashier: v.cashier, lines: v.lines, discount: v.discount };
     return { value, rev: 1 };
   },

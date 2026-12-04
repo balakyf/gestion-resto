@@ -10,14 +10,16 @@ import { Carte } from './Carte';
 import { Staff } from './Staff';
 import { Salle } from './Salle';
 import { Etab } from './Etab';
+import { Stock, stockBadges } from '../stock/Stock';
+import { useStock } from '../../lib/stock';
 import './manager.css';
 
-export type Page = 'dash' | 'orders' | 'carte' | 'staff' | 'salle' | 'etab';
+export type Page = 'dash' | 'orders' | 'carte' | 'stock' | 'staff' | 'salle' | 'etab';
 const PAGES: [Page, string, string][] = [
-  ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['carte', 'restaurant_menu', 'Carte & prix'],
+  ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['carte', 'restaurant_menu', 'Carte & prix'], ['stock', 'inventory_2', 'Stock'],
   ['staff', 'badge', 'Équipe & comptes'], ['salle', 'table_restaurant', 'Salle'], ['etab', 'storefront', 'Établissement'],
 ];
-const OTHER: [string, string, string][] = [['/caisse', 'point_of_sale', 'Caisse'], ['/cuisine', 'skillet', 'Écran cuisine'], ['/bar', 'local_bar', 'Écran bar'], ['/tablette', 'tablet', 'Tablette serveur']];
+const OTHER: [string, string, string][] = [['/caisse', 'point_of_sale', 'Caisse'], ['/stock', 'inventory', 'Écran stock'], ['/cuisine', 'skillet', 'Écran cuisine'], ['/bar', 'local_bar', 'Écran bar'], ['/tablette', 'tablet', 'Tablette serveur']];
 
 function pageFromUrl(): Page {
   const p = new URLSearchParams(location.search).get('page') as Page | null;
@@ -41,6 +43,7 @@ export default function Manager() {
   useEffect(() => { const h = () => setPage(pageFromUrl()); window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h); }, []);
 
   const nAppr = approvalsOf(st).length;
+  const sb = stockBadges(useStock().data);
   const shift = st.shift;
   const today = dateFr(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
   const shiftSub = !shift ? 'Caisse pas encore ouverte · ' + today
@@ -49,7 +52,8 @@ export default function Manager() {
   const titles: Record<Page, [string, string]> = {
     dash: ['Tableau de bord', shiftSub],
     orders: ['Commandes en cours', 'Toutes les commandes ouvertes · modifications envoyées en direct'],
-    carte: ['Carte & prix', 'Plats, boissons, options et photos · visible tout de suite sur les tablettes'],
+    carte: ['Carte & prix', 'Plats, boissons, options, photos et fiches techniques · visible tout de suite sur les tablettes'],
+    stock: ['Stock', 'Magasin, bar et cuisine · chaque entrée et sortie est un mouvement daté et signé'],
     staff: ['Équipe & comptes', 'Comptes du personnel, écrans autorisés et droits'],
     salle: ['Salle', 'Zones et tables du plan de salle · visibles tout de suite sur les tablettes'],
     etab: ['Établissement', 'Nom, adresse et identifiants imprimés sur les tickets'],
@@ -67,6 +71,7 @@ export default function Manager() {
             <button key={id} type="button" className={cx('mgr-nav-btn', page === id && 'on')} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} title={label}>
               <Icon name={icon} fill={page === id} /><span className="lbl">{label}</span>
               {id === 'dash' && nAppr > 0 && <span className="badge">{nAppr}</span>}
+              {id === 'stock' && sb.low > 0 && <span className="badge bad" title="Articles sous le seuil">{sb.low}</span>}
             </button>
           ))}
           <div className="mgr-nav-sep section-label"><span className="lbl">Autres écrans</span></div>
@@ -89,6 +94,7 @@ export default function Manager() {
           {page === 'dash' && <Dashboard onOpenOrder={tid => go('orders', tid)} />}
           {page === 'orders' && <Orders sel={orderSel} onSel={setOrderSel} />}
           {page === 'carte' && <Carte />}
+          {page === 'stock' && <Stock />}
           {page === 'staff' && <Staff />}
           {page === 'salle' && <Salle />}
           {page === 'etab' && <Etab />}

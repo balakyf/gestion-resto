@@ -8,16 +8,16 @@ import { useOnline } from '../lib/hooks';
 import type { Snapshot, User } from '../lib/types';
 import { Btn, OfflineBanner, PasswordInput, Toaster } from '../ui/ui';
 
-export type ScreenId = 'tablette' | 'cuisine' | 'caisse' | 'manager';
+export type ScreenId = 'tablette' | 'cuisine' | 'caisse' | 'manager' | 'stock';
 
-const NEED: Record<ScreenId, (station: string) => string> = { tablette: () => 'tablette', cuisine: s => s, caisse: () => 'caisse', manager: () => 'admin' };
+const NEED: Record<ScreenId, (station: string) => string> = { tablette: () => 'tablette', cuisine: s => s, caisse: () => 'caisse', manager: () => 'admin', stock: () => 'stock' };
 const LABEL: Record<ScreenId, (station: string) => string> = {
-  tablette: () => 'la tablette serveur', cuisine: s => (s === 'bar' ? 'l’écran bar' : 'l’écran cuisine'), caisse: () => 'la caisse', manager: () => 'le back-office',
+  tablette: () => 'la tablette serveur', cuisine: s => (s === 'bar' ? 'l’écran bar' : 'l’écran cuisine'), caisse: () => 'la caisse', manager: () => 'le back-office', stock: () => 'l’écran stock',
 };
 /** « à la caisse », « au back-office » */
 const toLabel = (l: string) => (l.startsWith('le ') ? 'au ' + l.slice(3) : 'à ' + l);
 const TITLE: Record<ScreenId, (station: string) => string> = {
-  tablette: () => 'Tablette', cuisine: s => (s === 'bar' ? 'Bar' : 'Cuisine'), caisse: () => 'Caisse', manager: () => 'Back-office',
+  tablette: () => 'Tablette', cuisine: s => (s === 'bar' ? 'Bar' : 'Cuisine'), caisse: () => 'Caisse', manager: () => 'Back-office', stock: () => 'Stock',
 };
 
 type Phase = { k: 'loading' } | { k: 'login'; msg?: string } | { k: 'denied'; user: User } | { k: 'down' } | { k: 'ready' };
@@ -46,7 +46,9 @@ export function Boot({ screen, station, children }: { screen: ScreenId; station:
     }
     if (r.status !== 200 || !r.data || !r.data.me) { setPhase({ k: 'down' }); return; }
     const snap = r.data as Snapshot;
-    if (!snap.me.access.includes(NEED[screen](station))) { setPhase({ k: 'denied', user: snap.me }); return; }
+    // the back-office reaches the stock screen too
+    const allowed = snap.me.access.includes(NEED[screen](station)) || (screen === 'stock' && snap.me.access.includes('admin'));
+    if (!allowed) { setPhase({ k: 'denied', user: snap.me }); return; }
     startStore(snap, toast); expose(); setPhase({ k: 'ready' });
   }, [screen, station]);
 

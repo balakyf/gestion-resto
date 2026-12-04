@@ -6,6 +6,8 @@ import { toast } from '../../lib/toast';
 import type { Dest, Group } from '../../lib/types';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
 import { saveCarte } from './actions';
+import { RecipeEditor, ingsToRows, rowsToIngs, type RecipeDraft } from './Recipe';
+import { readRecipe, type Ing } from '../../lib/stock';
 
 export function Carte() {
   const st = useAppState();
@@ -94,6 +96,12 @@ function DishSheet({ id, defaultCat, onClose, onSaved }: { id: string | null; de
   const [active, setActive] = useState(it ? it.active !== false : true);
   const [photo, setPhoto] = useState(it?.photo || '');
   const [groups, setGroups] = useState<GroupDraft[]>(() => (it?.groups || []).map(g => ({ label: g.label, req: !!g.req, multi: !!g.multi, variant: !!g.variant, choices: g.choices.map(c => [c[0], String(c[1])] as [string, string]) })));
+  const [recipe, setRecipe] = useState<RecipeDraft>(() => {
+    const r = readRecipe(it?.recipe), d: RecipeDraft = { base: ingsToRows(r.base) };
+    const v = it?.groups.find(g => g.variant);
+    v?.choices.forEach((c, i) => { d[String(i)] = ingsToRows(r.v?.[c[0]]); });
+    return d;
+  });
   const [err, setErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -140,7 +148,12 @@ function DishSheet({ id, defaultCat, onClose, onSaved }: { id: string | null; de
     if (!p) return setErr('Indiquez le prix de vente.');
     const lower = name.trim().toLowerCase();
     if (st.carte.items.some(i => !i.removed && i.id !== id && i.name.toLowerCase() === lower)) return setErr('Un article de la carte porte déjà ce nom.');
-    const rec = { name: name.trim(), cat: cat.id, price: p, groups: gs, active, photo: photo || '' };
+    // the fiche technique: per size when the size sets the price, else one recipe for every sale
+    const vi = groups.findIndex(g => g.variant);
+    const rv: Record<string, Ing[]> = {};
+    if (vi >= 0) groups[vi].choices.forEach((c, i) => { const ings = rowsToIngs(recipe[String(i)]); if (c[0].trim() && ings.length) rv[c[0].trim()] = ings; });
+    const rb = vi >= 0 ? [] : rowsToIngs(recipe.base);
+    const rec = { name: name.trim(), cat: cat.id, price: p, groups: gs, active, photo: photo || '', recipe: rb.length || Object.keys(rv).length ? { base: rb, ...(vi >= 0 ? { v: rv } : {}) } : null };
     const nid = id || (slug(rec.name) || 'article') + '_' + Date.now().toString(36).slice(-4);
     saveCarte(c => {
       const x = c.items.find(i => i.id === nid);
@@ -214,6 +227,7 @@ function DishSheet({ id, defaultCat, onClose, onSaved }: { id: string | null; de
         <Btn variant="soft" size="md" icon="add" onClick={() => setGroups(gs => gs.concat([{ label: '', req: false, multi: false, variant: false, choices: [['', ''], ['', '']] }]))}>Ajouter un groupe d’options</Btn>
         {vg && <span className="faint small">Avec « Fixe le prix », chaque choix a son propre prix (ex. Petit 1 000 F, Grand 1 500 F). Sinon le montant indiqué s’ajoute au prix de base.</span>}
       </div>
+      <RecipeEditor variants={vg ? vg.choices.map(c => c[0].trim()) : null} prices={vg ? vg.choices.map(c => num(c[1])) : []} base={num(price)} value={recipe} onChange={setRecipe} dest={cu ? 'cuisine' : 'bar'} />
       {err && <ErrorLine>{err}</ErrorLine>}
       {!vg && groups.some(g => g.choices.some(c => num(c[1]) > 0)) && <span className="faint small">Les suppléments s’ajoutent au prix de base de {fmt(num(price))} F.</span>}
     </Sheet>

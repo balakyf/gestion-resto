@@ -39,6 +39,7 @@ Open `https://YOUR-DOMAIN/manager` and sign in with the manager account, then fi
 2. **Salle**: create the zones (Esplanade, Terrasse, Paillote…), then their tables with the number of seats.
 3. **Carte & prix**: categories first (each one is sent to the kitchen or the bar), then dishes and drinks with their options. A group marked "Fixe le prix" sets the price per choice (Petit / Grand…).
 4. **Équipe & comptes**: one account per person. Pick the role, and the screens and rights it needs. The temporary password is shown once: give it to the person, who can change it on the tablet (Mon profil › Compte). "Suspendre le compte" signs the person out of every device at once.
+5. **Stock** (can wait until after opening): create each article you buy and store (Pils 65 cl in crates of 12, whisky served by the 4 cl glass, chickens, rice…) with what is at the store, the bar and the kitchen today, and a minimum for the low-stock alert. Then in **Carte & prix**, open each dish or drink and fill its **Fiche technique**: from then on, what the bar or the kitchen marks « Prêt » (or, at the latest, what the cashier is paid for) leaves their stock by itself. Receptions, losses, transfers from the store and the nightly count are recorded in Stock, each one as a dated, signed movement.
 
 ## 5. Set up each device
 
@@ -49,6 +50,7 @@ Open `https://YOUR-DOMAIN/manager` and sign in with the manager account, then fi
 | Bar screen | `https://YOUR-DOMAIN/bar` | a bar account |
 | Cashier | `https://YOUR-DOMAIN/caisse` | the cashier's account |
 | Manager | `https://YOUR-DOMAIN/manager` | a manager account |
+| Storekeeper | `https://YOUR-DOMAIN/stock` | an account with the « Stock » screen (role Magasinier); managers reach it too |
 
 - Tablets (Android): open the address in Chrome, then menu › "Add to home screen". It opens full screen from the icon.
 - Kitchen and bar TVs or PCs: open the address in Chrome and press F11 for full screen. The screen scales to fill any size.
@@ -114,6 +116,6 @@ The app is down for about a minute. Database changes are applied automatically o
 ## For developers
 
 - `server/`: Node 22, Fastify, PostgreSQL. `npm test` runs the API tests against a local database (`DATABASE_URL`, default `postgres://postgres@127.0.0.1:5433/av_test`).
-- `client/`: the screens, in React and TypeScript (Vite). `npm run build` writes `client/dist`, which the app serves at `/tablette`, `/cuisine`, `/bar`, `/caisse` and `/manager`; the Docker image builds it for you. Fonts and icons are bundled, so no device loads anything from the internet. To work on the screens: start the server on port 3000, then `cd client && npm ci && npm run dev`, which proxies `/api` to it. `npm test` runs the client's unit tests.
+- `client/`: the screens, in React and TypeScript (Vite). `npm run build` writes `client/dist`, which the app serves at `/tablette`, `/cuisine`, `/bar`, `/caisse`, `/manager` and `/stock`; the Docker image builds it for you. Fonts and icons are bundled, so no device loads anything from the internet. To work on the screens: start the server on port 3000, then `cd client && npm ci && npm run dev`, which proxies `/api` to it. `npm test` runs the client's unit tests.
 - `e2e/`: browser tests of a whole service (`node e2e/service.mjs`) and of edits queued on a slow connection (`node e2e/sync.mjs`); they build `client/dist` if it's missing (`E2E_BUILD=1` rebuilds it), and `E2E_BUILT=1` tests the compiled server.
 - `npm run seed-demo` fills a **test** database with the prototype's menu, floor and staff (password `demo1234`). Never run it on the real server.

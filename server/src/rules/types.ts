@@ -28,6 +28,8 @@ export type Ctx = {
   next: Record<string, { value: any; deleted: boolean }>;
   /** server values of every touched key, before this changeset */
   current: Record<string, Current>;
+  /** run once the changeset is committed */
+  after: (() => void)[];
 };
 
 export interface Rule {

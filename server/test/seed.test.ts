@@ -14,5 +14,8 @@ describe('demo seed', () => {
     expect(s.data.carte.items.find((i: any) => i.id === 'poulet').groups[0].choices).toEqual([['Demi', 4000], ['Entier', 7500]]);
     expect(s.data.floor.tables).toHaveLength(30);
     expect(s.data.staff.find((m: any) => m.id === 'selom').access).toContain('admin');
+    const st = (await app.inject({ method: 'GET', url: '/api/stock', headers: { cookie: await login(app, 'selom.a', 'demo1234') } })).json();
+    expect(st.arts.find((a: any) => a.id === 'pils65')).toMatchObject({ buy: { unit: 'casier', n: 12 }, qty: { bar: 34 } });
+    expect(s.data.carte.items.find((i: any) => i.id === 'mojito').recipe.base[0]).toEqual(['rhum', 5]);
   });
 });
