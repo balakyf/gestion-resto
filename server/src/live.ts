@@ -4,7 +4,7 @@ import websocket from '@fastify/websocket';
 import { COOKIE, userFromToken, forViewer, type User, type StaffRecord } from './auth.js';
 import { onApplied, type Applied } from './changes.js';
 
-type Conn = { user: User; alive: boolean };
+type Conn = { user: User; alive: boolean; token: string };
 const sockets = new Map<WebSocket, Conn>();
 
 export function broadcast(msg: unknown): void {
@@ -39,13 +39,16 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
       if (!c.alive) { ws.terminate(); sockets.delete(ws); continue; }
       c.alive = false;
       try { ws.ping(); ws.send('{"type":"ping"}'); } catch { /* closing */ }
+      // a suspended account or ended session stops receiving updates; changed rights apply at once
+      userFromToken(c.token).then(u => { if (!u) { sockets.delete(ws); ws.close(4401, 'session'); } else c.user = u; }).catch(() => {});
     }
   }, PING_MS);
   app.addHook('onClose', async () => { clearInterval(timer); });
   app.get('/api/live', { websocket: true }, async (socket, req) => {
-    const user = await userFromToken(req.cookies?.[COOKIE]);
+    const token = req.cookies?.[COOKIE] || '';
+    const user = await userFromToken(token);
     if (!user) { socket.close(4401, 'session'); return; }
-    const conn: Conn = { user, alive: true };
+    const conn: Conn = { user, alive: true, token };
     sockets.set(socket, conn);
     socket.on('pong', () => { conn.alive = true; });
     socket.on('close', () => { sockets.delete(socket); });

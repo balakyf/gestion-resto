@@ -122,6 +122,15 @@ describe('password strength and sign-in throttling (C3)', () => {
     expect((await tryLogin(app, 'kossi', 'secret123', '10.0.0.10')).statusCode).toBe(200);
   });
 
+  it('guessing the current password on the password-change form is locked too', async () => {
+    const app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    const cookie = await login(app, 'kossi');
+    const change = (old: string) => app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie }, payload: { old, password: '' } });
+    for (let i = 0; i < 5; i++) expect((await change('nope' + i)).statusCode).toBe(400);
+    expect((await change('secret123')).statusCode).toBe(429);
+  });
+
   it('a new password must have at least 8 characters', async () => {
     const app = await appForTest();
     await mkStaff('kossi', ['tablette']);

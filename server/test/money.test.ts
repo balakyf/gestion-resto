@@ -81,6 +81,29 @@ describe('payments and till shift', () => {
     expect(Object.values(second.assigned)[0]).toMatchObject({ ticket: 2 });
   });
 
+  it('one change cannot record two payments for the same order', async () => {
+    await openShift();
+    const a = bill('E1', 10000), b = bill('E1', 10000);
+    const r = await post(app, cashier, cs({ ['paid:' + a.id]: a, ['paid:' + b.id]: b }, { ['paid:' + a.id]: null, ['paid:' + b.id]: null, 'order:E1': 1 }, { del: ['order:E1'] }));
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('a payment sent while the till is being closed waits, then is refused instead of joining the closed till', async () => {
+    await openShift();
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT id FROM shifts WHERE closed_at IS NULL FOR UPDATE');
+      await c.query('UPDATE shifts SET closed_at = now() WHERE closed_at IS NULL');
+      const p = pay(10000);
+      await new Promise(r => setTimeout(r, 300));
+      await c.query('COMMIT');
+      const { r } = await p;
+      expect(r.statusCode).toBe(400);
+      expect(r.json().error).toBe('Ouvrez la caisse avant d’encaisser');
+    } finally { c.release(); }
+  });
+
   it('a payment must remove its order in the same change', async () => {
     await openShift();
     const b = bill('E1', 20000);

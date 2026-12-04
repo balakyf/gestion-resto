@@ -14,8 +14,9 @@ async function loadEntity(c: Client, key: string): Promise<Current> {
   return r.rows[0] ? { value: r.rows[0].value, rev: r.rows[0].rev } : undefined;
 }
 
-export async function currentShiftId(c: Client | typeof pool): Promise<number | null> {
-  const r = await c.query('SELECT id FROM shifts WHERE closed_at IS NULL LIMIT 1');
+/** the open till; `lock` holds it until the transaction ends, so a till close waits for (or is waited on by) a payment */
+export async function currentShiftId(c: Client | typeof pool, lock = false): Promise<number | null> {
+  const r = await c.query(`SELECT id FROM shifts WHERE closed_at IS NULL LIMIT 1${lock ? ' FOR SHARE' : ''}`);
   return r.rows[0]?.id ?? null;
 }
 
@@ -80,8 +81,13 @@ export async function applyChangeset(user: User, raw: unknown, ip?: string): Pro
         out.del.push(k);
       } else {
         const rev = Number((await c.query(`SELECT GREATEST(nextval('rev_seq'), $1::bigint) AS rev`, [(current[k]?.rev ?? 0) + 1])).rows[0].rev);
-        await c.query(`INSERT INTO entities(key, value, rev, updated_at, updated_by) VALUES ($1,$2,$3,now(),$4)
-          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, rev = EXCLUDED.rev, updated_at = now(), updated_by = EXCLUDED.updated_by`, [k, JSON.stringify(v), rev, user.id]);
+        if (current[k]) {
+          await c.query(`UPDATE entities SET value = $2, rev = $3, updated_at = now(), updated_by = $4 WHERE key = $1`, [k, JSON.stringify(v), rev, user.id]);
+        } else {
+          // another device created the same record a moment ago: a conflict, never an overwrite
+          const ins = await c.query(`INSERT INTO entities(key, value, rev, updated_at, updated_by) VALUES ($1,$2,$3,now(),$4) ON CONFLICT (key) DO NOTHING RETURNING key`, [k, JSON.stringify(v), rev, user.id]);
+          if (!ins.rows[0]) throw new HttpError(409, 'Données modifiées ailleurs', { conflict: [k] });
+        }
         out.set[k] = { value: v, rev }; revs[k] = rev;
       }
     }

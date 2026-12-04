@@ -101,6 +101,28 @@ describe('the server checks order lines (C2)', () => {
     expect((await post(app, waiter, cs({ 'order:E2': order([sent], { kind: 'deliv', fee: -5 }) }, { 'order:E2': null }))).statusCode).toBe(400);
   });
 
+  it('refuses two lines with the same identity', async () => {
+    expect((await create([sent, { ...sent }])).statusCode).toBe(400);
+  });
+
+  it('a waiter cannot turn a sent line back into a draft (which could then be removed)', async () => {
+    await create([sent]);
+    expect((await edit(waiter, o => { o.lines[0].status = 'draft'; })).statusCode).toBe(403);
+  });
+
+  it('two tablets opening the same table at the same moment: the second gets a conflict, not an overwrite', async () => {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`INSERT INTO entities(key, value, rev, updated_by) VALUES ('order:E1', $1, 1, 'afi')`, [JSON.stringify(order([line({ status: 'draft' })], { w: 'afi' }))]);
+      const p = create([line({ status: 'draft' })]);
+      await new Promise(r => setTimeout(r, 300));
+      await c.query('COMMIT');
+      expect((await p).statusCode).toBe(409);
+      expect((await state(app, waiter)).data.orders.E1.w).toBe('afi');
+    } finally { c.release(); }
+  });
+
   it('the manager can change sent lines (corrections from the back-office)', async () => {
     await create([sent]);
     expect((await edit(manager, o => { o.lines[0].qty = 2; o.lines.push({ ...o.lines[0], uid: 'm1', qty: 1, status: 'cancelled' }); })).statusCode).toBe(200);

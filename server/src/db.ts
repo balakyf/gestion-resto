@@ -5,6 +5,8 @@ import path from 'node:path';
 
 const url = process.env.DATABASE_URL || 'postgres://postgres@127.0.0.1:5433/av_dev';
 export const pool = new pg.Pool({ connectionString: url, max: 10 });
+// an idle connection that breaks (database restart, network) is dropped by pg; without a listener it would stop the server
+pool.on('error', err => { console.error('PostgreSQL idle connection error:', err.message); });
 
 export type Client = pg.PoolClient;
 

@@ -124,8 +124,11 @@ export function authRoutes(app: FastifyInstance): void {
   app.get('/api/auth/me', { preHandler: requireUser }, async req => req.user);
   app.post('/api/auth/password', { preHandler: requireUser }, async (req, reply) => {
     const { old, password } = (req.body || {}) as { old?: string; password?: string };
+    const name = req.user!.user;
+    if (isLocked(name, req.ip)) return reply.code(429).send({ error: TOO_MANY });
     const r = await pool.query('SELECT password_hash FROM staff WHERE id = $1', [req.user!.id]);
-    if (!(await checkSecret(String(old || ''), r.rows[0]?.password_hash))) return reply.code(400).send({ error: 'Le mot de passe actuel est incorrect.' });
+    if (!(await checkSecret(String(old || ''), r.rows[0]?.password_hash))) { recordFailure(name, req.ip); return reply.code(400).send({ error: 'Le mot de passe actuel est incorrect.' }); }
+    recordSuccess(name);
     if (String(password || '').length < MIN_PASSWORD) return reply.code(400).send({ error: 'Le nouveau mot de passe doit contenir au moins ' + MIN_PASSWORD + ' caractères.' });
     await pool.query('UPDATE staff SET password_hash = $2 WHERE id = $1', [req.user!.id, await hashSecret(String(password))]);
     return { ok: true };
