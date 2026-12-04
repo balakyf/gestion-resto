@@ -66,7 +66,9 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
   const [user, setUser] = useState(p?.user || '');
   const [userTouched, setUserTouched] = useState(!!p);
   const [codes, setCodes] = useState<{ pw: string; pin: string }>(() => ({ pw: genPw(), pin: genPin() }));
-  const [done, setDone] = useState<{ text: string; pw: string; pin: string; name: string; user: string } | null>(null);
+  // the codes show only once the server has them, so a manager never hands out codes that were not saved
+  const [done, setDone] = useState<{ text: string; pw: string; pin: string; name: string; user: string; ok?: boolean } | null>(null);
+  const confirm = () => setDone(x => (x ? { ...x, ok: true } : x));
   const [err, setErr] = useState('');
   const [newId, setNewId] = useState<string | null>(null);
   const self = !!p && p.id === me.id;
@@ -91,7 +93,7 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
     store.update(d => {
       d.staff = (d.staff || []).concat([{ id: nid, status: 'active', pw: codes.pw, pin: codes.pin, ...rec }]);
       return { kind: 'staff', text: 'Compte créé · ' + n + ' (' + role + ')' };
-    }, { onError: msg => { setDone(null); setErr('Compte non créé : ' + msg); } });
+    }, { onDone: confirm, onError: msg => { setDone(null); setErr('Compte non créé : ' + msg); } });
     setNewId(nid);
     setDone({ text: 'Compte créé pour ' + n, pw: codes.pw, pin: codes.pin, name: n, user: u });
   };
@@ -99,7 +101,7 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
     if (!p) return;
     const pw = genPw(), pin = genPin();
     store.update(d => { const m = d.staff.find(x => x.id === p.id); if (m) { m.pw = pw; m.pin = pin; } return { kind: 'staff', text: 'Mot de passe réinitialisé · ' + p.name }; },
-      { onError: msg => { setDone(null); setErr('Codes non changés : ' + msg); } });
+      { onDone: confirm, onError: msg => { setDone(null); setErr('Codes non changés : ' + msg); } });
     setDone({ text: 'Nouveaux codes pour ' + p.name, pw, pin, name: p.name, user: p.user });
   };
   const toggleSuspend = () => {
@@ -110,6 +112,13 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
     onClose();
   };
 
+  if (done && !done.ok) {
+    return (
+      <Sheet title="Codes de connexion" sub={done.text} onClose={onClose} width="narrow" foot={<Btn variant="soft" size="lg" block onClick={onClose}>Fermer</Btn>}>
+        <p className="muted"><Icon name="hourglass_top" size={18} /> Enregistrement sur le serveur… Les codes s’affichent dès qu’il les a reçus. Sans connexion, rien n’est changé : refaites « Nouveaux codes » une fois reconnecté.</p>
+      </Sheet>
+    );
+  }
   if (done) {
     return (
       <Sheet title="Codes de connexion" sub={done.text} onClose={onClose} width="narrow" foot={<Btn variant="primary" size="lg" block onClick={onClose}>Terminé</Btn>}>

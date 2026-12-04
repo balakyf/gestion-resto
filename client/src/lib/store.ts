@@ -85,6 +85,13 @@ export function setKey(d: State, key: string, v: any): void {
   else if (kind === 'shift') d.shift = v || null;
 }
 
+/** staff passwords and PINs only travel in the changeset to the server: they are never kept on screen or on the device */
+const hasCodes = (v: any): boolean => !!v && typeof v === 'object' && ('pw' in v || 'pin' in v);
+function scrubCodes(d: State): void {
+  if (d.staff) d.staff = d.staff.map(m => (hasCodes(m) ? (({ pw: _pw, pin: _pin, ...rest }: any) => rest)(m) : m));
+}
+const carriesCodes = (ch: Change): boolean => Object.keys(ch.set).some(k => k.startsWith('staff:') && hasCodes(ch.set[k]));
+
 export function diff(a: State, b: State): Change {
   const ea = entities(a), eb = entities(b), set: Record<string, unknown> = {}, del: string[] = [];
   for (const k of Object.keys(eb)) if (ea[k] !== eb[k] && JSON.stringify(ea[k]) !== JSON.stringify(eb[k])) set[k] = eb[k];
@@ -182,6 +189,7 @@ export class Store {
       }
       if (q.events.length) S.log = (S.log || []).concat(q.events);
     }
+    scrubCodes(S);
     this.S = S;
   }
 
@@ -194,7 +202,9 @@ export class Store {
   // ---------- outbox ----------
   private persist(): void {
     try {
-      const mine: Saved[] = this.queue.map(q => ({ id: q.id, ch: q.ch, base: q.base, events: q.events, user: q.user }));
+      // an action that carries a new password or PIN is kept in memory only: after a reload it is gone, and the
+      // manager, who sees the codes only once the server has them, simply makes them again
+      const mine: Saved[] = this.queue.filter(q => !carriesCodes(q.ch)).map(q => ({ id: q.id, ch: q.ch, base: q.base, events: q.events, user: q.user }));
       localStorage.setItem(OUTBOX, JSON.stringify(this.others.concat(mine)));
     } catch { /* storage full or blocked */ }
   }
@@ -359,6 +369,7 @@ export class Store {
     if (!touched(ch).length && !events.length) return this.S;
     if (this.anon) { this.toast('Connectez-vous d’abord', true); return this.S; }
     draft.log = (before.log || []).concat(events).slice(-300);
+    scrubCodes(draft);
     this.S = draft;
     this.enqueue(ch, events, fn, opts);
     this.notify();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { billTotal, unitFor, vatOf } from './money';
-import { diff, entities, setKey } from './store';
+import { Store, diff, entities, setKey } from './store';
 import { fmt, money } from './format';
 import { layout } from './refs';
 import { receipt } from './print';
@@ -42,6 +42,23 @@ describe('store records', () => {
     setKey(s, 'staff:m1', { id: 'm1', user: 'afi.d', pw: 'secret-1234', pin: '1234' });
     expect(s.staff[0]).toEqual({ id: 'm1', user: 'afi.d' });
     expect(Object.keys(entities(s))).toContain('staff:m1');
+  });
+});
+
+describe('store codes', () => {
+  it('sends a new password to the server but keeps it neither on screen nor in the saved outbox', () => {
+    const saved = new Map<string, string>(), sent: string[] = [];
+    (globalThis as any).localStorage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => { saved.set(k, v); }, removeItem: (k: string) => { saved.delete(k); } };
+    (globalThis as any).fetch = (_u: string, o: { body: string }) => { sent.push(o.body); return new Promise(() => {}); };
+    const me = { id: 'm1', name: 'Sélom A.', short: 'Sélom A.', ini: 'SA', access: ['admin'], perms: [] } as any;
+    const store = new Store({ me, revs: {}, data: {} } as any);
+    store.update(d => { d.staff = [{ id: 'm2', name: 'Afi D.', status: 'active', pw: 'bissap-gari-0042', pin: '4321' } as any]; });
+    store.update(d => { d.settings = { name: 'Au Village' }; });
+    expect(JSON.stringify(store.state.staff)).not.toContain('bissap');
+    expect(sent[0]).toContain('bissap-gari-0042');
+    const outbox = [...saved.values()].join('');
+    expect(outbox).not.toContain('bissap');
+    expect(outbox).toContain('Au Village');
   });
 });
 
