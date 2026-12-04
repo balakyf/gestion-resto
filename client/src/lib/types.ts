@@ -52,6 +52,11 @@ export interface Order {
   mgrAt?: number;
   movedFrom?: string;
   movedAt?: number;
+  /** the waiter who moved the table (absent when the manager did) */
+  movedBy?: string;
+  /** handed over by this waiter, at this time */
+  passBy?: string;
+  passAt?: number;
 }
 
 export interface Group {

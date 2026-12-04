@@ -10,9 +10,10 @@ import type { Alert, Order } from '../../lib/types';
 import { Avatar, Btn, Empty, Icon, cx } from '../../ui/ui';
 import { alertForMe, lock, type TabletScreen } from './Tablet';
 import { GuestsSheet, InfoSheet, NewTakeawaySheet, UnavailSheet } from './Sheets';
+import { HandoverSheet } from './Split';
 
 type Props = { me: string; since: number; go: (s: TabletScreen) => void };
-type Sheet = { k: 'guests'; tid: string } | { k: 'info'; tid: string } | { k: 'take' } | { k: 'unav'; id: string } | null;
+type Sheet = { k: 'guests'; tid: string } | { k: 'info'; tid: string } | { k: 'take' } | { k: 'unav'; id: string } | { k: 'hand' } | null;
 
 export function Plan({ me, since, go }: Props) {
   const st = useAppState(), refs = useRefs(), now = useNow(15000);
@@ -91,7 +92,7 @@ export function Plan({ me, since, go }: Props) {
               <span className="faint">{billed.length ? plural(billed.length, 'addition en attente', 'additions en attente') + ' d’encaissement' : 'Aucune addition en attente'}</span>
             </div>
           </div>
-          <div className="mine-head"><b>Mes tables</b><span className="faint tnum">{mine.length}</span></div>
+          <div className="mine-head"><b>Mes tables</b><span className="faint tnum">{mine.length}</span><span className="grow" />{mine.length > 0 && <Btn variant="soft" size="sm" icon="handshake" onClick={() => setSheet({ k: 'hand' })}>Passer mes tables</Btn>}</div>
           <div className="mine-list scroll">
             {mine.map(({ id, o, pill }) => (
               <button key={id} type="button" className="mine-row" onClick={() => openMine(id)}>
@@ -110,6 +111,7 @@ export function Plan({ me, since, go }: Props) {
       {sheet?.k === 'guests' && <GuestsSheet tid={sheet.tid} mode="new" onClose={() => setSheet(null)} onPicked={() => { const tid = sheet.tid; setSheet(null); go({ k: 'order', tid }); }} me={me} />}
       {sheet?.k === 'info' && <InfoSheet tid={sheet.tid} onClose={() => setSheet(null)} />}
       {sheet?.k === 'take' && <NewTakeawaySheet me={me} onClose={() => setSheet(null)} onCreated={tid => { setSheet(null); go({ k: 'order', tid }); }} />}
+      {sheet?.k === 'hand' && <HandoverSheet me={me} onClose={() => setSheet(null)} />}
       {sheet?.k === 'unav' && <UnavailSheet id={sheet.id} me={me} onClose={() => setSheet(null)} onOpen={tid => { setSheet(null); go({ k: 'order', tid }); }} />}
     </div>
   );
@@ -135,6 +137,9 @@ function FloorCanvas({ tables, orders, me, now, onTap, ini }: { tables: PlacedTa
   const cw = Math.max(400, ...tables.map(t => t.x + t.w)) + PAD, ch = Math.max(300, ...tables.map(t => t.y + t.h)) + PAD;
   // fill the width (the plan scrolls if it is taller than the screen); never smaller than a finger can tap
   const scale = size.w ? Math.max(0.6, Math.min(1.3, (size.w - 2) / cw)) : 1;
+  // bills split off a table (E4-B, E4-C) are counted on the table they came from
+  const splits: Record<string, number> = {};
+  for (const k of Object.keys(orders)) { const m = /^(.+)-[B-Z]$/.exec(k); if (m) splits[m[1]] = (splits[m[1]] || 0) + 1; }
   return (
     <div className="floor" ref={ref}>
       <div className="floor-inner" style={{ width: cw * scale, height: ch * scale }}>
@@ -152,6 +157,7 @@ function FloorCanvas({ tables, orders, me, now, onTap, ini }: { tables: PlacedTa
                 {sub2 && <span className="tbl-sub2">{sub2}</span>}
                 {o && o.w === me && o.ready && <span className="tbl-ready"><Icon name="room_service" size={16} />Prêt</span>}
                 {o && o.w !== me && <span className="tbl-ini">{ini(o.w)}</span>}
+                {(splits[t.id] || 0) > 0 && <span className="tbl-split" title="Additions séparées"><Icon name="call_split" size={14} />{splits[t.id]}</span>}
               </button>
             );
           })}
