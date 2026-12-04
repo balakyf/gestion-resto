@@ -65,7 +65,7 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
   const [perms, setPerms] = useState<string[]>(p ? (p.perms || []).slice() : []);
   const [user, setUser] = useState(p?.user || '');
   const [userTouched, setUserTouched] = useState(!!p);
-  const [codes, setCodes] = useState<{ pw: string; pin: string }>(() => ({ pw: genPw(), pin: genPin() }));
+  const [codes] = useState<{ pw: string; pin: string }>(() => ({ pw: genPw(), pin: genPin() }));
   // the codes show only once the server has them, so a manager never hands out codes that were not saved
   const [done, setDone] = useState<{ text: string; pw: string; pin: string; name: string; user: string; ok?: boolean } | null>(null);
   const confirm = () => setDone(x => (x ? { ...x, ok: true } : x));
@@ -179,8 +179,7 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
       </div>
       {!p && (
         <div className="codes-preview">
-          <span className="grow"><b>Codes provisoires</b><span className="muted small">Mot de passe <span className="mono">{codes.pw}</span> · PIN <span className="mono">{codes.pin}</span> · affichés une seule fois après la création</span></span>
-          <Btn variant="ghost" size="sm" icon="refresh" onClick={() => setCodes({ pw: genPw(), pin: genPin() })}>Autres codes</Btn>
+          <span className="grow"><b>Codes provisoires</b><span className="muted small">Un mot de passe et un code PIN sont créés avec le compte, et affichés une seule fois, dès que le serveur les a enregistrés.</span></span>
         </div>
       )}
       {p && base && <span className="faint small">Salaire de base : {fmt(parseInt(base, 10) || 0)} F par mois.</span>}

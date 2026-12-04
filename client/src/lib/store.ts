@@ -214,6 +214,8 @@ export class Store {
     if (!Array.isArray(saved)) saved = [];
     const me = this.me;
     // the device's outbox may also hold another person's unsent actions (shared tablet): they are kept for them
+    // codes never stay on the device, even in an outbox saved by an older version
+    saved = saved.filter(q => q && q.ch && !carriesCodes(q.ch));
     this.queue = saved.filter(q => me && q.user === me.id).map(q => ({ ...q, tries: 0, hadKeys: touched(q.ch).length > 0, frozen: true }));
     this.others = saved.filter(q => !me || q.user !== me.id);
   }
@@ -241,7 +243,8 @@ export class Store {
       if (q.hadKeys && !touched(q.ch).length) {
         // nothing left to do: another screen already did it, or the table is gone
         this.queue.shift(); this.persist(); this.sending = false;
-        if (q.tries) { this.toast(CONFLICT, true); q.onError?.(CONFLICT); }
+        if (q.tries) this.toast(CONFLICT, true);
+        q.onError?.(CONFLICT);
         this.rebuild(); this.notify(); void this.pump();
         return;
       }
@@ -282,8 +285,10 @@ export class Store {
     // refused: start again from the server's truth; nothing else leaves until this action is settled.
     // It stays saved while the snapshot loads, so a reload in between does not lose it.
     this.sending = true;
-    await this.refetch();
+    const fresh = await this.refetch();
     this.sending = false;
+    // no fresh snapshot to replay it on: keep the action and try again later, as when the network is down
+    if (!fresh) { if (q.fn) q.frozen = false; return retry(); }
     const at = this.queue.indexOf(q);
     if (at >= 0) this.queue.splice(at, 1);
     if (status === 409 && q.fn && q.tries < 3) {
@@ -301,15 +306,16 @@ export class Store {
   }
 
   // live messages that arrive while the snapshot is loading are held, then played on top of it
-  async refetch(): Promise<void> {
+  async refetch(): Promise<boolean> {
     this.refetching += 1;
     try {
       const r = await fetch('/api/state', { credentials: 'same-origin' });
-      if (r.status === 401) { location.reload(); return; }
-      if (!r.ok) return;
+      if (r.status === 401) { location.reload(); return false; }
+      if (!r.ok) return false;
       const st: Snapshot = await r.json();
       this.me = st.me; this.server = this.fromSnapshot(st); this.revs = { ...st.revs };
-    } catch { this.setOnline(false); }
+      return true;
+    } catch { this.setOnline(false); return false; }
     finally {
       this.refetching -= 1;
       if (!this.refetching) { const h = this.held; this.held = []; h.forEach(m => this.applyLive(m)); this.rebuild(); this.notify(); }

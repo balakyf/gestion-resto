@@ -79,9 +79,10 @@ export const requestCancel = (tid: string, uid: string, reason: string) => withO
   l.prev = l.status; l.status = 'cancelReq'; l.reason = reason; l.reqAt = Date.now();
 });
 
-export const askBill = (tid: string, mode: 'print' | 'tablet') => withOrder(tid, o => {
+/** `at` names this request, so the screen can tell whether its own bill was recorded */
+export const askBill = (tid: string, mode: 'print' | 'tablet', at = Date.now()) => withOrder(tid, o => {
   if (o.lines.some(l => l.status === 'draft')) return;
-  o.bill = { mode, at: Date.now() };
+  o.bill = { mode, at };
 });
 
 /** leaving a table that never got an item frees it again */

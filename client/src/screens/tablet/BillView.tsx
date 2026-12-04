@@ -1,5 +1,6 @@
 // The bill shown to the customer at the table.
 import { getStore } from '../../lib/store';
+import { useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { dateFr, fmt, hm, plural } from '../../lib/format';
@@ -14,12 +15,20 @@ export function BillView({ tid, go }: { me: string; tid: string; go: (s: TabletS
   const o = st.orders[tid];
   const p = refs.person(o.w), title = orderTitle(tid, o);
   const lines = billedLines(o);
+  const [sending, setSending] = useState(false);
+  // cash is taken only once the server has recorded this very bill: another tablet may have added an item meanwhile
   const done = () => {
+    if (sending) return;
     const at = Date.now();
-    const b = store.update(askBill(tid, 'tablet')).orders[tid]?.bill;
-    // another tablet may have added an item meanwhile: then no bill was recorded, and no cash should be taken yet
-    if (!b || b.at < at) { toast('La commande a changé : envoyez ou retirez les articles en attente, puis redemandez l’addition', true); return; }
-    toast(title + ' · encaissez en espèces, puis remettez à la caisse'); go({ k: 'plan' });
+    const changed = () => { setSending(false); toast('La commande a changé : envoyez ou retirez les articles en attente, puis redemandez l’addition', true); };
+    const ours = () => getStore().state.orders[tid]?.bill?.at === at;
+    store.update(askBill(tid, 'tablet', at), {
+      onDone: () => { if (!ours()) return changed(); toast(title + ' · encaissez en espèces, puis remettez à la caisse'); go({ k: 'plan' }); },
+      onError: changed,
+    });
+    if (!ours()) return changed();
+    if (!store.online) { toast(title + ' · addition notée hors connexion, envoyée au retour du réseau'); go({ k: 'plan' }); return; }
+    setSending(true);
   };
   return (
     <div className="tab-screen bv">
@@ -27,7 +36,7 @@ export function BillView({ tid, go }: { me: string; tid: string; go: (s: TabletS
         <Btn variant="soft" icon="arrow_back" onClick={() => go({ k: 'order', tid })}>Commande</Btn>
         <span className="pill gray bv-tag">Vue client</span>
         <div className="grow" />
-        <Btn variant="primary" size="lg" icon="check" onClick={done}>Terminé</Btn>
+        <Btn variant="primary" size="lg" icon="check" onClick={done} disabled={sending}>{sending ? 'Envoi…' : 'Terminé'}</Btn>
       </header>
       <div className="bv-body scroll">
         <article className="bv-card">

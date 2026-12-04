@@ -62,6 +62,43 @@ describe('store codes', () => {
   });
 });
 
+describe('store recovery', () => {
+  const me = { id: 'm1', name: 'Sélom A.', short: 'Sélom A.', ini: 'SA', access: ['admin'], perms: [] } as any;
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  it('drops codes left in an outbox saved by an older version, keeps the rest', () => {
+    const old = [
+      { id: 'a', user: 'm1', base: {}, events: [], ch: { set: { 'staff:m2': { id: 'm2', pw: 'bissap-gari-0042', pin: '4321' } }, del: [] } },
+      { id: 'b', user: 'm9', base: {}, events: [], ch: { set: { 'staff:m3': { id: 'm3', pin: '1111' } }, del: [] } },
+      { id: 'c', user: 'm1', base: {}, events: [], ch: { set: { settings: { name: 'Au Village' } }, del: [] } },
+    ];
+    const saved = new Map<string, string>([['av-outbox-v1', JSON.stringify(old)]]);
+    (globalThis as any).localStorage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => { saved.set(k, v); }, removeItem: (k: string) => { saved.delete(k); } };
+    (globalThis as any).fetch = () => new Promise(() => {});
+    const store = new Store({ me, revs: {}, data: {} } as any);
+    expect(store.pending()).toBe(1);
+    store.update(d => { d.settings = { name: 'Au Village 2' }; });
+    const out = saved.get('av-outbox-v1') || '';
+    expect(out).not.toContain('bissap');
+    expect(out).not.toContain('1111');
+    store.stop();
+  });
+  it('keeps a refused action while the fresh snapshot cannot be loaded', async () => {
+    const saved = new Map<string, string>();
+    (globalThis as any).localStorage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => { saved.set(k, v); }, removeItem: (k: string) => { saved.delete(k); } };
+    (globalThis as any).fetch = (u: string) => (u === '/api/changes'
+      ? Promise.resolve({ status: 409, json: async () => ({ error: 'Données modifiées ailleurs' }) })
+      : Promise.reject(new Error('offline')));
+    const store = new Store({ me, revs: {}, data: {} } as any);
+    let failed = false;
+    store.update(d => { d.settings = { name: 'Au Village' }; }, { onError: () => { failed = true; } });
+    for (let i = 0; i < 60; i++) await tick();
+    expect(failed).toBe(false);
+    expect(store.pending()).toBe(1);
+    expect(saved.get('av-outbox-v1') || '').toContain('Au Village');
+    store.stop();
+  });
+});
+
 describe('kitchen tickets', () => {
   it('one ticket per round and station, with its step', () => {
     const s = emptyState();
