@@ -195,9 +195,9 @@ function DraftGroup({ dest, lines, tid, onEdit }: { dest: 'cuisine' | 'bar'; lin
       {lines.map(l => (
         <div key={l.uid} className="draft">
           <div className="qty-box">
-            <button type="button" onClick={() => store.update(bumpLine(tid, l.uid, -1))} aria-label="Un de moins"><Icon name="remove" size={20} /></button>
+            <button type="button" onClick={() => store.update(bumpLine(tid, l.uid, -1, l))} aria-label="Un de moins"><Icon name="remove" size={20} /></button>
             <span className="tnum">{l.qty}</span>
-            <button type="button" onClick={() => store.update(bumpLine(tid, l.uid, 1))} aria-label="Un de plus"><Icon name="add" size={20} /></button>
+            <button type="button" onClick={() => store.update(bumpLine(tid, l.uid, 1, l))} aria-label="Un de plus"><Icon name="add" size={20} /></button>
           </div>
           <button type="button" className="draft-txt" onClick={() => onEdit(l.uid)}>
             <b>{l.name}</b>

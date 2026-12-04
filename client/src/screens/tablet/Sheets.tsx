@@ -8,7 +8,7 @@ import { billTotal, billedLines, hasVariant, unitFor } from '../../lib/money';
 import { NOTES, orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
 import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
-import { alertDone, askBill, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote } from './actions';
+import { alertDone, askBill, bumpLine, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote } from './actions';
 
 export function GuestsSheet({ tid, mode, me, onClose, onPicked }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void }) {
   const st = useAppState(), refs = useRefs(), store = getStore();
@@ -145,10 +145,9 @@ export function LineSheet({ tid, uid, onClose }: { tid: string; uid: string; onC
   const toggle = (n: string) => { const i = parts.indexOf(n); const p = parts.slice(); if (i >= 0) p.splice(i, 1); else p.push(n); setText(p.join(', ')); };
   return (
     <Sheet title={l.name} sub={l.detail || undefined} onClose={onClose}
-      foot={<><Btn variant="danger-outline" size="lg" icon="delete" onClick={() => { store.update(removeLine(tid, uid)); onClose(); }}>Retirer</Btn><Btn variant="primary" size="lg" onClick={() => { store.update(setLineNote(tid, uid, text.trim())); onClose(); }}>Enregistrer</Btn></>}>
+      foot={<><Btn variant="danger-outline" size="lg" icon="delete" onClick={() => { store.update(removeLine(tid, uid, l)); onClose(); }}>Retirer</Btn><Btn variant="primary" size="lg" onClick={() => { store.update(setLineNote(tid, uid, text.trim())); onClose(); }}>Enregistrer</Btn></>}>
       <div className="kv"><span className="muted">Quantité</span>
-        <Stepper value={l.qty} min={0} onMinus={() => store.update(st2 => { const x = st2.orders[tid]?.lines.find(y => y.uid === uid); if (x && x.status === 'draft') { x.qty -= 1; if (x.qty <= 0) st2.orders[tid].lines = st2.orders[tid].lines.filter(y => y.uid !== uid); } })}
-          onPlus={() => store.update(st2 => { const x = st2.orders[tid]?.lines.find(y => y.uid === uid); if (x && x.status === 'draft') x.qty += 1; })} label="Quantité" />
+        <Stepper value={l.qty} min={0} onMinus={() => store.update(bumpLine(tid, uid, -1, l))} onPlus={() => store.update(bumpLine(tid, uid, 1, l))} label="Quantité" />
       </div>
       <Field label="Note">
         <div className="chips">{NOTES[l.dest].map(n => <Chip key={n} size="sm" on={parts.includes(n)} onClick={() => toggle(n)}>{n}</Chip>)}</div>

@@ -9,7 +9,9 @@ import { emptyState, type Snapshot, type State, type User, type LogEvent } from 
 import { api } from './api';
 
 type Change = { set: Record<string, unknown>; del: string[] };
-type Base = Record<string, number | null | 'chain'>;
+// 'chain': the revision an earlier queued action on the same record will produce (filled in when it is answered);
+// 'stale': that earlier action was refused, so this one was built on a version that never existed
+type Base = Record<string, number | null | 'chain' | 'stale'>;
 type Done = (data: { revs: Record<string, number>; assigned: Record<string, any> }) => void;
 type Mutator = (draft: State) => EventInput | EventInput[] | void | undefined | null;
 export type EventInput = { kind: string; text: string; tid?: string; who?: string };
@@ -111,7 +113,8 @@ export class Store {
   private revs: Record<string, number>;
   private S: State;
   private queue: QItem[] = [];
-  private others: Saved[] = [];
+  /** ids of the actions this page put in the device's outbox: other pages (tabs, users) own the rest */
+  private owned = new Set<string>();
   private subs = new Set<() => void>();
   private statusSubs = new Set<(on: boolean) => void>();
   private _online: boolean;
@@ -200,24 +203,47 @@ export class Store {
   }
 
   // ---------- outbox ----------
+  // One outbox per device, shared by every tab and every user who signs in on it. Each page rewrites only its own
+  // entries (by id) and keeps the others as they are in storage at that moment, so two tabs never erase each
+  // other's unsent actions.
+  private readSaved(): Saved[] {
+    let saved: unknown;
+    try { saved = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); } catch { saved = []; }
+    return Array.isArray(saved) ? (saved as Saved[]).filter(q => q && typeof q.id === 'string' && q.ch && q.ch.set && Array.isArray(q.ch.del)) : [];
+  }
   private persist(): void {
     try {
       // an action that carries a new password or PIN is kept in memory only: after a reload it is gone, and the
       // manager, who sees the codes only once the server has them, simply makes them again
+      for (const q of this.queue) this.owned.add(q.id);
+      const theirs = this.readSaved().filter(q => !this.owned.has(q.id) && !carriesCodes(q.ch));
       const mine: Saved[] = this.queue.filter(q => !carriesCodes(q.ch)).map(q => ({ id: q.id, ch: q.ch, base: q.base, events: q.events, user: q.user }));
-      localStorage.setItem(OUTBOX, JSON.stringify(this.others.concat(mine)));
+      localStorage.setItem(OUTBOX, JSON.stringify(theirs.concat(mine)));
     } catch { /* storage full or blocked */ }
   }
   private restore(): void {
-    let saved: Saved[] = [];
-    try { saved = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); } catch { saved = []; }
-    if (!Array.isArray(saved)) saved = [];
     const me = this.me;
-    // the device's outbox may also hold another person's unsent actions (shared tablet): they are kept for them
-    // codes never stay on the device, even in an outbox saved by an older version
-    saved = saved.filter(q => q && q.ch && !carriesCodes(q.ch));
-    this.queue = saved.filter(q => me && q.user === me.id).map(q => ({ ...q, tries: 0, hadKeys: touched(q.ch).length > 0, frozen: true }));
-    this.others = saved.filter(q => !me || q.user !== me.id);
+    // the device's outbox may also hold another person's unsent actions (shared tablet): they stay saved for them.
+    // Codes never stay on the device, even in an outbox saved by an older version.
+    const saved = this.readSaved().filter(q => !carriesCodes(q.ch));
+    this.queue = saved.filter(q => me && q.user === me.id).map(q => ({ ...q, base: { ...q.base }, tries: 0, hadKeys: touched(q.ch).length > 0, frozen: true }));
+    // a restored action chained on an earlier one that is no longer here (answered before an older version
+    // saved it, or refused) cannot know which version it was built on: it must not overwrite what is there now
+    const seen = new Set<string>();
+    for (const q of this.queue) {
+      for (const k of Object.keys(q.base)) if (q.base[k] === 'chain' && !seen.has(k)) q.base[k] = 'stale';
+      touched(q.ch).forEach(k => seen.add(k));
+      this.owned.add(q.id);
+    }
+  }
+
+  /** an action has been answered (`revs`) or refused (null): the next queued action on each of its records now
+   *  knows its base revision, or that it was built on a version that never reached the server */
+  private settleChain(q: QItem, revs: Record<string, number> | null): void {
+    for (const k of touched(q.ch)) {
+      const next = this.queue.find(x => x !== q && k in x.base);
+      if (next && next.base[k] === 'chain') next.base[k] = revs ? (revs[k] ?? null) : 'stale';
+    }
   }
 
   private enqueue(ch: Change, events: LogEvent[], fn: Mutator, opts: UpdateOpts | undefined): void {
@@ -242,15 +268,27 @@ export class Store {
       q.frozen = true; this.persist();
       if (q.hadKeys && !touched(q.ch).length) {
         // nothing left to do: another screen already did it, or the table is gone
-        this.queue.shift(); this.persist(); this.sending = false;
+        this.queue.shift(); this.settleChain(q, null); this.persist(); this.sending = false;
         if (q.tries) this.toast(CONFLICT, true);
         q.onError?.(CONFLICT);
         this.rebuild(); this.notify(); void this.pump();
         return;
       }
     }
+    if (q.frozen && !q.fn && Object.values(q.base).includes('stale')) {
+      // restored after a reload and built on an action that was refused: sending it would undo another screen's edit
+      this.queue.shift(); this.settleChain(q, null); this.persist(); this.sending = false;
+      this.toast(CONFLICT, true);
+      q.onError?.(CONFLICT);
+      this.rebuild(); this.notify(); void this.pump();
+      return;
+    }
     const base: Record<string, number | null> = {};
-    for (const k of Object.keys(q.base)) base[k] = q.base[k] === 'chain' ? (this.revs[k] ?? null) : (q.base[k] as number | null);
+    for (const k of Object.keys(q.base)) {
+      const v = q.base[k];
+      // 'stale' left on an action that can be played again: the server refuses it and it is rebuilt on the latest state
+      base[k] = v === 'chain' ? (this.revs[k] ?? null) : v === 'stale' ? -1 : v;
+    }
     const body: Record<string, unknown> = { id: q.id, base, set: q.ch.set, del: q.ch.del, events: q.events };
     if (q.auth) body.auth = q.auth;
     let status = 0, data: any = null;
@@ -268,7 +306,7 @@ export class Store {
     if (status === 200 && (!data || typeof data.revs !== 'object' || !data.revs)) return retry();
     if (status === 200) {
       if (this.ws && this.ws.readyState === 1) this.setOnline(true);
-      this.queue.shift(); this.persist();
+      this.queue.shift(); this.settleChain(q, data.revs); this.persist();
       for (const k of Object.keys(data.revs)) {
         if ((this.revs[k] ?? -1) >= data.revs[k]) continue; // the live message already brought the server's version
         this.revs[k] = data.revs[k];
@@ -296,6 +334,7 @@ export class Store {
       this.persist(); this.rebuild(); this.notify(); void this.pump();
       return;
     }
+    this.settleChain(q, null);
     this.persist(); this.rebuild(); this.notify();
     const msg = status === 409
       ? ((data && data.error && data.error !== 'Données modifiées ailleurs') ? data.error : CONFLICT)

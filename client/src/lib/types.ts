@@ -52,6 +52,11 @@ export interface Order {
   mgrAt?: number;
   movedFrom?: string;
   movedAt?: number;
+  /** names the tablet action that created a takeaway, so a replay recognises its own order */
+  ref?: string;
+  /** the number this takeaway was created with, taken meanwhile by another tablet */
+  renumFrom?: string;
+  renumAt?: number;
 }
 
 export interface Group {

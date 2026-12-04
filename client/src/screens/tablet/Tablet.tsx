@@ -86,11 +86,16 @@ function TabletApp({ me }: { me: string }) {
     const mv: Record<string, string> = {};
     for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.movedFrom && Date.now() - (o.movedAt || 0) < 120000) mv[o.movedFrom] = t; }
     for (const k of Object.keys(a.orders)) if (a.orders[k].w === me && !b.orders[k] && b.orders[mv[k]]) msgs.push(title(k, a.orders[k]) + ' déplacée en ' + mv[k] + ' par le manager');
+    // a takeaway created offline whose number another tablet took meanwhile: it got the next free number
+    const renum: Record<string, string> = {};
+    for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.renumFrom && o.w === me && Date.now() - (o.renumAt || 0) < 120000) renum[o.renumFrom] = t; }
+    for (const [from, to] of Object.entries(renum)) if (!a.orders[to]) msgs.unshift('Le numéro ' + from + ' était déjà pris sur une autre tablette : votre commande devient ' + to);
     if (msgs.length) toast(msgs[0]);
     setScreen(cur => {
       if (cur.k !== 'order' && cur.k !== 'bill') return cur;
       let tid = cur.tid;
-      if (!b.orders[tid] && mv[tid] && b.orders[mv[tid]]) tid = mv[tid];
+      if (renum[tid] && b.orders[renum[tid]] && (!b.orders[tid] || b.orders[tid].w !== me)) tid = renum[tid];
+      else if (!b.orders[tid] && mv[tid] && b.orders[mv[tid]]) tid = mv[tid];
       const o = b.orders[tid];
       if (o && o.w && o.w !== me) return { k: 'plan' };
       if (!o && a.orders[cur.tid]) return { k: 'plan' }; // paid or removed elsewhere

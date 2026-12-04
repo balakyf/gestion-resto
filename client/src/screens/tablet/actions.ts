@@ -22,9 +22,13 @@ export function nextOrderId(st: State, kind: 'take' | 'deliv'): string {
   const used = Object.keys(st.orders || {}).concat((st.paid || []).map(b => b.src || '')).filter(x => x.indexOf(pre) === 0).map(x => parseInt(x.slice(2), 10) || 0);
   return pre + String(Math.max(0, ...used) + 1).padStart(3, '0');
 }
-export const createTakeaway = (id: string, w: string, cust: Order['cust'], kind: 'take' | 'deliv' = 'take', fee = 0) => (d: State) => {
-  if (d.orders[id]) return;
-  d.orders[id] = { w, g: 1, at: Date.now(), ready: false, bill: null, lines: [], kind, cust, fee };
+/** `ref` names this creation: if another tablet took the same number while this one was offline, the order
+ *  takes the next free number instead of being lost, and says which number it was meant to have (renumFrom) */
+export const createTakeaway = (id: string, w: string, cust: Order['cust'], kind: 'take' | 'deliv' = 'take', fee = 0, ref = newUid()) => (d: State) => {
+  if (Object.values(d.orders).some(o => o.ref === ref)) return;
+  const now = Date.now();
+  const at = d.orders[id] ? nextOrderId(d, kind) : id;
+  d.orders[at] = { w, g: 1, at: now, ready: false, bill: null, lines: [], kind, cust, fee, ref, ...(at !== id ? { renumFrom: id, renumAt: now } : {}) };
 };
 
 const withOrder = (tid: string, fn: (o: Order, d: State) => void) => (d: State) => { const o = d.orders[tid]; if (o) fn(o, d); };
@@ -36,15 +40,27 @@ export const setGuests = (tid: string, g: number) => withOrder(tid, o => { o.g =
 
 /** adds to a draft line with the same item, options and note, or adds a new line */
 export const addLine = (tid: string, line: Line) => withOrder(tid, o => {
-  const same = o.lines.find(l => l.status === 'draft' && l.id === line.id && l.detail === line.detail && l.variant === line.variant && l.note === line.note && l.unit === line.unit);
+  if (o.lines.some(l => l.uid === line.uid)) return;
+  const same = o.lines.find(l => sameDraft(l, line));
   if (same) same.qty += line.qty; else o.lines.push({ ...line });
 });
 
-export const bumpLine = (tid: string, uid: string, delta: number) => withOrder(tid, o => {
+type Like = Pick<Line, 'id' | 'detail' | 'variant' | 'note' | 'unit'> & { qty?: number };
+const sameDraft = (l: Line, x: Like) => l.status === 'draft' && l.id === x.id && l.detail === x.detail && l.variant === x.variant && l.note === x.note && l.unit === x.unit;
+/** the draft line `uid`, or, when an add made on another screen at the same time was merged into an identical
+ *  draft line that kept its own uid, that line */
+function draftOf(o: Order, uid: string, like?: Like): { l: Line; merged: boolean } | null {
   const l = o.lines.find(x => x.uid === uid);
-  if (!l || l.status !== 'draft') return;
-  l.qty += delta;
-  if (l.qty <= 0) o.lines = o.lines.filter(x => x.uid !== uid);
+  if (l) return l.status === 'draft' ? { l, merged: false } : null;
+  const m = like && o.lines.find(x => sameDraft(x, like));
+  return m ? { l: m, merged: true } : null;
+}
+
+export const bumpLine = (tid: string, uid: string, delta: number, like?: Like) => withOrder(tid, o => {
+  const f = draftOf(o, uid, like);
+  if (!f) return;
+  f.l.qty += delta;
+  if (f.l.qty <= 0) o.lines = o.lines.filter(x => x !== f.l);
 });
 
 export const setLineNote = (tid: string, uid: string, note: string) => withOrder(tid, o => {
@@ -52,8 +68,12 @@ export const setLineNote = (tid: string, uid: string, note: string) => withOrder
   if (l && l.status === 'draft') l.note = note;
 });
 
-export const removeLine = (tid: string, uid: string) => withOrder(tid, o => {
-  o.lines = o.lines.filter(x => !(x.uid === uid && x.status === 'draft'));
+export const removeLine = (tid: string, uid: string, like?: Like) => withOrder(tid, o => {
+  const f = draftOf(o, uid, like);
+  if (!f) return;
+  // a merged line keeps the quantity the other screen added
+  if (f.merged && like?.qty && f.l.qty > like.qty) { f.l.qty -= like.qty; return; }
+  o.lines = o.lines.filter(x => x !== f.l);
 });
 
 /** one send splits the order to the kitchen and the bar screens */
