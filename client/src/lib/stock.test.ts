@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { EARLIER_DONE, NO_ANSWER, entryValue, newRid, qtyText, readRecipe, recipeCost, stockPost, type Article } from './stock';
+import { EARLIER_DONE, NO_ANSWER, SIGNED_OUT, entryValue, newRid, qtyText, readRecipe, recipeCost, stockPost, type Article } from './stock';
 
 const pils = { unit: 'btl', buy: { unit: 'casier', n: 12 }, use: null };
 const jw = { unit: 'btl', buy: null, use: { unit: 'cl' as const, n: 70 } };
@@ -33,12 +33,13 @@ describe('stock quantities', () => {
 
 describe('stock writes after a lost answer', () => {
   // a server that records each request id once, and a network that can drop the answer after the server acted
-  let applied: Map<string, unknown>, recorded: unknown[], drop: boolean;
+  let applied: Map<string, unknown>, recorded: unknown[], drop: boolean, signedOut: boolean;
   beforeEach(() => {
-    applied = new Map(); recorded = []; drop = false;
+    applied = new Map(); recorded = []; drop = false; signedOut = false;
     vi.stubGlobal('fetch', async (_url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) => {
       const res = (data: unknown) => ({ status: 200, json: async () => data });
       if (init.method !== 'POST') return res({ articles: [], moves: [], transfers: [], counts: [] });
+      if (signedOut) return { status: 401, json: async () => ({ error: 'Non connecté' }) };
       const rid = init.headers!['x-request-id'];
       if (!applied.has(rid)) { recorded.push(JSON.parse(init.body!)); applied.set(rid, { ok: true, n: recorded.length }); }
       if (drop) { drop = false; throw new TypeError('network'); }
@@ -71,5 +72,15 @@ describe('stock writes after a lost answer', () => {
     // sent once more after checking: a new action, recorded as typed
     expect(await stockPost('/moves', { qty: 10 }, rid)).toMatchObject({ ok: true });
     expect(recorded).toEqual([{ qty: 12 }, { qty: 10 }]);
+  });
+
+  it('signed out before the retry: the lost write is kept and settled after signing in, before anything new', async () => {
+    drop = true;
+    expect((await stockPost('/moves', { qty: 24 }, newRid())).ok).toBe(false);
+    signedOut = true;
+    expect(await stockPost('/moves', { qty: 24 }, newRid())).toEqual({ ok: false, error: SIGNED_OUT });
+    signedOut = false;
+    expect(await stockPost('/moves', { qty: 24 }, newRid())).toEqual({ ok: false, error: EARLIER_DONE });
+    expect(recorded).toEqual([{ qty: 24 }]);
   });
 });

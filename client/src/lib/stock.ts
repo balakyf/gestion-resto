@@ -145,6 +145,9 @@ function hash(s: string): string {
 
 /** no answer, or the proxy gave up waiting: the server may have recorded it */
 const lost = (status: number) => status === 0 || status === 502 || status === 503 || status === 504;
+/** an answer that does not say what became of a write sent before: signed out (checked before the request
+ *  id), or a server error. Only a success or a refusal of the write itself settles it. */
+const undecided = (status: number) => lost(status) || status === 401 || status >= 500;
 
 async function send(u: Unsure): Promise<{ status: number; data: any }> {
   let status = 0, data: any = null;
@@ -159,6 +162,7 @@ async function send(u: Unsure): Promise<{ status: number; data: any }> {
 export const NO_ANSWER = 'Pas de réponse du serveur : vérifiez le réseau et réessayez, ce ne sera pas enregistré deux fois.';
 export const EARLIER_DONE = 'Une saisie restée sans réponse vient d’être enregistrée. Vérifiez le stock avant de refaire celle-ci.';
 export const EARLIER_WAITING = 'Une saisie précédente attend encore la réponse du serveur : vérifiez le réseau et réessayez.';
+export const SIGNED_OUT = 'Session expirée : reconnectez-vous. La saisie restée sans réponse sera vérifiée avant toute autre.';
 
 /**
  * POST to the stock API; reloads the stock when it worked. `rid` names the action, and the request id sent
@@ -172,15 +176,16 @@ export async function stockPost(path: string, body: unknown, rid: string): Promi
   let earlier = false;
   for (const u of unsure.filter(x => x.key !== me.key)) {
     const r = await send(u);
-    if (lost(r.status)) return { ok: false, error: EARLIER_WAITING };
+    if (undecided(r.status)) return { ok: false, error: r.status === 401 ? SIGNED_OUT : EARLIER_WAITING };
     keep(unsure.filter(x => x.key !== u.key));
     if (r.status === 200) earlier = true;
   }
   if (earlier) { await reloadStock(); return { ok: false, error: EARLIER_DONE }; }
   const r = await send(me);
-  if (lost(r.status)) {
-    if (!unsure.some(x => x.key === me.key)) keep(unsure.concat(me));
-    return { ok: false, error: NO_ANSWER };
+  const was = unsure.some(x => x.key === me.key);
+  if (lost(r.status) || (was && undecided(r.status))) {
+    if (!was) keep(unsure.concat(me));
+    return { ok: false, error: r.status === 401 ? SIGNED_OUT : NO_ANSWER };
   }
   keep(unsure.filter(x => x.key !== me.key));
   if (r.status === 200) { await reloadStock(); return { ok: true, data: r.data }; }
