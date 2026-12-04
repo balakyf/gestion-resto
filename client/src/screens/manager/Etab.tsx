@@ -14,18 +14,19 @@ const FIELDS: [keyof Settings, string, string, string?][] = [
 export function Etab() {
   const st = useAppState();
   const cur = st.settings || {};
-  const [draft, setDraft] = useState<Settings | null>(null);
+  // only the fields edited here are saved, so a change made meanwhile on another screen is kept
+  const [edits, setEdits] = useState<Settings>({});
   const [err, setErr] = useState('');
-  const d = draft || cur;
-  const changed = !!draft && FIELDS.some(([k]) => String(draft[k] || '') !== String(cur[k] || ''));
+  const d: Settings = { ...cur, ...edits };
+  const changed = FIELDS.some(([k]) => k in edits && String(edits[k] || '') !== String(cur[k] || ''));
 
   const save = () => {
     const out: Settings = {};
-    for (const [k] of FIELDS) out[k] = String(d[k] || '').trim();
-    if (!out.name) return setErr('Indiquez le nom de l’établissement.');
+    for (const [k] of FIELDS) if (k in edits) out[k] = String(edits[k] || '').trim();
+    if (!String(d.name || '').trim()) return setErr('Indiquez le nom de l’établissement.');
     getStore().update(s => { s.settings = { ...s.settings, ...out }; return { kind: 'settings', text: 'Informations de l’établissement modifiées' }; },
       { onDone: () => toast('Informations enregistrées · imprimées sur les prochains tickets') });
-    setDraft(null); setErr('');
+    setEdits({}); setErr('');
   };
 
   return (
@@ -33,13 +34,13 @@ export function Etab() {
       <section className="card etab-form">
         {FIELDS.map(([k, label, ph, hint]) => (
           <Field key={k} label={label} hint={hint}>
-            <TextInput value={String(d[k] || '')} placeholder={ph} onChange={e => { setDraft({ ...d, [k]: e.target.value }); setErr(''); }} />
+            <TextInput value={String(d[k] || '')} placeholder={ph} onChange={e => { setEdits({ ...edits, [k]: e.target.value }); setErr(''); }} />
           </Field>
         ))}
         {err && <ErrorLine>{err}</ErrorLine>}
         <div className="etab-foot">
           <span className="faint small">{changed ? 'Modifications non enregistrées' : ''}</span>
-          {changed && <Btn variant="ghost" size="md" onClick={() => { setDraft(null); setErr(''); }}>Annuler</Btn>}
+          {changed && <Btn variant="ghost" size="md" onClick={() => { setEdits({}); setErr(''); }}>Annuler</Btn>}
           <Btn variant="primary" size="md" onClick={save} disabled={!changed}>Enregistrer</Btn>
         </div>
       </section>

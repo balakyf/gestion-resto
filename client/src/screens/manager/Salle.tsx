@@ -98,8 +98,9 @@ function TableSheet({ id, zone, onClose }: { id: string | null; zone?: string; o
   const remove = () => {
     if (!id) return;
     if (st.orders[id]) return setErr('Cette table a une commande ouverte : encaissez-la ou déplacez-la d’abord.');
-    saveFloor(f => { f.tables = f.tables.filter(x => x.id !== id); }, 'Table supprimée · ' + id);
-    toast('Table ' + id + ' supprimée'); onClose();
+    // the server refuses it too if an order opened on this table meanwhile; its message then shows instead
+    saveFloor(f => { f.tables = f.tables.filter(x => x.id !== id); }, 'Table supprimée · ' + id, () => toast('Table ' + id + ' supprimée'));
+    onClose();
   };
 
   return (

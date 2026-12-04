@@ -99,14 +99,14 @@ export function saveCarte(fn: (c: Carte, d: State) => false | void, text: string
   }, onDone ? { onDone } : undefined);
 }
 
-export function saveFloor(fn: (f: Floor) => false | void, text: string): void {
+export function saveFloor(fn: (f: Floor) => false | void, text: string, onDone?: () => void): void {
   getStore().update(d => {
     const f: Floor = structuredClone(d.floor || { zones: [], tables: [] });
     f.zones ||= []; f.tables ||= [];
     if (fn(f) === false) return;
     d.floor = f;
     return { kind: 'floor', text };
-  });
+  }, onDone ? { onDone } : undefined);
 }
 
 // temporary passwords: three words a waiter can remember, never shown again once the sheet closes

@@ -269,16 +269,19 @@ export class Store {
       this.rebuild(); this.notify(); void this.pump();
       return;
     }
-    // refused: start again from the server's truth; nothing else leaves until this action is settled
-    this.queue.shift(); this.persist();
+    // refused: start again from the server's truth; nothing else leaves until this action is settled.
+    // It stays saved while the snapshot loads, so a reload in between does not lose it.
     this.sending = true;
     await this.refetch();
     this.sending = false;
+    const at = this.queue.indexOf(q);
+    if (at >= 0) this.queue.splice(at, 1);
     if (status === 409 && q.fn && q.tries < 3) {
       this.queue.unshift({ ...q, id: uid(), frozen: false, tries: q.tries + 1 });
       this.persist(); this.rebuild(); this.notify(); void this.pump();
       return;
     }
+    this.persist(); this.rebuild(); this.notify();
     const msg = status === 409
       ? ((data && data.error && data.error !== 'Données modifiées ailleurs') ? data.error : CONFLICT)
       : ((data && data.error) || 'Action refusée');

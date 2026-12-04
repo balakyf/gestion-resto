@@ -14,7 +14,13 @@ export function BillView({ tid, go }: { me: string; tid: string; go: (s: TabletS
   const o = st.orders[tid];
   const p = refs.person(o.w), title = orderTitle(tid, o);
   const lines = billedLines(o);
-  const done = () => { store.update(askBill(tid, 'tablet')); toast(title + ' · encaissez en espèces, puis remettez à la caisse'); go({ k: 'plan' }); };
+  const done = () => {
+    const at = Date.now();
+    const b = store.update(askBill(tid, 'tablet')).orders[tid]?.bill;
+    // another tablet may have added an item meanwhile: then no bill was recorded, and no cash should be taken yet
+    if (!b || b.at < at) { toast('La commande a changé : envoyez ou retirez les articles en attente, puis redemandez l’addition', true); return; }
+    toast(title + ' · encaissez en espèces, puis remettez à la caisse'); go({ k: 'plan' });
+  };
   return (
     <div className="tab-screen bv">
       <header className="tab-bar">
