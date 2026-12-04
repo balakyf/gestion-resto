@@ -66,3 +66,25 @@ export function check(cond, msg) {
 }
 export function finish() { if (failures) { console.log(`\n${failures} check(s) failed`); process.exit(1); } console.log('\nall checks passed'); }
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** Signed-in API client (Playwright request context) for checking server state. */
+export async function apiAs(browser, user, password = 'demo1234') {
+  const ctx = await browser.newContext();
+  const r = await ctx.request.post(BASE + '/api/auth/login', { data: { user, password } });
+  if (!r.ok()) throw new Error('login ' + user + ' ' + r.status());
+  return { ctx, state: async () => (await ctx.request.get(BASE + '/api/state')).json() };
+}
+export async function waitFor(fn, ms = 5000, what = 'condition') {
+  const t = Date.now();
+  for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timeout waiting for ' + what); await sleep(100); }
+}
+/** Tablet sign-in through its own login screen. */
+export async function tabletLogin(browser, user, password = 'demo1234') {
+  const page = await screen(browser, '/tablette', { width: 1280, height: 800 });
+  await page.fill('input[placeholder="ex. kossi.a"]', user);
+  await page.fill('input[type="password"]', password);
+  await page.click('text=Se connecter');
+  await page.waitForSelector('text=Verrouiller', { timeout: 15000 });
+  page.errors.length = 0;
+  return page;
+}

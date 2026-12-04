@@ -60,11 +60,11 @@ button{-webkit-tap-highlight-color:transparent}
   </sc-if>
   <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
     <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
-      <div style="position:absolute;left:0;top:0;width:1316px;height:836px;transform:{{ devT }};transform-origin:0 0;background:#1B1D1C;border-radius:44px;padding:18px;box-shadow:0 30px 60px -24px rgba(20,32,27,.45),0 0 0 1px rgba(0,0,0,.25)">
-        <div style="position:relative;width:1280px;height:800px;border-radius:26px;overflow:hidden;background:#F6F5F2">
+      <div style="position:absolute;left:0;top:0;width:1280px;height:800px;transform:{{ devT }};transform-origin:0 0">
+        <div style="position:relative;width:1280px;height:800px;overflow:hidden;background:#F6F5F2">
           <div style="position:absolute;left:0;right:0;top:0;height:28px;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:600;color:#14201B;font-variant-numeric:tabular-nums;pointer-events:none">
             <span style="color:{{ barColor }}">{{ clock }}</span>
-            <span style="display:flex;align-items:center;gap:6px"><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:500">wifi</span><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:500">battery_5_bar</span>86 %</span>
+            <span></span>
           </div>
           <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
             <div style="position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 540px">
@@ -174,8 +174,8 @@ button{-webkit-tap-highlight-color:transparent}
                   </sc-if>
                   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px;border-bottom:1px solid #E4E1DB">
                     <button onClick="{{ newTake }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">takeout_dining</span>À emporter</button>
-                    <button onClick="{{ newDeliv }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">two_wheeler</span>Livraison</button>
-                    <button onClick="{{ openResa }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">event_available</span>Réservations</button>
+                    <button onClick="{{ newDeliv }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;display:none" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">two_wheeler</span>Livraison</button>
+                    <button onClick="{{ openResa }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;display:none" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">event_available</span>Réservations</button>
                   </div>
                   <div style="padding:18px 20px 16px;border-bottom:1px solid #E4E1DB;display:flex;flex-direction:column;gap:6px">
                     <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#5E625F"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">payments</span>À remettre à la caisse</span>
@@ -859,12 +859,36 @@ class Component extends DCLogic {
     requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
     this.vro = new ResizeObserver(() => this.fit()); this.vro.observe(document.documentElement);
   }
-  componentDidUpdate(prev, prevState) {
+  componentDidUpdate(prev) {
     if ((prev.showGuide ?? true) !== (this.props.showGuide ?? true)) this.fit();
-    if (!this.fromBusFlag && prevState && prevState.loaded && this.state.loaded && prevState.orders !== this.state.orders) {
-      const a = prevState.orders, b = this.state.orders, keys = Object.keys(Object.assign({}, a, b)).filter(k => a[k] !== b[k]);
-      if (keys.length) window.AVBus.update(sh => { sh.orders = sh.orders || {}; keys.forEach(k => { if (b[k]) sh.orders[k] = b[k]; else delete sh.orders[k]; }); });
+    // the runtime gives no prevState: remember what we last saw
+    const st = this.state, last = this.lastSeen;
+    this.lastSeen = { orders: st.orders, screen: st.screen, tableId: st.tableId };
+    if (!last || !st.loaded) return;
+    if (!this.fromBusFlag && last.orders !== st.orders) {
+      const a = last.orders, b = st.orders, keys = Object.keys(Object.assign({}, a, b)).filter(k => a[k] !== b[k]);
+      const A = JSON.parse(JSON.stringify(keys.reduce((m, k) => Object.assign(m, { [k]: a[k] }), {}))), B = JSON.parse(JSON.stringify(keys.reduce((m, k) => Object.assign(m, { [k]: b[k] }), {})));
+      // apply only what this tablet changed, on top of the latest server copy (the kitchen may have moved lines meanwhile)
+      if (keys.length) window.AVBus.update(sh => { sh.orders = sh.orders || {}; keys.forEach(k => this.mergeOrder(sh.orders, k, A[k], B[k])); });
     }
+    // leaving a table that never got an item frees it again
+    if (last.screen === 'order' && last.tableId && (st.screen !== 'order' || st.tableId !== last.tableId)) {
+      const tid = last.tableId, o = st.orders[tid];
+      if (o && o.w === st.user && !o.lines.length) this.setState(x => { const orders = Object.assign({}, x.orders); delete orders[tid]; return { orders }; });
+    }
+  }
+  mergeOrder(orders, k, a, b) {
+    const J = x => JSON.stringify(x === undefined ? null : x), cur = orders[k];
+    if (!b) { if (cur && cur.lines.every(l => l.status === 'draft')) delete orders[k]; return; }
+    if (!a || !cur) { if (!cur && !a) orders[k] = b; else if (cur) b.lines.forEach(l => { if (!cur.lines.some(x => x.uid === l.uid)) cur.lines.push(l); }); return; }
+    Object.keys(Object.assign({}, a, b)).forEach(f => { if (f !== 'lines' && J(a[f]) !== J(b[f])) { if (b[f] === undefined) delete cur[f]; else cur[f] = b[f]; } });
+    b.lines.forEach(lb => {
+      const la = a.lines.find(x => x.uid === lb.uid), lc = cur.lines.find(x => x.uid === lb.uid);
+      if (!la) { if (!lc) cur.lines.push(lb); return; }
+      if (!lc || J(la) === J(lb)) return;
+      Object.keys(Object.assign({}, la, lb)).forEach(f => { if (J(la[f]) !== J(lb[f])) { if (lb[f] === undefined) delete lc[f]; else lc[f] = lb[f]; } });
+    });
+    a.lines.forEach(la => { if (!b.lines.some(x => x.uid === la.uid)) cur.lines = cur.lines.filter(x => x.uid !== la.uid); });
   }
   fromBus(sh) {
     const prev = this.state.orders, next = sh.orders || {}, me = this.state.user, msgs = [];
@@ -913,12 +937,10 @@ class Component extends DCLogic {
     this.ro.observe(el);
     this.fit();
   };
-  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  guideOn() { return false; }
   fit() {
     if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
-    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0));
-    const pad = this.guideOn() ? 40 : 12;
-    const s = Math.max(0.08, Math.min(1, (avail - pad) / 1316, (window.innerHeight - pad) / 836));
+    const s = Math.max(0.08, Math.min(2, window.innerWidth / 1280, window.innerHeight / 800));
     if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
   }
   init() {
@@ -926,12 +948,16 @@ class Component extends DCLogic {
     this.items = AV.byId;
     this.dest = AV.destByCat;
     const shared = window.AVBus.ensure(); Object.assign(orders, shared.orders);
-    const resaList = Object.keys(AV.resa).map((tid, i) => Object.assign({ id: 'r' + i, day: 0, table: tid, by: 'Komla M.', note: '', status: 'upcoming' }, AV.resa[tid])).concat([
-      { id: 'r7', day: 1, at: '13:00', name: 'Mme Ayivi', n: 3, tel: '92 33 41 07', table: 'T2', note: 'Anniversaire, gâteau apporté', by: 'Afi D.', status: 'upcoming' },
-      { id: 'r8', day: 1, at: '20:30', name: 'M. Tchalla', n: 6, tel: '90 58 22 14', table: 'E8', note: '', by: 'Kossi A.', status: 'upcoming' },
-      { id: 'r9', day: 2, at: '19:30', name: 'M. Gbeassor', n: 2, tel: '99 01 52 88', table: 'E1', note: 'Table au calme', by: 'Yawa K.', status: 'upcoming' }]);
+    const resaList = [];
     this.setState({ orders, inbox: shared.inbox || [], menu: shared.menu || {}, staff: shared.staff || null, resa: Object.assign({}, AV.resa), resaList, loaded: true });
-    this.unsub = window.AVBus.sub(sh => this.fromBus(sh)); if (/[?&]embed=1/.test(location.search)) this.setState({ user: 'kossi', since: Date.now() - 100 * 60000, screen: 'plan' }); window.AVBus.beat('tablet'); this.hb = setInterval(() => window.AVBus.beat('tablet'), 3000);
+    this.unsub = window.AVBus.sub(sh => this.fromBus(sh));
+    const me = window.AVBus.me();
+    if (me) {
+      let since = Date.now(); try { const k = 'av-since-' + me.id, v = +localStorage.getItem(k); if (v && Date.now() - v < 16 * 3600000) since = v; else localStorage.setItem(k, String(since)); } catch (e) { /* private mode */ }
+      this.setState({ user: me.id, since, screen: 'plan' });
+    }
+    if (AV.zones.length && !AV.zones.some(z => z.id === this.state.zone)) this.setState({ zone: AV.zones[0].id });
+    if (AV.cats.length && !AV.cats.some(c => c.id === this.state.cat)) this.setState({ cat: AV.cats[0].id });
   }
   mkLine(id, qty, status, detail, unit, note) {
     const it = this.items[id];
@@ -955,18 +981,18 @@ class Component extends DCLogic {
   }
 
   doLogin() {
-    const s = this.state, AV = window.AV, p = AV && (s.staff || AV.staff).find(x => x.user === s.lu.trim().toLowerCase());
-    if (!p) return this.setState({ lerr: 'Identifiant inconnu. Vérifiez l’orthographe ou voyez le manager.' });
-    if (p.status === 'suspended') return this.setState({ lerr: 'Ce compte est suspendu. Voyez le manager.' });
-    if (p.access && !p.access.includes('tablette')) return this.setState({ lerr: 'Ce compte n’a pas accès à la tablette serveur.' });
+    const s = this.state;
+    if (!s.lu.trim()) return this.setState({ lerr: 'Saisissez votre identifiant.' });
     if (!s.lp) return this.setState({ lerr: 'Saisissez votre mot de passe.' });
-    if (p.pw && s.lp !== p.pw) return this.setState({ lerr: 'Mot de passe incorrect.' });
-    this.setState({ user: p.id, lp: '', lerr: '', showPass: false, screen: 'plan', since: s.user === p.id && s.since ? s.since : Date.now() });
-    this.showToast('Bonjour ' + p.name.split(' ')[0] + ', bon service');
+    if (this.loggingIn) return;
+    this.loggingIn = true;
+    window.AVBus.login(s.lu.trim().toLowerCase(), s.lp).then(r => { this.loggingIn = false; if (!r.ok) this.setState({ lerr: r.error, lp: '' }); });
   }
+  recentUsers() { try { return JSON.parse(localStorage.getItem('av-recent') || '[]'); } catch (e) { return []; } }
   lock() {
-    const p = this.person(this.state.user);
-    this.setState({ screen: 'login', sheet: null, sd: null, lu: p ? p.user : '', lp: '', lerr: '' });
+    const me = window.AVBus.me();
+    if (me) { try { const r = this.recentUsers().filter(x => x.user !== me.user); r.unshift({ user: me.user, ini: me.ini, short: me.short }); localStorage.setItem('av-recent', JSON.stringify(r.slice(0, 6))); localStorage.removeItem('av-since-' + me.id); } catch (e) { /* private mode */ } }
+    window.AVBus.logout();
   }
   jump(to) {
     if (to === 'login') return this.setState({ screen: 'login', sheet: null, sd: null, lu: '', lp: '', lerr: '' });
@@ -995,7 +1021,7 @@ class Component extends DCLogic {
   vLogin() {
     const s = this.state, AV = window.AV;
     return {
-      recent: (AV ? AV.staff : []).filter(p => { const m = (s.staff || []).find(x => x.id === p.id); return !m || m.status !== 'suspended'; }).map(p => {
+      recent: this.recentUsers().map(p => {
         const on = s.lu.trim().toLowerCase() === p.user;
         return { ini: p.ini, short: p.short, bg: on ? '#F1F4F2' : '#FFFFFF', border: on ? '#14201B' : '#E4E1DB', pick: () => { this.setState({ lu: p.user, lerr: '' }); setTimeout(() => this.passEl && this.passEl.focus(), 0); } };
       }),
@@ -1044,7 +1070,7 @@ class Component extends DCLogic {
   vOrder() {
     const s = this.state, AV = window.AV, o = s.orders[s.tableId];
     if (!o) return {};
-    const F = n => this.fmt(n), tid = s.tableId, photo = (this.props.tileStyle ?? 'Photos') !== 'Texte';
+    const F = n => this.fmt(n), tid = s.tableId, photo = (this.props.tileStyle ?? 'Photos') !== 'Texte' && window.AV.items.some(i => (window.AV_PHOTOS || {})[i.id]);
     const draft = o.lines.filter(l => l.status === 'draft');
     const qtyBy = {}, catN = {};
     draft.forEach(l => { qtyBy[l.id] = (qtyBy[l.id] || 0) + l.qty; const c = (this.items[l.id] || {}).cat; catN[c] = (catN[c] || 0) + l.qty; });
@@ -1114,12 +1140,6 @@ class Component extends DCLogic {
     this.setOrder(tid, o => { o.lines.forEach(l => { if (l.status === 'draft') { l.status = 'sent'; l.round = rnd; l.sentAt = Date.now(); } }); if (o.bill) o.bill = Object.assign({}, o.bill, { outdated: (o.bill.outdated || 0) + nC + nB }); return o; });
     this.setState({ screen: 'plan', sheet: null });
     this.showToast(this.title(tid) + ' envoyée · ' + [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(', '));
-    if ((this.props.simulateKitchen ?? true) && !window.AVBus.alive('kds_cuisine') && !window.AVBus.alive('kds_bar')) {
-      this.tm = this.tm || [];
-      const step = (ms, dest, from, to) => this.tm.push(setTimeout(() => this.advance(tid, uids, dest, from, to), ms));
-      step(2500, 'bar', 'sent', 'prep'); step(6000, 'bar', 'prep', 'ready');
-      step(4000, 'cuisine', 'sent', 'prep'); step(12000, 'cuisine', 'prep', 'ready');
-    }
   }
   advance(tid, uids, dest, from, to) {
     const o = this.state.orders[tid]; if (!o) return;
@@ -1287,11 +1307,11 @@ class Component extends DCLogic {
     if ((s.pw1 || '').length < 6) return this.setState({ pwErr: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' });
     if (s.pw1 !== s.pw2) return this.setState({ pwErr: 'Les deux nouveaux mots de passe ne correspondent pas.' });
     if (s.pw1 === s.pw0) return this.setState({ pwErr: 'Choisissez un mot de passe différent de l’actuel.' });
-    const me = this.person(s.user);
-    if (me.pw && s.pw0 !== me.pw) return this.setState({ pwErr: 'Le mot de passe actuel est incorrect.' });
-    if (s.staff) this.busUpdate(sh => { const m = (sh.staff || []).find(x => x.id === s.user); if (m) m.pw = s.pw1; return { kind: 'staff', text: 'Mot de passe modifié · ' + me.short, who: me.short }; });
-    this.setState({ pw0: '', pw1: '', pw2: '', pwErr: '' });
-    this.showToast('Mot de passe modifié');
+    window.AVBus.call('POST', '/api/auth/password', { old: s.pw0, password: s.pw1 }).then(r => {
+      if (r.status !== 200) return this.setState({ pwErr: (r.data && r.data.error) || 'Serveur injoignable, réessayez.' });
+      this.setState({ pw0: '', pw1: '', pw2: '', pwErr: '' });
+      this.showToast('Mot de passe modifié');
+    });
   }
   vProfile() {
     const s = this.state, AV = window.AV, me = s.user, p = this.person(me), F = n => this.fmt(n), h = this.histFor(me), tab = s.ptab || 'today';
@@ -1347,8 +1367,9 @@ class Component extends DCLogic {
   }
 
   newOrder(kind, cust, fee) {
-    this.seq = this.seq || { take: 14, deliv: 6 }; this.seq[kind] += 1;
-    const id = (kind === 'take' ? 'A-' : 'L-') + String(this.seq[kind]).padStart(3, '0');
+    const pre = kind === 'take' ? 'A-' : 'L-', sh = window.AVBus.read();
+    const used = Object.keys(sh.orders || {}).concat((sh.paid || []).map(b => b.src || '')).filter(x => x.indexOf(pre) === 0).map(x => parseInt(x.slice(2), 10) || 0);
+    const id = pre + String(Math.max(0, ...used, ...Object.keys(this.state.orders).filter(x => x.indexOf(pre) === 0).map(x => parseInt(x.slice(2), 10) || 0)) + 1).padStart(3, '0');
     this.setState(st => ({ orders: Object.assign({}, st.orders, { [id]: { w: st.user, g: 1, at: Date.now(), ready: false, bill: null, lines: [], kind, cust, fee: fee || 0 } }), sheet: null, sd: null }));
     this.openTable(id);
     this.showToast((kind === 'take' ? 'Commande à emporter ' : 'Livraison ') + id + ' créée');
@@ -1512,10 +1533,10 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state, sc = s.scale, d = new Date(s.now);
     const v = {
-      devW: Math.round(1316 * sc) + 'px', devH: Math.round(836 * sc) + 'px', devT: 'scale(' + sc + ')',
+      devW: Math.round(1280 * sc) + 'px', devH: Math.round(800 * sc) + 'px', devT: 'scale(' + sc + ')',
       stageRef: this.stageRef, clock: this.hm(s.now),
       dateLabel: d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
-      showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px',
+      showGuide: this.guideOn(), mainPad: '0',
       isLogin: s.screen === 'login', isPlan: s.screen === 'plan', isOrder: s.screen === 'order', isBill: s.screen === 'billView', isProfile: s.screen === 'profile', isResa: s.screen === 'resa',
       barColor: s.screen === 'login' ? '#FFFFFF' : '#14201B',
       jTake: () => { this.jump('plan'); this.setState({ sheet: 'newDeliv', sd: { name: '', tel: '', addr: '', landmark: '', fee: 1000, err: '' } }); },

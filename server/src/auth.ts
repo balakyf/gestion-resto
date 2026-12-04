@@ -94,6 +94,14 @@ export function authRoutes(app: FastifyInstance): void {
     return { ok: true };
   });
   app.get('/api/auth/me', { preHandler: requireUser }, async req => req.user);
+  app.post('/api/auth/password', { preHandler: requireUser }, async (req, reply) => {
+    const { old, password } = (req.body || {}) as { old?: string; password?: string };
+    const r = await pool.query('SELECT password_hash FROM staff WHERE id = $1', [req.user!.id]);
+    if (!(await checkSecret(String(old || ''), r.rows[0]?.password_hash))) return reply.code(400).send({ error: 'Le mot de passe actuel est incorrect.' });
+    if (String(password || '').length < 6) return reply.code(400).send({ error: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' });
+    await pool.query('UPDATE staff SET password_hash = $2 WHERE id = $1', [req.user!.id, await hashSecret(String(password))]);
+    return { ok: true };
+  });
   app.post('/api/auth/verify', { preHandler: requireUser }, async req => {
     const { user, password, perm } = (req.body || {}) as { user?: string; password?: string; perm?: string };
     const u = await verifyCredentials(String(user || ''), String(password || ''), perm);

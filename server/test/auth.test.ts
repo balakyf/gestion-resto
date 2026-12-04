@@ -3,9 +3,10 @@ import { pool } from '../src/db.js';
 import { resetDb, appForTest, mkStaff, login, ALL_ACCESS, ALL_PERMS } from './helpers.js';
 import { createManager } from '../src/cli/create-manager.js';
 
+afterAll(async () => { await pool.end(); });
+
 describe('accounts and sessions', () => {
   beforeEach(async () => { await resetDb(); });
-  afterAll(async () => { await pool.end(); });
 
   it('login sets a session cookie and /me returns the user without secrets', async () => {
     const app = await appForTest();
@@ -68,5 +69,22 @@ describe('accounts and sessions', () => {
     expect(no.json()).toEqual({ ok: false });
     const yes = await app.inject({ method: 'POST', url: '/api/auth/verify', headers: { cookie }, payload: { user: 'selom', password: 'secret123', perm: 'remise' } });
     expect(yes.json()).toEqual({ ok: true, name: 'Selom T.' });
+  });
+});
+
+describe('changing one’s own password', () => {
+  beforeEach(async () => { await resetDb(); });
+  it('needs the current password and at least 6 characters', async () => {
+    const app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    const cookie = await login(app, 'kossi');
+    const bad = await app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie }, payload: { old: 'faux', password: 'nouveau1' } });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error).toBe('Le mot de passe actuel est incorrect.');
+    const short = await app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie }, payload: { old: 'secret123', password: 'abc' } });
+    expect(short.statusCode).toBe(400);
+    const ok = await app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie }, payload: { old: 'secret123', password: 'nouveau1' } });
+    expect(ok.statusCode).toBe(200);
+    await login(app, 'kossi', 'nouveau1');
   });
 });
