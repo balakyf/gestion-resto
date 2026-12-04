@@ -1,12 +1,15 @@
 // Dashboard: the current till's real sales, cancellations to approve, alerts, best sellers.
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
-import { fmt, hm, money, plural } from '../../lib/format';
+import { hm, money, plural } from '../../lib/format';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Line, Order, Paid, State } from '../../lib/types';
 import { Btn, Empty, Icon, cx } from '../../ui/ui';
 import { decide } from './actions';
+import { StackChart } from './charts';
+
+const hh = (t: number) => String(new Date(t).getHours()).padStart(2, '0') + 'h';
 
 export function approvalsOf(st: State): { tid: string; o: Order; l: Line }[] {
   const out: { tid: string; o: Order; l: Line }[] = [];
@@ -83,7 +86,7 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
             <h3>Ventes par heure · {shift && !shift.closed ? 'ce service' : 'dernier service'}</h3>
             <div className="legend"><span><i className="dot cui" />Cuisine</span><span><i className="dot bar" />Bar</span></div>
           </div>
-          <HourChart hours={hours} />
+          <StackChart cols={hours.map(h => ({ key: h.t, x: hh(h.t), tip: hh(h.t) + ' – ' + hh(h.t + 3600000), cui: h.cui, bar: h.bar }))} caption="Ventes par heure" colLabel="Heure" empty="Aucune vente encaissée pour l’instant." />
         </section>
         <section className="card dash-appr">
           <div className="card-head"><h3>À valider</h3><span className="faint small">Demandes d’annulation</span></div>
@@ -123,64 +126,4 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
       </div>
     </div>
   );
-}
-
-/** stacked columns: kitchen at the base, bar on top, one per hour; a tooltip per column and a table for screen readers */
-function HourChart({ hours }: { hours: { t: number; cui: number; bar: number }[] }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(...hours.map(h => h.cui + h.bar));
-  const step = niceStep(max);
-  const top = max ? Math.ceil(max / step) * step : 3 * step;
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
-  const H = 190, gap = 2;
-  const label = (n: number) => (n >= 1000 ? String(Math.round(n / 100) / 10).replace('.', ',') + ' k' : fmt(n));
-  const peak = max ? hours.findIndex(h => h.cui + h.bar === max) : -1;
-  const hh = (t: number) => String(new Date(t).getHours()).padStart(2, '0') + 'h';
-  return (
-    <div className="hc">
-      <div className="hc-plot" style={{ height: H + 24 }}>
-        <div className="hc-axis">{ticks.slice().reverse().map(t => <span key={t} className="tnum">{label(t)}</span>)}</div>
-        <div className="hc-area">
-          <div className="hc-cols" style={{ height: H }}>
-            {ticks.map(t => <i key={t} className="hc-grid" style={{ bottom: (t / top) * H }} />)}
-            {hours.map((h, i) => {
-              const tot = h.cui + h.bar, hc = (h.cui / top) * H, hb = (h.bar / top) * H;
-              return (
-                <div key={h.t} className={cx('hc-col', hover === i && 'on')} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
-                  onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={tot ? 0 : -1} aria-label={hh(h.t) + ' : ' + money(tot)}>
-                  {i === peak && tot > 0 && <span className="hc-val tnum" style={{ bottom: hc + hb + (h.bar && h.cui ? gap : 0) + 4 }}>{label(tot)}</span>}
-                  <div className="hc-stack">
-                    {h.bar > 0 && <i className={cx('bar', 'end')} style={{ height: Math.max(2, hb) }} />}
-                    {h.bar > 0 && h.cui > 0 && <i className="gap" style={{ height: gap }} />}
-                    {h.cui > 0 && <i className={cx('cui', !h.bar && 'end')} style={{ height: Math.max(2, hc) }} />}
-                  </div>
-                  {hover === i && tot > 0 && (
-                    <div className={cx('hc-tip', i > hours.length / 2 && 'left')}>
-                      <b>{hh(h.t)} – {hh(h.t + 3600000)}</b>
-                      <span><i className="dot cui" />Cuisine<em className="tnum">{money(h.cui)}</em></span>
-                      <span><i className="dot bar" />Bar<em className="tnum">{money(h.bar)}</em></span>
-                      <span className="tot">Total<em className="tnum">{money(tot)}</em></span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="hc-x">{hours.map(h => <span key={h.t} className="tnum">{hh(h.t)}</span>)}</div>
-        </div>
-      </div>
-      {!max && <p className="hc-empty faint">Aucune vente encaissée pour l’instant.</p>}
-      <table className="sr-only">
-        <caption>Ventes par heure</caption>
-        <thead><tr><th>Heure</th><th>Cuisine</th><th>Bar</th><th>Total</th></tr></thead>
-        <tbody>{hours.map(h => <tr key={h.t}><td>{hh(h.t)}</td><td>{money(h.cui)}</td><td>{money(h.bar)}</td><td>{money(h.cui + h.bar)}</td></tr>)}</tbody>
-      </table>
-    </div>
-  );
-}
-
-function niceStep(max: number): number {
-  if (!max) return 10000;
-  const raw = max / 3, p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
 }

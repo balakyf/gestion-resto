@@ -97,7 +97,9 @@
 .hc-stack i.end { border-radius: 4px 4px 0 0; }
 .hc-val { position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .hc-x { display: flex; margin-top: 6px; }
-.hc-x span { flex: 1; text-align: center; font-size: 11.5px; color: var(--faint); }
+.hc-x span { flex: 1; text-align: center; font-size: 11.5px; color: var(--faint); white-space: nowrap; min-width: 0; overflow: visible; }
+.hc.dense .hc-stack { width: 76%; }
+.hc.dense .hc-stack i.end { border-radius: 2px 2px 0 0; }
 .hc-tip {
   position: absolute; bottom: calc(100% - 40px); left: calc(50% + 18px); z-index: 3; min-width: 170px; padding: 10px 12px; border-radius: 12px;
   background: var(--ink); color: #FFFFFF; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; box-shadow: var(--shadow);
@@ -108,6 +110,32 @@
 .hc-tip .tot { border-top: 1px solid rgba(255, 255, 255, .18); padding-top: 4px; margin-top: 2px; font-weight: 600; }
 .hc-tip .dot { width: 8px; height: 8px; border-radius: 2px; box-shadow: 0 0 0 2px var(--ink); }
 .hc-empty { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 14px; }
+
+/* sales reports */
+.rep { display: flex; flex-direction: column; gap: 18px; }
+.rep-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; }
+.rep-bar .seg button { height: 38px; padding: 0 12px; font-size: 13.5px; }
+.rep-dates { display: flex; align-items: center; gap: 8px; }
+.rep-dates .input { width: 160px; height: 42px; }
+.rep-range { font-size: 14px; font-weight: 500; }
+.rep-exports { display: flex; gap: 8px; margin-left: auto; }
+.rep-loading { min-height: 320px; display: grid; place-items: center; }
+.rep-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+.rep-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.rep-line { display: flex; justify-content: space-between; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--line-3); font-size: 14.5px; }
+.rep-line.minus { color: var(--muted); }
+.rep-line.tot { font-weight: 700; background: var(--soft-3); border-top: 1px solid var(--line); }
+.rep-line:last-of-type { border-bottom: 0; }
+.rep-note { padding: 12px 18px 14px; border-top: 1px solid var(--line); }
+.rep-cat { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 10px; border-bottom: 1px solid var(--line-3); }
+.rep-cat:last-child { border-bottom: 0; }
+.rep-cat b { font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.rep-cat .kv span { font-size: 13.5px; flex: none; }
+.rep-item { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(120px, 1.2fr) 90px 120px 70px; gap: 12px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--line-3); font-size: 14.5px; }
+.rep-item.head { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding-top: 12px; padding-bottom: 10px; border-bottom-color: var(--line); }
+.rep-item b { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.rep-item .n { text-align: right; }
+.rep-more { display: flex; justify-content: center; padding: 8px; }
 
 /* live orders */
 .ord { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -291,6 +319,7 @@
 
 /* laptops */
 @media (max-width: 1280px) {
+  .rep-grid { grid-template-columns: minmax(0, 1fr); }
   .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .staff-row { grid-template-columns: minmax(180px, 1.4fr) minmax(120px, 1fr) minmax(0, 1.6fr) 90px; }
   .staff-row > :nth-child(4) { display: none; }
@@ -317,6 +346,8 @@
 }
 /* tablets in portrait: one column at a time */
 @media (max-width: 900px) {
+  .rep-item { grid-template-columns: minmax(0, 1.6fr) 70px 100px; }
+  .rep-item > :nth-child(2), .rep-item > :nth-child(5) { display: none; }
   .ord { grid-template-columns: minmax(0, 1fr); }
   .ord-list { position: static; max-height: none; }
   .ord.has-sel .ord-list, .ord-none { display: none; }
