@@ -1,0 +1,31 @@
+{
+  "name": "au-village-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/index.js",
+    "test": "DATABASE_URL=${DATABASE_URL:-postgres://postgres@127.0.0.1:5433/av_test} vitest run",
+    "create-manager": "tsx src/cli/create-manager.ts",
+    "seed-demo": "tsx src/cli/seed-demo.ts",
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
+  }
+}
