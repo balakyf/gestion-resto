@@ -68,6 +68,19 @@ Open `https://YOUR-DOMAIN/manager` and sign in with the manager account, then fi
    Close every other Chrome window before using the shortcut, or the options are ignored. Without `--kiosk-printing` the print dialog appears: pick the thermal printer, set margins to "None" and print.
 3. The ticket prints by itself after each payment, "Réimprimer" prints a copy, and closing the till prints the Z report.
 
+### Backup kitchen and bar tickets
+
+If a kitchen or bar screen fails during service, its tickets can come out on paper:
+
+- on the kitchen or bar screen itself (if a ticket printer is plugged in): « Bons papier » → turn on « Imprimer chaque nouveau bon », or print one ticket with the printer button on its card;
+- at the cashier: « Bons de secours » → pick Cuisine or Bar → turn it on. Each new ticket for that station then prints at the cashier's printer.
+
+The same `--kiosk-printing` shortcut makes them print without a dialog.
+
+### QR codes on the tables (menu QR)
+
+In the back-office, page **Salle** → **QR codes**: print one code per table (« Tout imprimer » or one at a time) and put each on its table. Customers scan it to read the menu, order, call a waiter or ask for the bill; a waiter confirms each order on the tablet before it goes to the kitchen and the bar. Each code only works for its own table. A table that is deleted and created again keeps the same code.
+
 Each service: the cashier opens the till with the float ("Ouvrir la caisse"), and at the end counts the drawer note by note in "Clôturer la caisse". The gap is shown to the manager on the dashboard.
 
 ## 6. Backups
