@@ -31,10 +31,11 @@ describe('snapshot and changesets', () => {
   });
 
   it('[RF 1] a write based on a stale revision is refused with 409 and nothing is lost', async () => {
-    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
-    const ok = await post(app, kitchen, cs({ 'order:E1': order([line({ status: 'prep' })]) }, { 'order:E1': 1 }));
+    const l = line();
+    await post(app, waiter, cs({ 'order:E1': order([l]) }, { 'order:E1': null }));
+    const ok = await post(app, kitchen, cs({ 'order:E1': order([{ ...l, status: 'prep' }]) }, { 'order:E1': 1 }));
     expect(ok.statusCode).toBe(200);
-    const stale = await post(app, waiter, cs({ 'order:E1': order([line(), line()]) }, { 'order:E1': 1 }));
+    const stale = await post(app, waiter, cs({ 'order:E1': order([l, line()]) }, { 'order:E1': 1 }));
     expect(stale.statusCode).toBe(409);
     expect(stale.json().conflict).toEqual(['order:E1']);
     const s = await state(app, waiter);
@@ -59,16 +60,16 @@ describe('snapshot and changesets', () => {
   });
 
   it('a waiter cannot change the menu', async () => {
-    const r = await post(app, waiter, cs({ carte: { cats: [], items: [] } }, { carte: null }));
+    const r = await post(app, waiter, cs({ carte: { cats: [], items: [] } }, { carte: 1 }));
     expect(r.statusCode).toBe(403);
   });
 
   it('the manager can save the menu, floor and settings', async () => {
-    const r = await post(app, manager, cs({ carte: { cats: [{ id: 'plats', name: 'Plats', dest: 'cuisine' }], items: [] }, floor: { zones: [], tables: [] }, settings: { name: 'Au Village' } }, { carte: null, floor: null, settings: null }));
+    const r = await post(app, manager, cs({ carte: { cats: [{ id: 'plats', name: 'Plats', dest: 'cuisine' }], items: [] }, floor: { zones: [], tables: [] }, settings: { name: 'Au Village' } }, { carte: 1, floor: null, settings: null }));
     expect(r.statusCode).toBe(200);
     const s = await state(app, waiter);
     expect(s.data.carte.cats[0].id).toBe('plats');
-    expect(s.data.carteRev).toBe(1);
+    expect(s.data.carteRev).toBe(2);
     expect(s.data.settings.name).toBe('Au Village');
   });
 
@@ -100,8 +101,9 @@ describe('snapshot and changesets', () => {
   });
 
   it('a discount needs a manager password when the waiter or cashier sets it', async () => {
-    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
-    const withDisc = order([line()], { discount: { label: '10 %', amount: 750, reason: 'Fidélité', by: 'x' } });
+    const l = line();
+    await post(app, waiter, cs({ 'order:E1': order([l]) }, { 'order:E1': null }));
+    const withDisc = order([l], { discount: { label: '10 %', amount: 750, reason: 'Fidélité', by: 'x' } });
     const no = await post(app, waiter, cs({ 'order:E1': withDisc }, { 'order:E1': 1 }));
     expect(no.statusCode).toBe(403);
     expect(no.json().error).toBe('Mot de passe du manager requis');

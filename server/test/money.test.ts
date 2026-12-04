@@ -8,7 +8,7 @@ const bill = (src: string, recv: number, o: Record<string, unknown> = {}) => ({ 
 describe('payments and till shift', () => {
   let app: FastifyInstance, waiter: string, cashier: string, manager: string;
   const openShift = (float = 20000) => post(app, cashier, cs({ shift: { closed: false, float } }, { shift: null }));
-  const sendE1 = () => post(app, waiter, cs({ 'order:E1': order([line({ qty: 1, unit: 7500 }), line({ id: 'pils', name: 'Pils', qty: 2, unit: 1000, dest: 'bar' }), line({ qty: 1, unit: 4000, status: 'cancelled' })], { bill: { mode: 'print', at: 1 } }) }, { 'order:E1': null }));
+  const sendE1 = () => post(app, manager, cs({ 'order:E1': order([line({ qty: 1, unit: 7500 }), line({ id: 'pils', name: 'Pils', qty: 2, unit: 1000, dest: 'bar' }), line({ qty: 1, unit: 4000, status: 'cancelled' })], { bill: { mode: 'print', at: 1 } }) }, { 'order:E1': null }));
   const pay = (recv: number, extra: Record<string, unknown> = {}, who = cashier) => { const b = bill('E1', recv, extra); return post(app, who, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': 1 }, { del: ['order:E1'] })).then(r => ({ r, b })); };
 
   beforeEach(async () => {
@@ -66,7 +66,7 @@ describe('payments and till shift', () => {
   it('tickets are numbered in order', async () => {
     await openShift();
     const first = (await pay(9500)).r.json();
-    await post(app, waiter, cs({ 'order:E1': order([line({ qty: 1, unit: 1000 })]) }, { 'order:E1': null }));
+    await post(app, waiter, cs({ 'order:E1': order([line({ id: 'pils', name: 'Pils', qty: 1, unit: 1000, dest: 'bar' })]) }, { 'order:E1': null }));
     const b = bill('E1', 1000);
     const second = (await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': 1 }, { del: ['order:E1'] }))).json();
     expect(Object.values(first.assigned)[0]).toMatchObject({ ticket: 1 });
@@ -137,7 +137,7 @@ describe('payments and till shift', () => {
   it('closing the till computes expected cash without cancelled tickets, and the gap', async () => {
     await openShift(20000);
     await pay(10000);
-    await post(app, waiter, cs({ 'order:E1': order([line({ qty: 1, unit: 3000 })]) }, { 'order:E1': null }));
+    await post(app, waiter, cs({ 'order:E1': order([line({ id: 'riz', name: 'Riz gras', qty: 1, unit: 3000 })]) }, { 'order:E1': null }));
     const b2 = bill('E1', 3000);
     await post(app, cashier, cs({ ['paid:' + b2.id]: b2 }, { ['paid:' + b2.id]: null, 'order:E1': 1 }, { del: ['order:E1'] }));
     await post(app, manager, cs({ ['paid:' + b2.id]: { ...b2, status: 'cancelled', cancelReason: 'Test' } }, { ['paid:' + b2.id]: 1 }));

@@ -4,7 +4,21 @@ export async function resetDb(): Promise<void> {
   await migrate();
   await pool.query(`TRUNCATE staff, sessions, entities, payments, shifts, activity_log, applied_changesets RESTART IDENTITY CASCADE`);
   await pool.query(`ALTER SEQUENCE ticket_seq RESTART WITH 1`);
+  await pool.query(`INSERT INTO entities(key, value, rev, updated_by) VALUES ('carte', $1, 1, 'test')`, [JSON.stringify(TEST_CARTE)]);
 }
+
+/** a small menu: line() defaults (poulet, Entier · Attiéké, 7500) and Pils (bar) are valid against it */
+export const TEST_CARTE = {
+  cats: [{ id: 'grillades', name: 'Grillades', dest: 'cuisine' }, { id: 'bieres', name: 'Bières', dest: 'bar' }, { id: 'plats', name: 'Plats', dest: 'cuisine' }],
+  items: [
+    { id: 'poulet', cat: 'grillades', name: 'Poulet braisé', price: 4000, groups: [
+      { label: 'Portion', req: true, variant: true, choices: [['Demi', 4000], ['Entier', 7500]] },
+      { label: 'Accompagnement', req: true, choices: [['Attiéké', 0], ['Alloco', 0]] },
+      { label: 'Suppléments', multi: true, choices: [['+ Alloco', 1000], ['+ Œuf', 300]] }] },
+    { id: 'pils', cat: 'bieres', name: 'Pils', price: 600, groups: [{ label: 'Taille', req: true, variant: true, choices: [['Grand 65 cl', 1000], ['Moyen 50 cl', 800], ['Petit 33 cl', 600]] }] },
+    { id: 'riz', cat: 'plats', name: 'Riz gras', price: 3000, groups: [] },
+  ],
+};
 
 import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
