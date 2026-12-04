@@ -7,9 +7,10 @@ import { toast } from '../../lib/toast';
 import { ago, fmt, hm, money, plural } from '../../lib/format';
 import { vatOf } from '../../lib/money';
 import { billLabel, printReceipt, printZ, receipt, subTotal } from '../../lib/print';
-import { allBills, billOf, totalOf, type Bill, type CashSheet } from './bills';
+import { allBills, billOf, movesSum, tillMoves, totalOf, type Bill, type CashSheet } from './bills';
 import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
+import { MoveCancelSheet, MovesSheet } from './Moves';
 import './cashier.css';
 
 const MODE: Record<string, string> = { print: 'imprimée', tablet: 'montrée sur tablette', counter: 'au comptoir' };
@@ -34,7 +35,9 @@ export default function Cashier() {
   const cur = bills.find(b => b.id === sel) || null;
   const shift = st.shift, open = !!(shift && !shift.closed);
   const cashIn = paid.filter(b => b.status === 'paid').reduce((a, b) => a + totalOf(b), 0);
-  const expected = (open ? shift!.float : 0) + cashIn;
+  const moves = useMemo(() => tillMoves(st), [st]);
+  const mv = movesSum(moves);
+  const expected = open ? shift!.float + cashIn + mv.in - mv.out : 0;
   const withWaiters = pend.filter(b => b.w).reduce((a, b) => a + totalOf(b), 0);
   const settings = st.settings || {};
   const person = refs.person;
@@ -118,6 +121,10 @@ export default function Cashier() {
           <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
         </div>
         <div className="grow" />
+        {open && (
+          <Btn variant="outline" size="md" icon="swap_vert" className="cash-shift-btn" onClick={() => setSheet({ k: 'moves' })}
+            title="Retraits et apports"><span className="lbl">Retrait / apport</span></Btn>
+        )}
         <Btn variant={open ? 'outline' : 'primary'} size="md" icon={open ? 'lock_clock' : 'lock_open'} className="cash-shift-btn"
           onClick={() => setSheet(open ? { k: 'close' } : { k: 'open' })}><span className="lbl">{open ? 'Clôturer la caisse' : 'Ouvrir la caisse'}</span></Btn>
         <div className="cash-me">
@@ -201,10 +208,17 @@ export default function Cashier() {
       })()}
       {sheet?.k === 'open' && <OpenSheet onClose={() => setSheet(null)} onOpened={() => { setSheet(null); select(null); setTab('pending'); }} />}
       {sheet?.k === 'close' && open && (
-        <CloseSheet shift={shift!} expected={expected} pending={pend.filter(b => b.w)} onClose={() => setSheet(null)}
+        <CloseSheet shift={shift!} expected={expected} cashIn={cashIn} movesIn={mv.in} movesOut={mv.out} pending={pend.filter(b => b.w)} onClose={() => setSheet(null)}
           onClosed={(counted, exp) => setSheet({ k: 'closed', counted, exp })}
-          onZ={z => printZ(z, settings, paid.filter(b => b.status === 'paid').length, paid.filter(b => b.status === 'cancelled').length)} />
+          onZ={z => printZ(z, settings, paid.filter(b => b.status === 'paid').length, paid.filter(b => b.status === 'cancelled').length, moves)} />
       )}
+      {sheet?.k === 'moves' && open && (
+        <MovesSheet moves={moves} expected={expected} settings={settings} initial={sheet.kind} onClose={() => setSheet(null)} onCancel={id => setSheet({ k: 'moveCancel', id })} />
+      )}
+      {sheet?.k === 'moveCancel' && (() => {
+        const m = moves.find(x => x.id === sheet.id);
+        return m && m.status === 'ok' ? <MoveCancelSheet m={m} onClose={() => setSheet({ k: 'moves' })} /> : null;
+      })()}
       {sheet?.k === 'closed' && <ClosedSheet counted={sheet.counted} exp={sheet.exp} closedAt={shift?.closedAt} onClose={() => setSheet(null)} onReopen={() => setSheet({ k: 'open' })} />}
     </div>
   );

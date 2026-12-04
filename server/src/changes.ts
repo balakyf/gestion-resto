@@ -3,21 +3,14 @@ import { pool, tx, type Client } from './db.js';
 import { requireUser, verifyCredentials, LockedError, type User } from './auth.js';
 import { ruleFor } from './rules/index.js';
 import { HttpError, type Changeset, type Ctx, type Current } from './rules/types.js';
-
-export type Applied = { set: Record<string, { value: unknown; rev: number }>; del: string[] };
-type Listener = (a: Applied) => void;
-const listeners: Listener[] = [];
-export const onApplied = (fn: Listener) => { listeners.push(fn); };
+import { listeners, type Applied } from './applied.js';
+export { onApplied, announce, type Applied } from './applied.js';
+export { currentShiftId } from './till.js';
+import { currentShiftId } from './till.js';
 
 async function loadEntity(c: Client, key: string): Promise<Current> {
   const r = await c.query('SELECT value, rev FROM entities WHERE key = $1 FOR UPDATE', [key]);
   return r.rows[0] ? { value: r.rows[0].value, rev: r.rows[0].rev } : undefined;
-}
-
-/** the open till; `lock` holds it until the transaction ends, so a till close waits for (or is waited on by) a payment */
-export async function currentShiftId(c: Client | typeof pool, lock = false): Promise<number | null> {
-  const r = await c.query(`SELECT id FROM shifts WHERE closed_at IS NULL LIMIT 1${lock ? ' FOR SHARE' : ''}`);
-  return r.rows[0]?.id ?? null;
 }
 
 function normalise(body: any): Changeset {

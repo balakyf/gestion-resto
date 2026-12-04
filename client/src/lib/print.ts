@@ -2,7 +2,7 @@
 import { fmt, hm } from './format';
 import { vatOf } from './money';
 import { toast } from './toast';
-import type { Discount, Settings, Shift } from './types';
+import type { CashMove, Discount, Settings, Shift } from './types';
 
 export interface ReceiptBill {
   src: string; w: string | null; lines: { name: string; qty: number; detail: string; unit: number }[];
@@ -59,12 +59,21 @@ export function printReceipt(r: Receipt, copy = false): void {
   printHtml(h);
 }
 
-export function printZ(z: Shift, st: Settings, nPaid: number, nCancelled: number): void {
+const MOVE_LABEL: Record<string, string> = { marche: 'Marché', banque: 'Banque', depense: 'Dépense', autre: 'Autre', monnaie: 'Monnaie', retour: 'Reste du marché' };
+
+export function printZ(z: Shift, st: Settings, nPaid: number, nCancelled: number, moves: CashMove[] = []): void {
   const F = (n: number) => fmt(n) + ' F', d = new Date(z.closedAt || Date.now()), gap = z.gap || 0;
   let h = '<div class="c big">' + esc((st.name || 'Au Village').toUpperCase()) + '</div><div class="c b">CLÔTURE DE CAISSE</div><hr>';
   h += row('Ouverte', (z.openedAt ? hm(z.openedAt) : '') + ' · ' + (z.openedBy || '')) + row('Clôturée', d.toLocaleDateString('fr-FR') + ' ' + hm(d) + ' · ' + (z.closedBy || '')) + '<hr>';
-  h += row('Tickets encaissés', String(nPaid)) + row('Tickets annulés', String(nCancelled)) + row('Fond de caisse', F(z.float)) + row('Encaissements espèces', F((z.expected || 0) - z.float));
+  h += row('Tickets encaissés', String(nPaid)) + row('Tickets annulés', String(nCancelled)) + row('Fond de caisse', F(z.float));
+  const ok = moves.filter(m => m.status === 'ok'), mIn = z.movesIn ?? ok.filter(m => m.kind === 'in').reduce((a, m) => a + m.amount, 0), mOut = z.movesOut ?? ok.filter(m => m.kind === 'out').reduce((a, m) => a + m.amount, 0);
+  h += row('Encaissements espèces', F(z.cashSales ?? (z.expected || 0) - z.float - mIn + mOut));
+  if (mIn) h += row('Apports', '+' + F(mIn));
+  if (mOut) h += row('Retraits', '−' + F(mOut));
   h += row('Attendu', F(z.expected || 0), 'b') + row('Compté', F(z.counted || 0), 'b') + row('Écart', (gap > 0 ? '+' : gap < 0 ? '−' : '') + F(Math.abs(gap)), 'b big');
+  if (ok.length) {
+    h += '<hr><div class="b">Retraits et apports</div>' + ok.map(m => row(hm(m.at || 0) + ' ' + (MOVE_LABEL[m.reason] || m.reason) + (m.label ? ' · ' + m.label : '') + ' · ' + (m.who || ''), (m.kind === 'out' ? '−' : '+') + fmt(m.amount))).join('');
+  }
   if (z.countedDetail?.length) {
     h += '<hr>' + z.countedDetail.filter(x => x.n).map(x => row(x.n + ' × ' + fmt(x.value) + ' (' + x.kind.toLowerCase() + ')', fmt(x.n * x.value))).join('');
   }

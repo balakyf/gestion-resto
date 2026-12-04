@@ -217,8 +217,29 @@ try {
     await caisse.waitForSelector('text=Table E2-R2', { timeout: 3000 });
     check(true, 'the cashier sees it waiting to be paid again');
 
+    // a withdrawal for the market (a slip is printed to sign) and change brought from the bank
+    const printedBefore = await caisse.evaluate(() => window.__printed);
+    await caisse.getByRole('button', { name: /Retrait \/ apport/ }).click();
+    await caisse.locator('.sheet .chip', { hasText: 'Achat au marché' }).click();
+    await caisse.fill('input[placeholder="0 F"]', '5000');
+    await caisse.fill('input[placeholder^="ex. Tomates"]', 'Tomates, piment');
+    await caisse.getByRole('button', { name: /Enregistrer le retrait/ }).click();
+    const m1 = await waitFor(async () => (await srv()).moves.find(m => m.kind === 'out'), 5000, 'withdrawal saved');
+    check(m1.amount === 5000 && m1.reason === 'marche' && m1.label === 'Tomates, piment' && m1.who === 'Akossiwa M.', 'a 5 000 F market withdrawal is recorded, signed by Akossiwa M.');
+    await waitFor(() => caisse.evaluate(n => window.__printed === n + 1, printedBefore), 3000, 'slip printed');
+    check((await caisse.textContent('#av-print')).includes('BON DE SORTIE DE CAISSE'), 'a withdrawal slip is printed');
+    await caisse.getByRole('tab', { name: 'Apport' }).click();
+    await caisse.locator('.sheet .chip', { hasText: 'Appoint de monnaie' }).click();
+    await caisse.fill('input[placeholder="0 F"]', '1000');
+    await caisse.getByRole('button', { name: /Enregistrer l’apport/ }).click();
+    await waitFor(async () => (await srv()).moves.some(m => m.kind === 'in' && m.amount === 1000), 5000, 'deposit saved');
+    await caisse.waitForSelector('.cash-move.in', { timeout: 3000 });
+    if (process.env.SHOTS) await caisse.screenshot({ path: process.env.SHOTS + '/caisse-moves.png' });
+    check(await caisse.locator('.cash-move', { hasText: 'Tomates, piment' }).isVisible(), 'the moves of the till are listed');
+    await caisse.keyboard.press('Escape');
+
     // close with an exact count
-    const expected = 20000 + total1;
+    const expected = 20000 + total1 - 5000 + 1000;
     check((await caisse.textContent('header')).includes(fmt(expected) + ' F'), `the header expects ${fmt(expected)} F in the drawer`);
     await caisse.getByRole('button', { name: /Clôturer la caisse/ }).click();
     const denoms = [10000, 5000, 2000, 1000, 500, 500, 250, 200, 100, 50, 25];
@@ -229,6 +250,9 @@ try {
     await caisse.getByRole('button', { name: /Clôturer et imprimer le rapport/ }).click();
     const z = await waitFor(async () => { const x = (await srv()).shift; return x && x.closed && x; }, 5000, 'till closed');
     check(z.expected === expected && z.counted === expected && z.gap === 0, 'the till closes with gap 0');
+    check(z.movesOut === 5000 && z.movesIn === 1000 && z.cashSales === total1, 'the closing keeps cash sales, deposits and withdrawals apart');
+    const zp = await waitFor(async () => { const t = await caisse.textContent('#av-print'); return t.includes('CLÔTURE') && t; }, 3000, 'Z printed');
+    check(zp.includes('Retraits') && zp.includes('Apports') && zp.includes('Tomates, piment'), 'the Z report lists the withdrawals and deposits');
     await caisse.waitForSelector('text=Caisse clôturée', { timeout: 3000 });
     check(await caisse.isVisible('text=Caisse fermée'), 'the header says the till is closed');
     check(caisse.errors.length === 0, 'no console errors on the cashier (' + caisse.errors.slice(0, 3).join(' | ') + ')');

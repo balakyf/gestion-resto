@@ -1,6 +1,6 @@
 // Bills as the cashier sees them: waiting (from an order whose bill was asked) or paid on this till.
 import { subTotal } from '../../lib/print';
-import type { Discount, Order, PaidLine, State } from '../../lib/types';
+import type { CashMove, Discount, Order, PaidLine, State } from '../../lib/types';
 
 export interface Bill {
   id: string; src: string; zone: string; w: string | null; g: number; at: number; mode: string; outdated: number;
@@ -11,7 +11,8 @@ export interface Bill {
 
 export type CashSheet =
   | { k: 'receipt'; id: string; reprint?: boolean } | { k: 'discount' } | { k: 'cancel'; id: string }
-  | { k: 'open' } | { k: 'close' } | { k: 'closed'; counted: number; exp: number };
+  | { k: 'open' } | { k: 'close' } | { k: 'closed'; counted: number; exp: number }
+  | { k: 'moves'; kind?: 'out' | 'in' } | { k: 'moveCancel'; id: string };
 
 export const totalOf = (b: Bill): number =>
   b.status !== 'pending' && Number.isFinite(b.total) ? b.total! : Math.max(0, subTotal(b) - (b.discount ? b.discount.amount : 0));
@@ -38,3 +39,24 @@ export function allBills(st: State, zoneOf: (tid: string) => string): Bill[] {
 }
 
 export const DENOMS: [number, string][] = [[10000, 'Billet'], [5000, 'Billet'], [2000, 'Billet'], [1000, 'Billet'], [500, 'Billet'], [500, 'Pièce'], [250, 'Pièce'], [200, 'Pièce'], [100, 'Pièce'], [50, 'Pièce'], [25, 'Pièce']];
+
+// ---- cash moves: money taken out of the drawer or put in while the till is open ----
+
+export const MOVE_REASONS: Record<'out' | 'in', [string, string][]> = {
+  out: [['marche', 'Achat au marché'], ['banque', 'Dépôt à la banque'], ['depense', 'Dépense'], ['autre', 'Autre sortie']],
+  in: [['monnaie', 'Appoint de monnaie'], ['retour', 'Reste du marché'], ['autre', 'Autre apport']],
+};
+/** reasons that need a few words to make sense on the report */
+export const MOVE_NEEDS_LABEL = ['depense', 'autre'];
+export const moveReason = (m: Pick<CashMove, 'kind' | 'reason'>): string => (MOVE_REASONS[m.kind] || []).find(([k]) => k === m.reason)?.[1] || m.reason;
+export const moveTitle = (m: CashMove): string => moveReason(m) + (m.label ? ' · ' + m.label : '');
+
+/** the moves of the open (or last) till; one still being sent has no till yet */
+export const tillMoves = (st: State): CashMove[] =>
+  (st.moves || []).filter(m => !st.shift || m.shiftId == null || m.shiftId === st.shift.id).sort((a, b) => (a.at || 0) - (b.at || 0));
+
+export function movesSum(ms: CashMove[]): { in: number; out: number } {
+  let i = 0, o = 0;
+  for (const m of ms) if (m.status === 'ok') { if (m.kind === 'in') i += m.amount; else o += m.amount; }
+  return { in: i, out: o };
+}
