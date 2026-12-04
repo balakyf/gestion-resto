@@ -45,7 +45,7 @@ export function SoldOutSheet({ dest, onClose }: { dest: Dest; onClose: () => voi
                 const out = !!st.menu[i.id]?.out;
                 return (
                   <button key={i.id} type="button" className={cx('kds-so-item', out && 'out')} onClick={() => toggle(i.id, i.name)} aria-pressed={out}>
-                    <span className="grow ellipsis">{i.name}</span>
+                    <span className="grow kds-so-name">{i.name}</span>
                     <span className="kds-so-state"><Icon name={out ? 'block' : 'check_circle'} />{out ? 'Épuisé' : 'En vente'}</span>
                   </button>
                 );

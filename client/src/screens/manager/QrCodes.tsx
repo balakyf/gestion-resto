@@ -31,7 +31,7 @@ export function QrCodesSheet({ name, onClose }: { name: string; onClose: () => v
   const print = (list: Link[]) => printHtml(list.map((l, i) => '<div' + (i < list.length - 1 ? ' class="pb"' : '') + '>' + card(l) + '</div>').join(''));
   return (
     <Sheet title="QR codes des tables" sub="À poser sur chaque table. Le client scanne le code avec son téléphone : il voit la carte, commande, appelle un serveur ou demande l’addition. Un serveur confirme chaque commande."
-      onClose={onClose} width="xwide" foot={<><Btn variant="soft" size="lg" onClick={onClose}>Fermer</Btn><Btn variant="primary" size="lg" icon="print" disabled={!links?.length} onClick={() => links && print(links)}>Tout imprimer</Btn></>}>
+      onClose={onClose} width="xwide" foot={<><Btn variant="soft" size="lg" onClick={onClose}>Fermer</Btn>{links && links.length > 0 && <Btn variant="primary" size="lg" icon="print" onClick={() => print(links)}>Tout imprimer</Btn>}</>}>
       {err && <Empty icon="error" title="QR codes indisponibles">{err}</Empty>}
       {!err && !links && <div className="loading" style={{ minHeight: 200 }}><div className="spinner" /></div>}
       {links && !links.length && <Empty icon="table_restaurant" title="Aucune table">Ajoutez des tables : chacune reçoit son QR code.</Empty>}

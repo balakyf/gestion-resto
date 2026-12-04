@@ -200,7 +200,8 @@
 .kds-so-search { width: 220px; }
 .kds-so-cat { display: flex; flex-direction: column; gap: 8px; }
 .kds-so-cat h3 { font-size: 15px; font-weight: 600; color: var(--muted); }
-.kds-so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.kds-so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.kds-so-name { line-height: 1.25; }
 .kds-so-item {
   min-height: 56px; padding: 8px 12px 8px 16px; border: 1.5px solid var(--line-2); border-radius: 14px; background: var(--surface); cursor: pointer;
   display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; text-align: left;
