@@ -56,7 +56,7 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
     if (p && p.status !== 'draft') {
       if (FIXED.some(f => !same(p[f], l[f]))) forbid();
       if (l.status !== p.status) {
-        if (p.status === 'cancelled') forbid();
+        if (p.status === 'cancelled' || l.status === 'draft') forbid();
         if (l.status === 'cancelled' && !canCancel) forbid();
       }
       continue;
@@ -87,6 +87,8 @@ export const orderRule: Rule = {
     }
     if (!after || typeof after !== 'object' || !Array.isArray(after.lines)) throw new HttpError(400, 'Commande invalide');
     if (after.fee !== undefined && after.fee !== null && !isInt(after.fee, 0)) bad('Frais de livraison invalides');
+    const uids = after.lines.map((l: Line) => String(l?.uid));
+    if (new Set(uids).size !== uids.length) bad('Commande invalide : article en double');
     const old = before?.value;
     const mgr = await managerOf(ctx);
     if (!mgr) {

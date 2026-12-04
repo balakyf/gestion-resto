@@ -77,7 +77,9 @@ export const paidRule: Rule = {
     }
     if (!has(ctx.user, 'caisse', 'admin')) throw new HttpError(403, 'Seule la caisse peut encaisser');
     if (after.onTab) throw new HttpError(400, 'Les ardoises ne sont pas encore disponibles');
-    const shiftId = await currentShiftId(ctx.c);
+    const twice = Object.keys(ctx.cs.set).filter(k => k.startsWith('paid:') && !ctx.current[k] && (ctx.cs.set[k] as any)?.src === after.src);
+    if (twice.length > 1) throw new HttpError(400, 'Une addition ne s’encaisse qu’une fois');
+    const shiftId = await currentShiftId(ctx.c, true);
     if (!shiftId) throw new HttpError(400, 'Ouvrez la caisse avant d’encaisser');
     const okey = 'order:' + String(after.src || '');
     const order = ctx.current[okey];

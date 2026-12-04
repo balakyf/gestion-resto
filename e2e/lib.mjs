@@ -41,6 +41,7 @@ export async function startServer() {
 export async function stopServer() {
   if (!proc) return;
   const p = proc; proc = null;
+  if (p.exitCode !== null || p.signalCode !== null) return; // it already stopped (crashed)
   const done = new Promise(r => p.on('exit', r));
   p.kill('SIGTERM');
   await done;

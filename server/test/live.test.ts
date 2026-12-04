@@ -83,6 +83,22 @@ describe('live updates', () => {
     alive.ws.close();
   });
 
+  it('a screen whose account is suspended is disconnected at the next ping', async () => {
+    await app.close();
+    process.env.LIVE_PING_MS = '150';
+    app = await buildApp();
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const u = `ws://127.0.0.1:${(app.server.address() as { port: number }).port}/api/live`;
+    delete process.env.LIVE_PING_MS;
+    const a = await open(u, waiter);
+    await pool.query(`UPDATE staff SET status = 'suspended' WHERE id = 'kossi'`);
+    expect(await a.closed).toBe(4401);
+  });
+
+  it('an idle database connection that breaks does not stop the server', () => {
+    expect(pool.listenerCount('error')).toBeGreaterThan(0);
+  });
+
   it('a socket without a session is closed with 4401', async () => {
     const c = await open(url);
     expect(await c.closed).toBe(4401);
