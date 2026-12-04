@@ -29,3 +29,22 @@ export async function login(app: FastifyInstance, user: string, password = 'secr
   const c = r.cookies.find(c => c.name === 'av_session');
   return 'av_session=' + c!.value;
 }
+
+let csN = 0;
+export function cs(set: Record<string, unknown> = {}, base: Record<string, number | null> = {}, extra: Record<string, unknown> = {}) {
+  csN += 1;
+  return { id: 'cs-' + Date.now() + '-' + csN, base, set, del: [], events: [], ...extra };
+}
+
+export async function post(app: FastifyInstance, cookie: string, body: unknown) {
+  return app.inject({ method: 'POST', url: '/api/changes', headers: { cookie }, payload: body as object });
+}
+
+export async function state(app: FastifyInstance, cookie: string) {
+  const r = await app.inject({ method: 'GET', url: '/api/state', headers: { cookie } });
+  if (r.statusCode !== 200) throw new Error('state ' + r.statusCode + ' ' + r.body);
+  return r.json();
+}
+
+export const line = (o: Partial<Record<string, unknown>> = {}) => ({ uid: 'u' + Math.random().toString(36).slice(2, 8), id: 'poulet', name: 'Poulet braisé', qty: 1, status: 'sent', detail: 'Entier · Attiéké', unit: 7500, note: '', dest: 'cuisine', round: 'r1', sentAt: Date.now(), ...o });
+export const order = (lines: unknown[], o: Partial<Record<string, unknown>> = {}) => ({ w: 'kossi', g: 2, at: Date.now(), ready: false, bill: null, lines, ...o });

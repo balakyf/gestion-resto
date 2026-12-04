@@ -1,0 +1,125 @@
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { pool } from '../src/db.js';
+import { resetDb, appForTest, mkStaff, login, cs, post, state, line, order, ALL_ACCESS, ALL_PERMS } from './helpers.js';
+
+describe('snapshot and changesets', () => {
+  let app: FastifyInstance, waiter: string, kitchen: string, manager: string;
+  beforeEach(async () => {
+    await resetDb();
+    app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    await mkStaff('ama', ['cuisine']);
+    await mkStaff('selom', ALL_ACCESS, ALL_PERMS);
+    waiter = await login(app, 'kossi'); kitchen = await login(app, 'ama'); manager = await login(app, 'selom');
+  });
+  afterAll(async () => { await pool.end(); });
+
+  it('state requires a session', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/state' });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('a new order is stored with rev 1 and appears in the snapshot keyed by table', async () => {
+    const r = await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    expect(r.statusCode).toBe(200);
+    expect(r.json().revs['order:E1']).toBe(1);
+    const s = await state(app, kitchen);
+    expect(s.data.orders.E1.lines).toHaveLength(1);
+    expect(s.revs['order:E1']).toBe(1);
+    expect(s.me.id).toBe('ama');
+  });
+
+  it('[RF 1] a write based on a stale revision is refused with 409 and nothing is lost', async () => {
+    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    const ok = await post(app, kitchen, cs({ 'order:E1': order([line({ status: 'prep' })]) }, { 'order:E1': 1 }));
+    expect(ok.statusCode).toBe(200);
+    const stale = await post(app, waiter, cs({ 'order:E1': order([line(), line()]) }, { 'order:E1': 1 }));
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json().conflict).toEqual(['order:E1']);
+    const s = await state(app, waiter);
+    expect(s.data.orders.E1.lines[0].status).toBe('prep');
+    expect(s.revs['order:E1']).toBe(2);
+  });
+
+  it('[RF 1] creating an order that already exists is a conflict', async () => {
+    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    const r = await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    expect(r.statusCode).toBe(409);
+  });
+
+  it('[RF 2] the same changeset sent twice is applied once and answered the same', async () => {
+    const body = cs({ 'order:E1': order([line()]) }, { 'order:E1': null });
+    const a = await post(app, waiter, body);
+    const b = await post(app, waiter, body);
+    expect(b.statusCode).toBe(200);
+    expect(b.json()).toEqual(a.json());
+    const s = await state(app, waiter);
+    expect(s.revs['order:E1']).toBe(1);
+  });
+
+  it('a waiter cannot change the menu', async () => {
+    const r = await post(app, waiter, cs({ carte: { cats: [], items: [] } }, { carte: null }));
+    expect(r.statusCode).toBe(403);
+  });
+
+  it('the manager can save the menu, floor and settings', async () => {
+    const r = await post(app, manager, cs({ carte: { cats: [{ id: 'plats', name: 'Plats', dest: 'cuisine' }], items: [] }, floor: { zones: [], tables: [] }, settings: { name: 'Au Village' } }, { carte: null, floor: null, settings: null }));
+    expect(r.statusCode).toBe(200);
+    const s = await state(app, waiter);
+    expect(s.data.carte.cats[0].id).toBe('plats');
+    expect(s.data.carteRev).toBe(1);
+    expect(s.data.settings.name).toBe('Au Village');
+  });
+
+  it('a waiter cannot delete an order once a line was sent', async () => {
+    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    const r = await post(app, waiter, cs({}, { 'order:E1': 1 }, { del: ['order:E1'] }));
+    expect(r.statusCode).toBe(403);
+  });
+
+  it('a waiter can delete an order that only has drafts', async () => {
+    await post(app, waiter, cs({ 'order:E1': order([line({ status: 'draft' })]) }, { 'order:E1': null }));
+    const r = await post(app, waiter, cs({}, { 'order:E1': 1 }, { del: ['order:E1'] }));
+    expect(r.statusCode).toBe(200);
+    expect((await state(app, waiter)).data.orders.E1).toBeUndefined();
+  });
+
+  it('the kitchen can mark an item sold out; the waiter cannot', async () => {
+    const r = await post(app, kitchen, cs({ 'soldout:poulet': { out: true, at: 1, by: 'Ama', station: 'cuisine', name: 'Poulet braisé' } }, { 'soldout:poulet': null }));
+    expect(r.statusCode).toBe(200);
+    expect((await state(app, waiter)).data.menu.poulet.out).toBe(true);
+    const w = await post(app, waiter, cs({}, { 'soldout:poulet': 1 }, { del: ['soldout:poulet'] }));
+    expect(w.statusCode).toBe(403);
+  });
+
+  it('alerts are writable by anyone and listed in the inbox', async () => {
+    const r = await post(app, kitchen, cs({ 'alert:u1': { id: 'u1', kind: 'unavail', table: 'E1', status: 'new' } }, { 'alert:u1': null }));
+    expect(r.statusCode).toBe(200);
+    expect((await state(app, waiter)).data.inbox).toEqual([{ id: 'u1', kind: 'unavail', table: 'E1', status: 'new' }]);
+  });
+
+  it('a discount needs a manager password when the waiter or cashier sets it', async () => {
+    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));
+    const withDisc = order([line()], { discount: { label: '10 %', amount: 750, reason: 'Fidélité', by: 'x' } });
+    const no = await post(app, waiter, cs({ 'order:E1': withDisc }, { 'order:E1': 1 }));
+    expect(no.statusCode).toBe(403);
+    expect(no.json().error).toBe('Mot de passe du manager requis');
+    const bad = await post(app, waiter, cs({ 'order:E1': withDisc }, { 'order:E1': 1 }, { auth: { user: 'selom', password: 'wrong' } }));
+    expect(bad.statusCode).toBe(403);
+    const ok = await post(app, waiter, cs({ 'order:E1': withDisc }, { 'order:E1': 1 }, { auth: { user: 'selom', password: 'secret123' } }));
+    expect(ok.statusCode).toBe(200);
+    expect((await state(app, waiter)).data.orders.E1.discount.by).toBe('Selom T.');
+  });
+
+  it('events are logged under the signed-in user, not the name the screen sent', async () => {
+    await post(app, waiter, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }, { events: [{ kind: 'send', text: 'Commande envoyée · Table E1', who: 'Quelqu’un', tid: 'E1' }] }));
+    const s = await state(app, manager);
+    expect(s.data.log.at(-1)).toMatchObject({ kind: 'send', text: 'Commande envoyée · Table E1', who: 'Kossi T.', tid: 'E1' });
+  });
+
+  it('unknown keys are refused', async () => {
+    const r = await post(app, manager, cs({ 'stock': {} }, { stock: null }));
+    expect(r.statusCode).toBe(400);
+  });
+});

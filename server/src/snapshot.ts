@@ -1,0 +1,33 @@
+import type { FastifyInstance } from 'fastify';
+import { pool } from './db.js';
+import { requireUser, type User } from './auth.js';
+
+export type Section = (user: User, revs: Record<string, number>, data: Record<string, any>) => Promise<void>;
+const sections: Section[] = [];
+export const addSection = (s: Section) => { sections.push(s); };
+
+export async function buildSnapshot(user: User) {
+  const revs: Record<string, number> = {};
+  const data: Record<string, any> = { orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] }, settings: {}, staff: [], paid: [], shift: null, log: [] };
+  const r = await pool.query(`SELECT key, value, rev FROM entities WHERE key NOT LIKE 'alert:%' OR updated_at > now() - interval '18 hours' ORDER BY updated_at, key`);
+  for (const { key, value, rev } of r.rows) {
+    revs[key] = rev;
+    const [kind, id] = key.includes(':') ? [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)] : [key, ''];
+    if (kind === 'order') data.orders[id] = value;
+    else if (kind === 'alert') data.inbox.push(value);
+    else if (kind === 'soldout') data.menu[id] = value;
+    else if (kind === 'carte') { data.carte = value; data.carteRev = rev; }
+    else if (kind === 'floor') data.floor = value;
+    else if (kind === 'settings') data.settings = value;
+  }
+  for (const s of sections) await s(user, revs, data);
+  const shift = await pool.query('SELECT id FROM shifts ORDER BY id DESC LIMIT 1');
+  const sid = shift.rows[0]?.id ?? null;
+  const log = await pool.query(`SELECT extract(epoch from at)*1000 AS at, who, kind, text, tid FROM activity_log WHERE ${sid ? 'shift_id = $1 OR at > now() - interval \'18 hours\'' : 'at > now() - interval \'18 hours\''} ORDER BY id DESC LIMIT 300`, sid ? [sid] : []);
+  data.log = log.rows.reverse().map(x => ({ at: Number(x.at), who: x.who, kind: x.kind, text: x.text, ...(x.tid ? { tid: x.tid } : {}) }));
+  return { me: user, revs, data };
+}
+
+export function snapshotRoutes(app: FastifyInstance): void {
+  app.get('/api/state', { preHandler: requireUser }, async req => buildSnapshot(req.user!));
+}
