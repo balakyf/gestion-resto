@@ -211,6 +211,11 @@ try {
     check(c2.cancelledBy === 'Sélom A.' && c2.cancelReason === 'Erreur de table', 'the manager cancels ticket n° 2 with a reason');
     await caisse.waitForSelector('text=Ticket annulé', { timeout: 3000 });
     check(true, 'the cancelled ticket shows as cancelled');
+    const back2 = await waitFor(async () => (await srv()).orders['E2-R2'], 5000, 'bill back to pending');
+    check(back2.bill && !back2.w && back2.lines.every(l => l.status === 'served') && billOf(back2) === p2.total, 'the cancelled ticket’s bill is back to pay, as E2-R2, for the same ' + fmt(p2.total) + ' F');
+    await caisse.getByRole('button', { name: /À encaisser/ }).first().click();
+    await caisse.waitForSelector('text=Table E2-R2', { timeout: 3000 });
+    check(true, 'the cashier sees it waiting to be paid again');
 
     // close with an exact count
     const expected = 20000 + total1;
@@ -326,6 +331,21 @@ try {
     await waitFor(async () => (await srv()).orders.E5.w === 'afi', 5000, 'reassigned');
     await other.waitForSelector('text=vous est confiée', { timeout: 4000 });
     check(true, 'the order is handed to Afi and her tablet is told');
+
+    // a discount shows on the back-office and on the waiter's bill, not only at the cashier
+    const e5o = (await srv()).orders.E5, e5sub = e5o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled').reduce((a, l) => a + l.qty * l.unit, 0);
+    const e5disc = Math.round(e5sub / 10), e5tot = e5sub - e5disc;
+    await mgr.evaluate(d => window.AVBus.update(sh => { sh.orders.E5.discount = { label: '10 %', amount: d, reason: 'Fidélité', by: 'x' }; }), e5disc);
+    await waitFor(async () => !!(await srv()).orders.E5.discount, 5000, 'discount saved');
+    await mgr.getByRole('button', { name: /^E5/ }).first().click();
+    check((await mgr.textContent('main')).includes(fmt(e5tot) + ' F'), `the back-office shows E5 at ${fmt(e5tot)} F after the discount`);
+    await waitFor(() => other.evaluate(() => !!(window.AVBus.read().orders.E5 || {}).discount), 3000, 'tablet has discount');
+    await other.getByText('E5', { exact: true }).first().click();
+    await other.waitForSelector('text=Table E5', { timeout: 5000 });
+    await other.getByRole('button', { name: /Addition/ }).first().click();
+    await other.waitForSelector('text=Addition · Table E5', { timeout: 3000 });
+    check((await other.textContent('body')).includes(fmt(e5tot) + ' F'), `the waiter’s bill shows ${fmt(e5tot)} F after the discount`);
+    await other.keyboard.press('Escape');
 
     // establishment details used on receipts
     await mgr.getByRole('button', { name: /Établissement/ }).click();

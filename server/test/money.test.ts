@@ -132,6 +132,18 @@ describe('payments and till shift', () => {
     expect(s.data.paid[0]).toMatchObject({ status: 'cancelled', cancelReason: 'Erreur', cancelledBy: 'Selom T.' });
   });
 
+  it('cancelling a ticket with the manager’s password can put its bill back to pay in the same change', async () => {
+    await openShift();
+    const { b } = await pay(10000);
+    const key = 'paid:' + b.id;
+    const back = order([line({ uid: 'E1-R1-0', status: 'served' }), line({ uid: 'E1-R1-1', id: 'pils', name: 'Pils', qty: 2, unit: 1000, dest: 'bar', status: 'served' })], { w: null, bill: { mode: 'print', at: 1, reopened: 1 } });
+    const body = (auth?: unknown) => cs({ [key]: { ...b, status: 'cancelled', cancelReason: 'Erreur' }, 'order:E1-R1': back }, { [key]: 1, 'order:E1-R1': null }, auth ? { auth } : {});
+    expect((await post(app, cashier, body())).statusCode).toBe(403);
+    expect((await post(app, cashier, body({ user: 'selom', password: 'secret123' }))).statusCode).toBe(200);
+    const s = await state(app, cashier);
+    expect(s.data.orders['E1-R1'].lines.map((l: any) => l.status)).toEqual(['served', 'served']);
+  });
+
   it('opening and closing the till return the server values in assigned', async () => {
     const r = await openShift(15000);
     expect(r.json().assigned.shift).toMatchObject({ closed: false, float: 15000, openedBy: 'Akossiwa T.' });

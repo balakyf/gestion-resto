@@ -50,10 +50,13 @@ window.AV = (function () {
   // waiters shown on the tablet and in the cashier: everyone who can use the tablet
   const staff = team.filter(m => (m.access || []).includes('tablette'));
   const fl = layout(d.floor);
+  // what the customer pays for an order: lines sent, delivery fee, minus the discount (same rule as the server)
+  const discountOf = o => (o && o.discount && o.discount.amount) || 0;
+  const billTotal = o => !o ? 0 : Math.max(0, (o.lines || []).filter(l => l.status !== 'draft' && l.status !== 'cancelled').reduce((a, l) => a + l.qty * l.unit, 0) + (o.fee || 0) - discountOf(o));
 
   return {
     staff, team, zones: fl.zones, tables: fl.tables, cats, items, allItems, notes, roles, access, perms, short, ini, layout,
-    byId, destByCat, initial: {}, resa: {},
+    byId, destByCat, initial: {}, resa: {}, billTotal, discountOf,
     history: () => [], todayClosed: () => [], schedule: () => ({ week: [], next: [] }),
     locs: [{ id: 'mag', name: 'Magasin' }, { id: 'bar', name: 'Bar' }, { id: 'cui', name: 'Cuisine' }], stockCats: [], suppliers: [],
     stockSeed: () => [], carteSeed: () => JSON.parse(JSON.stringify(carte)),

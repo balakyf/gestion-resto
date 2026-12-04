@@ -582,7 +582,11 @@ class Component extends DCLogic {
     window.AVBus.update(sh => {
       const t = (sh.paid || []).find(x => x.id === b.id); if (!t || t.status === 'cancelled') return;
       t.status = 'cancelled'; t.cancelReason = reason;
-      return { kind: 'cancel', tid: b.src, text: 'Ticket n° ' + b.ticket + ' annulé · ' + this.label(b) + ' · ' + this.fmt(this.total(b)) + ' F · ' + reason };
+      // the bill goes back to pay, under the table's name and the cancelled ticket's number
+      const rid = b.src + '-R' + b.ticket, now = Date.now(), ls = t.lines || [], fee = ls.find(l => l.id === 'fee');
+      if (!sh.orders[rid]) sh.orders[rid] = { w: null, g: b.g || 1, at: now, ready: false, bill: { mode: 'print', at: now, reopened: b.ticket }, discount: t.discount || null, fee: fee ? fee.unit : 0,
+        lines: ls.filter(l => l.id !== 'fee').map((l, i) => ({ uid: rid + '-' + i, id: l.id || '', name: l.name, qty: l.qty, status: 'served', detail: l.detail || '', unit: l.unit, note: '', dest: l.dest || 'cuisine', round: 'r' + now, sentAt: now })) };
+      return { kind: 'cancel', tid: b.src, text: 'Ticket n° ' + b.ticket + ' annulé · ' + this.label(b) + ' · ' + this.fmt(this.total(b)) + ' F · ' + reason + ' · addition remise à encaisser' };
     }, Object.assign({ onDone: () => this.showToast('Ticket n° ' + b.ticket + ' annulé') }, mgr ? {} : { auth: { user, password: sd.pass } }));
     this.setState({ sheet: null, sd: null });
   }

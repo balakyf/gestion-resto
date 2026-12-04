@@ -668,7 +668,7 @@ class Component extends DCLogic {
   zoneOf(tid) { const AV = window.AV, t = AV.tables.find(x => x.id === tid), z = t && AV.zones.find(z => z.id === t.zone); return z ? z.name : ''; }
   destOf(it) { const c = window.AV.cats.find(c => c.id === it.cat); return c ? c.dest : 'cuisine'; }
   otitle(tid, o) { return o && o.kind === 'take' ? 'À emporter ' + tid : o && o.kind === 'deliv' ? 'Livraison ' + tid : 'Table ' + tid; }
-  otot(o) { return o.lines.reduce((a, l) => a + (l.status === 'cancelled' || l.status === 'draft' ? 0 : l.qty * l.unit), 0) + (o.fee || 0); }
+  otot(o) { return window.AV.billTotal(o); }
   setOs(p) { this.setState(s => ({ os: Object.assign({}, s.os, p) })); }
   liveApprovals() {
     const sh = this.state.shared, out = []; if (!sh) return out;

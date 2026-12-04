@@ -7,7 +7,12 @@ import { liveRoutes } from './live.js';
 import { webRoutes } from './web.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: process.env.NODE_ENV === 'production', trustProxy: true });
+  // the menu travels as one record with its photos (about 30 KB each), hence the 20 MB limit
+  const app = Fastify({ logger: process.env.NODE_ENV === 'production', trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
+  app.setErrorHandler((err: { statusCode?: number }, _req, reply) => {
+    if (err.statusCode === 413) return reply.code(413).send({ error: 'Envoi trop volumineux : retirez ou réduisez des photos.' });
+    return reply.send(err);
+  });
   await app.register(cookie);
   authRoutes(app);
   changeRoutes(app);

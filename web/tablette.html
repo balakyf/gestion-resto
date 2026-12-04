@@ -970,7 +970,7 @@ class Component extends DCLogic {
   fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
   hm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   ago(t) { const m = Math.max(0, Math.round((this.state.now - t) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
-  total(o) { return o.lines.reduce((s, l) => s + (l.status === 'cancelled' ? 0 : l.qty * l.unit), 0) + (o.fee || 0); }
+  total(o) { return Math.max(0, o.lines.reduce((s, l) => s + (l.status === 'cancelled' ? 0 : l.qty * l.unit), 0) + (o.fee || 0) - window.AV.discountOf(o)); }
   title(id) { const o = this.state.orders[id]; return o && o.kind ? (o.kind === 'take' ? 'À emporter ' : 'Livraison ') + id : 'Table ' + id; }
   person(id) { const AV = window.AV, list = this.state.staff || []; return list.find(p => p.id === id) || AV.staff.find(p => p.id === id) || AV.staff[0]; }
   zoneName(tid) { const AV = window.AV, t = AV.tables.find(x => x.id === tid), z = t && AV.zones.find(z => z.id === t.zone); return z ? z.name : ''; }
@@ -1267,7 +1267,7 @@ class Component extends DCLogic {
       if (o) {
         const nD = o.lines.filter(l => l.status === 'draft').reduce((a, l) => a + l.qty, 0);
         const pend = o.lines.filter(l => l.status === 'sent' || l.status === 'prep').length;
-        const bl = o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled'), tot = bl.reduce((a, l) => a + l.qty * l.unit, 0), n = bl.reduce((a, l) => a + l.qty, 0);
+        const bl = o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled'), tot = window.AV.billTotal(o), n = bl.reduce((a, l) => a + l.qty, 0);
         Object.assign(v, { bTitle: 'Addition · ' + this.title(s.tableId), bTotal: F(tot) + ' F', bCount: n + (n > 1 ? ' articles' : ' article') + ' · ' + o.g + (o.g > 1 ? ' couverts' : ' couvert'),
           bBlocked: nD > 0, bBlockText: nD + (nD > 1 ? ' articles ne sont pas encore envoyés.' : ' article n’est pas encore envoyé.') + ' Envoyez-les ou retirez-les avant de demander l’addition.',
           bHasPend: pend > 0 && !nD, bPendText: pend + (pend > 1 ? ' articles sont' : ' article est') + ' encore en préparation. Ils figurent déjà sur l’addition.',
@@ -1277,10 +1277,11 @@ class Component extends DCLogic {
     if (s.screen === 'billView') {
       const o = s.orders[s.tableId];
       if (o) {
-        const p = this.person(o.w), lines = o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled'), tot = lines.reduce((a, l) => a + l.qty * l.unit, 0);
+        const p = this.person(o.w), lines = o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled'), tot = window.AV.billTotal(o);
+        const extra = (o.fee ? [{ qty: '1', name: 'Frais de livraison', detail: '', hasDetail: false, total: F(o.fee) }] : []).concat(o.discount ? [{ qty: '', name: 'Remise ' + (o.discount.label || ''), detail: o.discount.reason || '', hasDetail: !!o.discount.reason, total: '−' + F(o.discount.amount) }] : []);
         Object.assign(v, { bvTable: this.title(s.tableId) + (o.kind ? '' : ' · ' + this.zoneName(s.tableId)), bvMeta: o.g + (o.g > 1 ? ' couverts' : ' couvert') + ' · Serveur : ' + p.short,
           bvDate: new Date(s.now).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' · ' + this.hm(s.now),
-          bvLines: lines.map(l => ({ qty: String(l.qty), name: l.name, detail: l.detail, hasDetail: !!l.detail, total: F(l.qty * l.unit) })), bvTotal: F(tot) + ' FCFA',
+          bvLines: lines.map(l => ({ qty: String(l.qty), name: l.name, detail: l.detail, hasDetail: !!l.detail, total: F(l.qty * l.unit) })).concat(extra), bvTotal: F(tot) + ' FCFA',
           bvBack: () => this.setState({ screen: 'order' }), bvDone: () => this.billDone() });
       }
     }

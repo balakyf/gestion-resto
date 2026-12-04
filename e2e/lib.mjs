@@ -87,6 +87,9 @@ export async function tabletLogin(browser, user, password = 'demo1234') {
   await page.fill('input[type="password"]', password);
   await page.click('text=Se connecter');
   await page.waitForSelector('text=Verrouiller', { timeout: 15000 });
+  // the page reloads after sign-in and shows its raw template for a moment: wait for the signed-in screen itself
+  await page.waitForFunction(() => window.AVBus && window.AVBus.me(), null, { timeout: 15000 }).catch(() => {});
+  await page.locator('text=Verrouiller').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   page.errors.length = 0;
   return page;
 }

@@ -129,6 +129,16 @@ describe('snapshot and changesets', () => {
     expect(s.data.log.at(-1)).toMatchObject({ kind: 'send', text: 'Commande envoyée · Table E1', who: 'Kossi T.', tid: 'E1' });
   });
 
+  it('a menu with many photos (a few MB) can be saved; a huge request gets a French message', async () => {
+    const photo = 'data:image/jpeg;base64,' + 'A'.repeat(40000);
+    const items = Array.from({ length: 80 }, (_, i) => ({ id: 'p' + i, cat: 'plats', name: 'Plat ' + i, price: 1000, groups: [], photo }));
+    const ok = await post(app, manager, cs({ carte: { cats: [{ id: 'plats', name: 'Plats', dest: 'cuisine' }], items } }, { carte: 1 }));
+    expect(ok.statusCode).toBe(200);
+    const huge = await post(app, manager, cs({ settings: { x: 'A'.repeat(25 * 1024 * 1024) } }, { settings: null }));
+    expect(huge.statusCode).toBe(413);
+    expect(huge.json().error).toBe('Envoi trop volumineux : retirez ou réduisez des photos.');
+  });
+
   it('unknown keys are refused', async () => {
     const r = await post(app, manager, cs({ 'stock': {} }, { stock: null }));
     expect(r.statusCode).toBe(400);
