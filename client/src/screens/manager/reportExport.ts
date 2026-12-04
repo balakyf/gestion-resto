@@ -82,7 +82,7 @@ footer { margin-top: 6mm; color: #8E918D; font-size: 8.5pt; }
 </style></head><body>
 <header><div><h1>${esc(st.name || 'Au Village')}</h1><div class="sub">${esc(ids)}</div></div>
 <div class="right"><b>Rapport des ventes</b><div class="sub">${esc(rangeLabel(r.from, r.to))}</div></div></header>
-<div class="kpis">${kpi('Chiffre d’affaires TTC', F(t.net), t.tickets + ' tickets · ' + t.covers + ' couverts')}${kpi('Marge brute', F(k.gross), pct(k.gross, t.ht) + ' du CA HT')}${kpi('Charges', F(k.charges), 'dont salaires ' + F(k.payroll))}${kpi('Résultat', (k.result < 0 ? '−' : '') + F(Math.abs(k.result)), pct(k.result, t.ht) + ' du CA HT')}</div>
+<div class="kpis">${kpi('Chiffre d’affaires TTC', F(t.net), t.tickets + ' tickets · ' + t.covers + ' couverts')}${kpi('Marge brute', (k.gross < 0 ? '−' : '') + F(Math.abs(k.gross)), pct(k.gross, t.ht) + ' du CA HT')}${kpi('Charges', F(k.charges), 'dont salaires ' + F(k.payroll))}${kpi('Résultat', (k.result < 0 ? '−' : '') + F(Math.abs(k.result)), pct(k.result, t.ht) + ' du CA HT')}</div>
 <div class="cols"><div><h2>Compte de résultat</h2><table>${rows}</table></div>
 <div><h2>Ventes par catégorie</h2><table><thead><tr><th>Catégorie</th><th>Poste</th><th class="n">Montant</th><th class="n">Part</th></tr></thead><tbody>${cats || '<tr><td colspan="4">Aucune vente</td></tr>'}</tbody></table>
 ${methods.length ? `<h2>Encaissements par mode</h2><table>${methods.map(([m, v]) => `<tr><td>${esc(METHOD_LABEL[m] || m)}</td><td class="n">${esc(F(v))}</td></tr>`).join('')}</table>` : ''}</div></div>

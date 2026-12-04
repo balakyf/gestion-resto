@@ -92,7 +92,7 @@ function ReportBody({ r, allItems, onAllItems }: { r: Report; allItems: boolean;
   const k = pnlTotals(r);
   const kpis = [
     { icon: 'payments', label: 'Chiffre d’affaires TTC', value: money(t.net), sub: plural(t.tickets, 'ticket', 'tickets') + ' · moyen ' + money(t.tickets ? t.net / t.tickets : 0) + ' · ' + plural(t.covers, 'couvert', 'couverts') },
-    { icon: 'trending_up', label: 'Marge brute', value: money(k.gross), sub: pct(k.gross, t.ht) + ' du CA HT (' + money(t.ht) + ')', tone: k.gross < 0 ? 'bad' : '' },
+    { icon: 'trending_up', label: 'Marge brute', value: (k.gross < 0 ? '−' : '') + money(Math.abs(k.gross)), sub: pct(k.gross, t.ht) + ' du CA HT (' + money(t.ht) + ')', tone: k.gross < 0 ? 'bad' : '' },
     { icon: 'receipt_long', label: 'Charges', value: money(k.charges), sub: 'dont salaires ' + money(k.payroll), tone: '' },
     { icon: 'account_balance', label: 'Résultat', value: (k.result < 0 ? '−' : '') + money(Math.abs(k.result)), sub: pct(k.result, t.ht) + ' du CA HT', tone: k.result < 0 ? 'bad' : 'ok' },
   ];
