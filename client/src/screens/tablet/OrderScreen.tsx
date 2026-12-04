@@ -30,7 +30,7 @@ export function OrderScreen({ me, tid, go }: Props) {
   const pickCat = (id: string) => { setCat(id); setQ(''); try { sessionStorage.setItem('av-cat', id); } catch { /* ignore */ } };
   const cur = refs.cats.find(c => c.id === cat) || refs.cats[0];
   const title = orderTitle(tid, o);
-  const inboxN = (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me)).length;
+  const inboxN = (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me, st.orders)).length;
 
   const drafts = o.lines.filter(l => l.status === 'draft');
   const sent = o.lines.filter(l => l.status !== 'draft');

@@ -368,3 +368,26 @@
   .pf-main { padding: 16px; }
   .pf-lines { padding-left: 18px; }
 }
+
+/* inbox kinds: QR orders, calls, bill requests */
+.inbox-row.k-qr { border-color: var(--line-2); }
+.inbox-row.k-qr .inbox-ic { color: var(--ink); }
+.inbox-row.k-call .inbox-ic { color: var(--ok-ink); }
+.inbox-row.k-bill { border-color: #D9CFF3; }
+.inbox-row.k-bill .inbox-ic { color: var(--bill-ink); }
+
+/* QR order sheet */
+.qr-lines { display: flex; flex-direction: column; gap: 6px; }
+.qr-line { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; text-align: left; }
+.qr-line b { display: block; font-size: 15.5px; }
+.qr-line small { display: block; font-size: 13px; }
+.qr-line.off b, .qr-line.off .tnum { color: var(--faint); text-decoration: line-through; }
+.qr-check { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line-2); display: grid; place-items: center; background: var(--surface); color: #FFFFFF; }
+.qr-check.on { background: var(--ok); border-color: var(--ok); }
+.qr-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--cui); }
+.qr-dot.bar { background: var(--bar); }
+.qr-warn { color: var(--bad-ink); font-weight: 600; }
+.qr-total { padding: 4px 2px; font-size: 16px; }
+.qr-note { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
+.qr-note.bad { color: var(--bad-ink); }
+.qr-free { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--soft-3); border: 1px solid var(--line); }

@@ -158,7 +158,10 @@ export interface Alert {
   station?: Dest;
   by?: string;
   doneBy?: string;
-  lines: { id: string; qty: number; name: string; detail?: string }[];
+  /** QR order: the customer's first name, and the lines the waiter left out (by position) */
+  name?: string;
+  skip?: number[];
+  lines: { id: string; qty: number; name: string; detail?: string; unit?: number; note?: string; dest?: Dest; variant?: string }[];
 }
 
 export interface SoldOut { out: boolean; at: number; by: string; station: Dest; name: string }

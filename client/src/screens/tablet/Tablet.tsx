@@ -69,7 +69,12 @@ function TabletApp({ me }: { me: string }) {
     const msgs: string[] = [];
     const seen: Record<string, string> = {};
     for (const x of a.inbox || []) seen[x.id] = x.status;
-    for (const x of b.inbox || []) if (x.status === 'new' && !seen[x.id] && alertForMe(x, me)) msgs.push(alertText(x));
+    const myShort = refs.person(me)?.short;
+    for (const x of b.inbox || []) {
+      if (x.status === 'new' && !seen[x.id] && alertForMe(x, me, b.orders)) msgs.push(alertText(x));
+      // another waiter took the free table this QR order came from
+      if (seen[x.id] === 'new' && x.kind === 'qr' && x.status === 'confirmed' && x.by && x.by !== myShort && alertForMe(x, me, a.orders)) msgs.push('Table ' + x.table + ' prise par ' + x.by);
+    }
     const title = (k: string, o?: Order) => orderTitle(k, o || b.orders[k] || a.orders[k]);
     const who = (id: string | null) => refs.person(id)?.short || 'un autre serveur';
     for (const k of Object.keys(b.orders)) {
@@ -115,8 +120,15 @@ function TabletApp({ me }: { me: string }) {
   );
 }
 
-export const alertForMe = (x: Alert, me: string): boolean => x.kind === 'unavail' && (!x.to || x.to === me);
+/** an unavailable item goes to its table's waiter; a QR order, a call or a bill request to the table's waiter,
+ *  or to every waiter while the table is free */
+export const alertForMe = (x: Alert, me: string, orders: Record<string, Order>): boolean => {
+  if (x.kind === 'unavail') return !x.to || x.to === me;
+  const o = orders[x.table];
+  return !o || !o.w || o.w === me;
+};
 export function alertText(x: Alert): string {
   if (x.kind === 'unavail') return (x.station === 'bar' ? 'Bar' : 'Cuisine') + ' : ' + x.lines.map(l => l.qty + ' × ' + l.name).join(', ') + ' indisponible · Table ' + x.table;
+  if (x.kind === 'qr') return 'Nouvelle commande QR · Table ' + x.table;
   return x.kind === 'bill' ? 'Table ' + x.table + ' demande l’addition' : 'Table ' + x.table + ' appelle un serveur';
 }

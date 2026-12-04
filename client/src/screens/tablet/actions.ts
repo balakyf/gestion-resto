@@ -117,3 +117,40 @@ export const alertDone = (id: string, by: string, tid: string) => (d: State) => 
   e.status = 'done'; e.doneBy = by;
   return { kind: 'call', tid, text: 'Client prévenu · article indisponible · Table ' + tid };
 };
+
+/** a QR order: the waiter keeps the lines that can be served (`skip` the others) and sends them to the kitchen
+ *  and the bar. On a free table, the first waiter to confirm becomes its waiter. */
+export const confirmQr = (id: string, me: string, short: string, skip: number[], g: number) => (d: State) => {
+  const e = (d.inbox || []).find(y => y.id === id);
+  if (!e || e.status !== 'new' || e.kind !== 'qr') return;
+  const cur = d.orders[e.table];
+  if (cur && cur.w && cur.w !== me) return;
+  const kept = e.lines.map((l, i) => [l, i] as const).filter(([, i]) => !skip.includes(i));
+  if (!kept.length) return;
+  const now = Date.now(), rnd = 'r' + now;
+  e.status = 'confirmed'; e.by = short; e.skip = skip.slice().sort((a, b) => a - b);
+  const o: Order = cur || { w: me, g, at: now, ready: false, bill: null, lines: [] };
+  if (!o.w) o.w = me;
+  for (const [l, i] of kept) {
+    if (o.lines.some(x => x.uid === id + '-' + i)) continue;
+    o.lines.push({ uid: id + '-' + i, id: l.id, name: l.name, qty: l.qty, status: 'sent', detail: l.detail || '', ...(l.variant !== undefined ? { variant: l.variant } : {}), unit: l.unit || 0, note: l.note || '', dest: l.dest === 'bar' ? 'bar' : 'cuisine', round: rnd, sentAt: now, qr: id });
+  }
+  if (o.bill) o.bill = { ...o.bill, outdated: (o.bill.outdated || 0) + kept.length };
+  d.orders[e.table] = o;
+  return { kind: 'qr', tid: e.table, text: (cur ? 'Commande QR confirmée et envoyée' : 'Table prise et commande QR envoyée') + ' · Table ' + e.table };
+};
+
+export const refuseQr = (id: string, short: string) => (d: State) => {
+  const e = (d.inbox || []).find(y => y.id === id);
+  if (!e || e.status !== 'new') return;
+  e.status = 'refused'; e.by = short;
+  return { kind: 'qr', tid: e.table, text: 'Commande QR refusée · Table ' + e.table };
+};
+
+/** a call or a bill request from the QR page: a waiter is on the way */
+export const inboxDone = (id: string, short: string) => (d: State) => {
+  const e = (d.inbox || []).find(y => y.id === id);
+  if (!e || e.status !== 'new') return;
+  e.status = 'done'; e.doneBy = short;
+  return { kind: 'call', tid: e.table, text: (e.kind === 'bill' ? 'Addition demandée depuis le QR' : 'Appel serveur') + ' · Table ' + e.table };
+};

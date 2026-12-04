@@ -8,7 +8,7 @@ import { billTotal, billedLines, hasVariant, unitFor } from '../../lib/money';
 import { NOTES, orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
 import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
-import { alertDone, askBill, bumpLine, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote } from './actions';
+import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote } from './actions';
 
 export function GuestsSheet({ tid, mode, me, onClose, onPicked }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void }) {
   const st = useAppState(), refs = useRefs(), store = getStore();
@@ -199,6 +199,64 @@ export function BillSheet({ tid, onClose, onPrinted, onShow }: { tid: string; on
         </button>
       </div>
       <p className="faint">Paiement en espèces. L’addition reste à votre nom jusqu’à l’encaissement en caisse.</p>
+    </Sheet>
+  );
+}
+
+/** a QR order sent from a table: the waiter checks it with the customer, leaves out what cannot be served, sends the rest */
+export function QrSheet({ id, me, onClose, onSent }: { id: string; me: string; onClose: () => void; onSent: (tid: string) => void }) {
+  const st = useAppState(), refs = useRefs(), store = getStore(), now = useNow(15000);
+  const x = (st.inbox || []).find(y => y.id === id);
+  const [skip, setSkip] = useState<Record<number, boolean>>(() => {
+    const k: Record<number, boolean> = {};
+    (x?.lines || []).forEach((l, i) => { if (st.menu[l.id]?.out) k[i] = true; });
+    return k;
+  });
+  const [g, setG] = useState(2);
+  if (!x || x.status !== 'new') return null;
+  const o = st.orders[x.table], other = !!(o && o.w && o.w !== me), free = !o;
+  const kept = x.lines.filter((_, i) => !skip[i]), n = kept.reduce((a, l) => a + l.qty, 0), ok = n > 0 && !other;
+  const short = refs.person(me)?.short || '';
+  const send = () => {
+    if (!ok) return;
+    const skipped = x.lines.map((_, i) => i).filter(i => skip[i]);
+    store.update(confirmQr(x.id, me, short, skipped, g), { onError: () => toast('Commande déjà prise par un autre serveur', true) });
+    toast((free ? 'Table ' + x.table + ' est à vous · ' : 'Table ' + x.table + ' · ') + 'commande envoyée en cuisine et au bar');
+    onSent(x.table);
+  };
+  const refuse = () => { store.update(refuseQr(x.id, short)); toast('Commande refusée · passez voir la table'); onClose(); };
+  return (
+    <Sheet title={'Commande QR · Table ' + x.table + (refs.zoneOfTable(x.table) ? ' · ' + refs.zoneOfTable(x.table) : '')}
+      sub={(x.name ? 'De ' + x.name + ' · ' : '') + 'envoyée ' + ago(x.at, now) + (o ? ' · ajoutée à la commande en cours' : '')} onClose={onClose}
+      foot={<>
+        <Btn variant="danger-outline" size="lg" icon="close" onClick={refuse}>Refuser</Btn>
+        <Btn variant={ok ? 'primary' : 'soft'} size="lg" icon="send" disabled={!ok} onClick={send}>{!n ? 'Rien à envoyer' : free ? 'Prendre la table et envoyer' : 'Confirmer et envoyer'}</Btn>
+      </>}>
+      <div className="qr-lines">
+        {x.lines.map((l, i) => {
+          const off = !!skip[i], out = !!st.menu[l.id]?.out;
+          return (
+            <button key={i} type="button" className={cx('qr-line', off && 'off')} onClick={() => setSkip(s => ({ ...s, [i]: !off }))} aria-pressed={!off}>
+              <span className={cx('qr-check', !off && 'on')}>{!off && <Icon name="check" size={18} />}</span>
+              <span className={cx('qr-dot', l.dest === 'bar' ? 'bar' : 'cui')} />
+              <span className="grow">
+                <b>{l.qty} × {l.name}</b>
+                {(l.detail || l.note) && <small className="muted">{[l.detail, l.note && '« ' + l.note + ' »'].filter(Boolean).join(' · ')}</small>}
+                {(out || off) && <small className="qr-warn">{out ? 'Épuisé · prévenez le client' : 'Retiré · ne partira pas'}</small>}
+              </span>
+              <span className="tnum">{off ? '—' : fmt(l.qty * (l.unit || 0)) + ' F'}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="kv qr-total"><b>Total envoyé</b><b className="tnum">{money(kept.reduce((a, l) => a + l.qty * (l.unit || 0), 0))}</b></div>
+      {other && <p className="qr-note bad"><Icon name="lock" size={18} />Cette table est servie par {refs.person(o!.w)?.short || 'un autre serveur'}. Seul ce serveur peut confirmer.</p>}
+      {free && (
+        <div className="qr-free">
+          <p className="qr-note"><Icon name="info" size={18} />Table libre. En acceptant, vous devenez le serveur de cette table.</p>
+          <div className="kv"><span className="muted">Couverts</span><Stepper value={g} onMinus={() => setG(Math.max(1, g - 1))} onPlus={() => setG(g + 1)} label="Couverts" /></div>
+        </div>
+      )}
     </Sheet>
   );
 }

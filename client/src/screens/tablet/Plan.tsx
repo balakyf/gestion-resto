@@ -9,10 +9,12 @@ import type { PlacedTable } from '../../lib/refs';
 import type { Alert, Order } from '../../lib/types';
 import { Avatar, Btn, Empty, Icon, cx } from '../../ui/ui';
 import { alertForMe, lock, type TabletScreen } from './Tablet';
-import { GuestsSheet, InfoSheet, NewTakeawaySheet, UnavailSheet } from './Sheets';
+import { GuestsSheet, InfoSheet, NewTakeawaySheet, QrSheet, UnavailSheet } from './Sheets';
+import { inboxDone } from './actions';
+import { toast } from '../../lib/toast';
 
 type Props = { me: string; since: number; go: (s: TabletScreen) => void };
-type Sheet = { k: 'guests'; tid: string } | { k: 'info'; tid: string } | { k: 'take' } | { k: 'unav'; id: string } | null;
+type Sheet = { k: 'guests'; tid: string } | { k: 'info'; tid: string } | { k: 'take' } | { k: 'unav'; id: string } | { k: 'qr'; id: string } | null;
 
 export function Plan({ me, since, go }: Props) {
   const st = useAppState(), refs = useRefs(), now = useNow(15000);
@@ -28,7 +30,7 @@ export function Plan({ me, since, go }: Props) {
     return { id, o, pill, rank: o.ready ? 0 : pending ? 1 : o.bill ? 3 : 2 };
   }).sort((a, b) => a.rank - b.rank || a.o.at - b.o.at), [st.orders, me]);
   const billed = mine.filter(x => x.o.bill);
-  const inbox = (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me)).sort((a, b) => a.at - b.at);
+  const inbox = (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me, st.orders)).sort((a, b) => ((a.kind === 'unavail' ? 0 : 1) - (b.kind === 'unavail' ? 0 : 1)) || a.at - b.at);
 
   const tap = (t: PlacedTable) => {
     const o = st.orders[t.id];
@@ -78,7 +80,14 @@ export function Plan({ me, since, go }: Props) {
           {inbox.length > 0 && (
             <div className="inbox">
               <span className="inbox-title"><Icon name="notifications_active" size={19} />À traiter · {inbox.length}</span>
-              {inbox.map(x => <InboxRow key={x.id} x={x} now={now} onOpen={() => setSheet({ k: 'unav', id: x.id })} />)}
+              {inbox.map(x => <InboxRow key={x.id} x={x} now={now} free={!st.orders[x.table]} onOpen={() => {
+                if (x.kind === 'unavail' || x.kind === 'qr') return setSheet({ k: x.kind === 'qr' ? 'qr' : 'unav', id: x.id });
+                // a call or a bill request: the waiter is on the way
+                getStore().update(inboxDone(x.id, p.short));
+                const o = st.orders[x.table];
+                if (x.kind === 'bill' && o && o.w === me) { toast('Table ' + x.table + ' · préparez l’addition'); go({ k: 'order', tid: x.table }); }
+                else toast('Table ' + x.table + ' · ' + p.short + ' arrive');
+              }} />)}
             </div>
           )}
           <div className="side-top">
@@ -110,20 +119,25 @@ export function Plan({ me, since, go }: Props) {
       {sheet?.k === 'guests' && <GuestsSheet tid={sheet.tid} mode="new" onClose={() => setSheet(null)} onPicked={() => { const tid = sheet.tid; setSheet(null); go({ k: 'order', tid }); }} me={me} />}
       {sheet?.k === 'info' && <InfoSheet tid={sheet.tid} onClose={() => setSheet(null)} />}
       {sheet?.k === 'take' && <NewTakeawaySheet me={me} onClose={() => setSheet(null)} onCreated={tid => { setSheet(null); go({ k: 'order', tid }); }} />}
+      {sheet?.k === 'qr' && <QrSheet id={sheet.id} me={me} onClose={() => setSheet(null)} onSent={tid => { setSheet(null); const t = refs.tables.find(x => x.id === tid); if (t) pickZone(t.zone); }} />}
       {sheet?.k === 'unav' && <UnavailSheet id={sheet.id} me={me} onClose={() => setSheet(null)} onOpen={tid => { setSheet(null); go({ k: 'order', tid }); }} />}
     </div>
   );
 }
 
-function InboxRow({ x, now, onOpen }: { x: Alert; now: number; onOpen: () => void }) {
+const KIND: Record<Alert['kind'], [string, string]> = { qr: ['qr_code_2', 'Commande QR'], call: ['front_hand', 'Appel'], bill: ['receipt_long', 'L’addition'], unavail: ['remove_shopping_cart', 'Indisponible'] };
+function InboxRow({ x, now, free, onOpen }: { x: Alert; now: number; free: boolean; onOpen: () => void }) {
+  const sub = x.kind === 'unavail' ? x.lines.map(l => l.qty + ' × ' + l.name).join(', ') + ' · ' + (x.station === 'bar' ? 'bar' : 'cuisine')
+    : x.kind === 'qr' ? plural(x.lines.reduce((a, l) => a + l.qty, 0), 'article', 'articles') + (x.name ? ' · ' + x.name : '') + (free ? ' · table libre' : '')
+    : x.kind === 'bill' ? 'Le client demande l’addition' : 'Le client appelle un serveur';
   return (
-    <div className="inbox-row">
-      <Icon name="remove_shopping_cart" className="inbox-ic" />
+    <div className={cx('inbox-row', 'k-' + x.kind)}>
+      <Icon name={KIND[x.kind][0]} className="inbox-ic" />
       <span className="grow">
-        <b>Indisponible · Table {x.table}</b>
-        <small className="ellipsis">{x.lines.map(l => l.qty + ' × ' + l.name).join(', ')} · {x.station === 'bar' ? 'bar' : 'cuisine'} · {ago(x.at, now)}</small>
+        <b>{KIND[x.kind][1]} · Table {x.table}</b>
+        <small className="ellipsis">{sub} · {ago(x.at, now)}</small>
       </span>
-      <Btn variant="primary" size="sm" onClick={onOpen}>Voir</Btn>
+      <Btn variant="primary" size="sm" onClick={onOpen}>{x.kind === 'qr' || x.kind === 'unavail' ? 'Voir' : 'J’y vais'}</Btn>
     </div>
   );
 }
