@@ -1,8 +1,10 @@
 import type { Rule } from './types.js';
 import { alertRule, soldoutRule, carteRule, floorRule, settingsRule } from './basic.js';
 import { orderRule } from './order.js';
+import { staffRule } from './staff.js';
+import { paidRule, shiftRule } from './money.js';
 
-export const rules: Rule[] = [orderRule, alertRule, soldoutRule, carteRule, floorRule, settingsRule];
+export const rules: Rule[] = [orderRule, alertRule, soldoutRule, carteRule, floorRule, settingsRule, staffRule, paidRule, shiftRule];
 
 export function ruleFor(key: string): Rule | undefined {
   return rules.find(r => (r.prefix.endsWith(':') ? key.startsWith(r.prefix) && key.length > r.prefix.length : key === r.prefix));

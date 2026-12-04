@@ -26,6 +26,8 @@ export type Ctx = {
   /** keys this changeset sets or deletes */
   touched: Set<string>;
   next: Record<string, { value: any; deleted: boolean }>;
+  /** server values of every touched key, before this changeset */
+  current: Record<string, Current>;
 };
 
 export interface Rule {

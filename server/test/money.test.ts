@@ -1,0 +1,140 @@
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { pool } from '../src/db.js';
+import { resetDb, appForTest, mkStaff, login, cs, post, state, line, order, ALL_ACCESS, ALL_PERMS } from './helpers.js';
+
+const bill = (src: string, recv: number, o: Record<string, unknown> = {}) => ({ id: src + '-p' + Math.random().toString(36).slice(2, 6), src, w: 'kossi', status: 'paid', recv, doc: 'ticket', lines: [{ name: 'faux', qty: 1, unit: 1 }], ...o });
+
+describe('payments and till shift', () => {
+  let app: FastifyInstance, waiter: string, cashier: string, manager: string;
+  const openShift = (float = 20000) => post(app, cashier, cs({ shift: { closed: false, float } }, { shift: null }));
+  const sendE1 = () => post(app, waiter, cs({ 'order:E1': order([line({ qty: 1, unit: 7500 }), line({ id: 'pils', name: 'Pils', qty: 2, unit: 1000, dest: 'bar' }), line({ qty: 1, unit: 4000, status: 'cancelled' })], { bill: { mode: 'print', at: 1 } }) }, { 'order:E1': null }));
+  const pay = (recv: number, extra: Record<string, unknown> = {}, who = cashier) => { const b = bill('E1', recv, extra); return post(app, who, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': 1 }, { del: ['order:E1'] })).then(r => ({ r, b })); };
+
+  beforeEach(async () => {
+    await resetDb();
+    app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    await mkStaff('akossiwa', ['caisse'], ['tiroir']);
+    await mkStaff('selom', ALL_ACCESS, ALL_PERMS);
+    waiter = await login(app, 'kossi'); cashier = await login(app, 'akossiwa'); manager = await login(app, 'selom');
+    await sendE1();
+  });
+  afterAll(async () => { await pool.end(); });
+
+  it('[RF 3] paying with no open till is refused', async () => {
+    const { r } = await pay(20000);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('Ouvrez la caisse avant d’encaisser');
+  });
+
+  it('[RF 3] paying with less cash than the total is refused', async () => {
+    await openShift();
+    const { r } = await pay(9000);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('Montant reçu insuffisant');
+  });
+
+  it('the server computes the total from the order, numbers the ticket and removes the order', async () => {
+    await openShift();
+    const { r, b } = await pay(10000);
+    expect(r.statusCode).toBe(200);
+    const a = r.json().assigned['paid:' + b.id];
+    expect(a).toMatchObject({ ticket: 1, total: 9500, change: 500, cashier: 'Akossiwa T.' });
+    const s = await state(app, cashier);
+    expect(s.data.orders.E1).toBeUndefined();
+    expect(s.data.paid[0]).toMatchObject({ id: b.id, ticket: 1, total: 9500, change: 500, src: 'E1' });
+    expect(s.data.paid[0].lines.map((l: any) => l.name)).toEqual(['Poulet braisé', 'Pils']);
+  });
+
+  it('the discount is subtracted from the total', async () => {
+    await openShift();
+    const disc = order([line({ qty: 1, unit: 7500 }), line({ id: 'pils', name: 'Pils', qty: 2, unit: 1000, dest: 'bar' })], { bill: { mode: 'print', at: 1 }, discount: { label: '10 %', amount: 950, reason: 'Fidélité' } });
+    expect((await post(app, manager, cs({ 'order:E1': disc }, { 'order:E1': 1 }))).statusCode).toBe(200);
+    const b = bill('E1', 9000);
+    const r = await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': 2 }, { del: ['order:E1'] }));
+    expect(r.json().assigned['paid:' + b.id].total).toBe(8550);
+  });
+
+  it('tickets are numbered in order', async () => {
+    await openShift();
+    const first = (await pay(9500)).r.json();
+    await post(app, waiter, cs({ 'order:E1': order([line({ qty: 1, unit: 1000 })]) }, { 'order:E1': null }));
+    const b = bill('E1', 1000);
+    const second = (await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': 1 }, { del: ['order:E1'] }))).json();
+    expect(Object.values(first.assigned)[0]).toMatchObject({ ticket: 1 });
+    expect(Object.values(second.assigned)[0]).toMatchObject({ ticket: 2 });
+  });
+
+  it('a payment must remove its order in the same change', async () => {
+    await openShift();
+    const b = bill('E1', 20000);
+    const r = await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null }));
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('a waiter cannot record a payment', async () => {
+    await openShift();
+    const { r } = await pay(20000, {}, waiter);
+    expect(r.statusCode).toBe(403);
+  });
+
+  it('ardoises are not available yet', async () => {
+    await openShift();
+    const { r } = await pay(0, { onTab: 'M. Lawson' });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('a paid ticket cannot be edited, only cancelled by a manager with a reason', async () => {
+    await openShift();
+    const { b } = await pay(10000);
+    const key = 'paid:' + b.id;
+    const edit = await post(app, manager, cs({ [key]: { ...b, recv: 50000 } }, { [key]: 1 }));
+    expect(edit.statusCode).toBe(403);
+    const byCashier = await post(app, cashier, cs({ [key]: { ...b, status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: 1 }));
+    expect(byCashier.statusCode).toBe(403);
+    const noReason = await post(app, manager, cs({ [key]: { ...b, status: 'cancelled' } }, { [key]: 1 }));
+    expect(noReason.statusCode).toBe(400);
+    const ok = await post(app, manager, cs({ [key]: { ...b, status: 'cancelled', cancelReason: 'Erreur de table' } }, { [key]: 1 }));
+    expect(ok.statusCode).toBe(200);
+    const s = await state(app, cashier);
+    expect(s.data.paid[0]).toMatchObject({ status: 'cancelled', cancelReason: 'Erreur de table', cancelledBy: 'Selom T.', ticket: 1, total: 9500 });
+    const del = await post(app, manager, cs({}, { [key]: 2 }, { del: [key] }));
+    expect(del.statusCode).toBe(403);
+  });
+
+  it('closing the till computes expected cash without cancelled tickets, and the gap', async () => {
+    await openShift(20000);
+    await pay(10000);
+    await post(app, waiter, cs({ 'order:E1': order([line({ qty: 1, unit: 3000 })]) }, { 'order:E1': null }));
+    const b2 = bill('E1', 3000);
+    await post(app, cashier, cs({ ['paid:' + b2.id]: b2 }, { ['paid:' + b2.id]: null, 'order:E1': 1 }, { del: ['order:E1'] }));
+    await post(app, manager, cs({ ['paid:' + b2.id]: { ...b2, status: 'cancelled', cancelReason: 'Test' } }, { ['paid:' + b2.id]: 1 }));
+    const s0 = await state(app, cashier);
+    const r = await post(app, cashier, cs({ shift: { ...s0.data.shift, closed: true, counted: 29000 } }, { shift: s0.revs.shift }));
+    expect(r.statusCode).toBe(200);
+    const s = await state(app, cashier);
+    expect(s.data.shift).toMatchObject({ closed: true, float: 20000, expected: 29500, counted: 29000, gap: -500 });
+  });
+
+  it('a second till cannot be opened while one is open', async () => {
+    await openShift();
+    const s = await state(app, cashier);
+    const r = await post(app, manager, cs({ shift: { closed: false, float: 5000 } }, { shift: s.revs.shift }));
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error).toBe('Une caisse est déjà ouverte');
+  });
+
+  it('after closing, a new till can be opened and the snapshot only lists its payments', async () => {
+    await openShift();
+    await pay(10000);
+    let s = await state(app, cashier);
+    await post(app, cashier, cs({ shift: { ...s.data.shift, closed: true, counted: 29500 } }, { shift: s.revs.shift }));
+    s = await state(app, cashier);
+    const r = await post(app, cashier, cs({ shift: { closed: false, float: 10000 } }, { shift: s.revs.shift }));
+    expect(r.statusCode).toBe(200);
+    s = await state(app, cashier);
+    expect(s.data.shift).toMatchObject({ closed: false, float: 10000 });
+    expect(s.data.paid).toEqual([]);
+  });
+});
