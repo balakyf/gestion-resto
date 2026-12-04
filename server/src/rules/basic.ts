@@ -1,4 +1,4 @@
-import { HttpError, has, type Rule } from './types.js';
+import { HttpError, has, type Ctx, type Rule } from './types.js';
 
 const forbid = () => { throw new HttpError(403, 'Action non autorisée pour ce compte'); };
 
@@ -18,6 +18,9 @@ const adminOnly = (prefix: string): Rule => ({
 });
 
 export const carteRule = adminOnly('carte');
+/** removing a table and opening an order on a table take this lock in turn, so neither can slip past the other's check */
+export const lockTables = (ctx: Ctx) => ctx.c.query(`SELECT pg_advisory_xact_lock(hashtext('av:floor-tables'))`);
+
 /** a table that still has an open order can't leave the floor plan (the client checks too, but a queued edit may replay later) */
 export const floorRule: Rule = {
   prefix: 'floor',
@@ -26,6 +29,7 @@ export const floorRule: Rule = {
     const kept = new Set<string>(((after && after.tables) || []).map((t: any) => String(t && t.id)));
     const gone: string[] = ((before && before.value && before.value.tables) || []).map((t: any) => String(t && t.id)).filter((id: string) => !kept.has(id));
     if (!gone.length) return;
+    await lockTables(ctx);
     const keys = gone.map(id => 'order:' + id);
     const r = await ctx.c.query('SELECT key FROM entities WHERE key = ANY($1)', [keys]);
     const busy = new Set<string>(r.rows.map((x: any) => x.key));
