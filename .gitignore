@@ -224,3 +224,4 @@ __marimo__/
 .superpowers/
 node_modules/
 server/dist/
+web/vendor/

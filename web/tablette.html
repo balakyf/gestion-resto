@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/app/boot.js" data-screen="tablette"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="/vendor/fonts.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E7E5E1;font-family:Geist,system-ui,sans-serif;color:#14201B;-webkit-font-smoothing:antialiased}
+a{color:#14201B}a:hover{color:#2E5C47}
+input,button,textarea{font-family:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#D6D2CA;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:nowrap;align-items:stretch">
+  <sc-if value="{{ showGuide }}" hint-placeholder-val="{{ true }}">
+    <aside style="flex:0 0 300px;max-width:100%;height:100vh;overflow-y:auto;position:sticky;top:0;padding:28px 24px;display:flex;flex-direction:column;gap:24px;font-size:13px;line-height:1.5;color:#3E4441;border-right:1px solid #DAD7D0">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font:500 11px/1 'Geist Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Tour 1 · Tablette serveur</div>
+        <div style="font-size:22px;font-weight:600;letter-spacing:-.01em;color:#14201B">Au Village</div>
+        <p style="margin:0;color:#5E625F;text-wrap:pretty">Clickable prototype of the waiter flow: sign in, pick a table, take the order, send it to kitchen and bar, ask for the bill.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Jump to</div>
+        <button onClick="{{ jLogin }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">01</span>Connexion</button>
+        <button onClick="{{ jPlan }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">02</span>Plan de salle</button>
+        <button onClick="{{ jOrder }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">03</span>Commande · Table E7</button>
+        <button onClick="{{ jOptions }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">04</span>Options d’un plat</button>
+        <button onClick="{{ jBill }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">05</span>Addition</button>
+        <button onClick="{{ jProfile }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">06</span>Profil serveur</button>
+        <button onClick="{{ jTake }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">07</span>Livraison / à emporter</button>
+        <button onClick="{{ jResa }}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#FFFFFF;border:1px solid #E1DED7;font-size:13px;cursor:pointer;text-align:left" style-hover="border-color:#14201B"><span style="font:500 11px 'Geist Mono',monospace;color:#8E918D">08</span>Réservations</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Decisions</div>
+        <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:6px;text-wrap:pretty">
+          <li>10″ landscape tablet, 1280 × 800.</li>
+          <li>Username + password; the session stays open until the waiter taps Verrouiller.</li>
+          <li><span style="color:#B04A17;font-weight:600">Orange = Cuisine</span>, <span style="color:#2457AD;font-weight:600">blue = Bar</span>. One send splits the order to both screens.</li>
+          <li>Status: Envoyé → En préparation → Prêt.</li>
+          <li>Sent items are locked. Only the manager can cancel.</li>
+          <li>A requested bill stays under the waiter’s name until the cashier records the cash.</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8E918D">Demo</div>
+        <p style="margin:0;text-wrap:pretty">Accounts: kossi.a, afi.d, komla.m, yawa.k. Any password works. Kitchen and bar answers are simulated a few seconds after you send.</p>
+        <p style="margin:0;color:#8E918D;text-wrap:pretty">Menu, prices and staff names are placeholders. Photos are stand-ins from Unsplash, by:</p>
+        <div style="display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11.5px;line-height:1.5">
+          <sc-for list="{{ credits }}" as="c" hint-placeholder-count="6"><a href="{{ c.l }}" target="_blank" rel="noopener" style="color:#5E625F;text-decoration:none" style-hover="color:#14201B;text-decoration:underline">{{ c.n }}</a></sc-for>
+        </div>
+      </div>
+    </aside>
+  </sc-if>
+  <main ref="{{ stageRef }}" style="flex:1 1 0;min-width:0;height:100vh;position:sticky;top:0;align-self:flex-start;display:flex;align-items:center;justify-content:center;padding:{{ mainPad }}">
+    <div style="position:relative;flex:none;width:{{ devW }};height:{{ devH }}">
+      <div style="position:absolute;left:0;top:0;width:1316px;height:836px;transform:{{ devT }};transform-origin:0 0;background:#1B1D1C;border-radius:44px;padding:18px;box-shadow:0 30px 60px -24px rgba(20,32,27,.45),0 0 0 1px rgba(0,0,0,.25)">
+        <div style="position:relative;width:1280px;height:800px;border-radius:26px;overflow:hidden;background:#F6F5F2">
+          <div style="position:absolute;left:0;right:0;top:0;height:28px;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:600;color:#14201B;font-variant-numeric:tabular-nums;pointer-events:none">
+            <span style="color:{{ barColor }}">{{ clock }}</span>
+            <span style="display:flex;align-items:center;gap:6px"><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:500">wifi</span><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:500">battery_5_bar</span>86 %</span>
+          </div>
+          <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+            <div style="position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 540px">
+              <div style="position:relative;overflow:hidden;padding:76px 64px 48px;display:flex;flex-direction:column;justify-content:space-between;background:#1E2A24;color:#FFFFFF">
+                <div style="position:absolute;inset:0;background-size:cover;background-position:center;background-image:{{ loginBg }}"></div>
+                <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,22,18,.6) 0%,rgba(14,22,18,.3) 42%,rgba(14,22,18,.82) 100%)"></div>
+                <div style="position:relative;display:flex;align-items:center;gap:14px">
+                  <div style="width:48px;height:48px;border-radius:14px;background:#F6F5F2;color:#14201B;display:grid;place-items:center;font-weight:700;font-size:17px;letter-spacing:.02em">AV</div>
+                  <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:600">Au Village</span><span style="font-size:14px;color:rgba(255,255,255,.82)">Restaurant · Bar · Lounge</span></div>
+                </div>
+                <div style="position:relative;display:flex;flex-direction:column;gap:10px">
+                  <span style="font-size:17px;color:rgba(255,255,255,.88);text-transform:capitalize">{{ dateLabel }}</span>
+                  <span style="font-size:120px;font-weight:600;letter-spacing:-.045em;line-height:.95;font-variant-numeric:tabular-nums">{{ clock }}</span>
+                  <span style="font-size:15px;color:rgba(255,255,255,.85)">Tablette 2 · Esplanade</span>
+                </div>
+                <span style="position:relative;font-size:14px;color:rgba(255,255,255,.8)">Mot de passe oublié ? Adressez-vous au manager.</span>
+              </div>
+              <div style="padding:76px 56px 48px;display:flex;flex-direction:column;gap:30px;background:#FFFFFF">
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:30px;font-weight:600;letter-spacing:-.015em">Connexion</span>
+                  <span style="font-size:15px;color:#5E625F">Chaque commande est enregistrée à votre nom.</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <span style="font-size:13px;font-weight:500;color:#5E625F">Récemment sur cette tablette</span>
+                  <div style="display:flex;gap:10px">
+                    <sc-for list="{{ recent }}" as="s" hint-placeholder-count="4">
+                      <button onClick="{{ s.pick }}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:14px;cursor:pointer;border:1.5px solid {{ s.border }};background:{{ s.bg }}">
+                        <span style="width:46px;height:46px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:15px;color:#14201B">{{ s.ini }}</span>
+                        <span style="font-size:13px;color:#14201B">{{ s.short }}</span>
+                      </button>
+                    </sc-for>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:16px">
+                  <label style="display:flex;flex-direction:column;gap:8px">
+                    <span style="font-size:13px;font-weight:500;color:#5E625F">Identifiant</span>
+                    <input value="{{ lu }}" onChange="{{ onLu }}" onKeyDown="{{ onKey }}" placeholder="ex. kossi.a" autocomplete="off" autocapitalize="none" spellcheck="false" style="height:58px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 18px;font-size:18px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                  </label>
+                  <label style="display:flex;flex-direction:column;gap:8px">
+                    <span style="font-size:13px;font-weight:500;color:#5E625F">Mot de passe</span>
+                    <div style="position:relative">
+                      <input ref="{{ passRef }}" type="{{ passType }}" value="{{ lp }}" onChange="{{ onLp }}" onKeyDown="{{ onKey }}" placeholder="••••••" style="width:100%;height:58px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 60px 0 18px;font-size:18px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                      <button onClick="{{ togglePass }}" type="button" style="position:absolute;right:6px;top:6px;width:46px;height:46px;border:0;border-radius:10px;background:transparent;cursor:pointer;display:grid;place-items:center;color:#5E625F"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ eye }}</span></button>
+                    </div>
+                  </label>
+                  <sc-if value="{{ hasErr }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ lerr }}</div>
+                  </sc-if>
+                  <button onClick="{{ doLogin }}" style="height:60px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;font-size:17px;font-weight:600;cursor:pointer;margin-top:4px" style-hover="background:#22352C" style-active="transform:scale(.99)">Se connecter</button>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isPlan }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;padding-top:28px;display:flex;flex-direction:column;background:#F6F5F2">
+              <header style="height:72px;flex:none;display:flex;align-items:center;gap:20px;padding:0 20px 0 24px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
+                <div style="display:flex;align-items:center;gap:12px;flex:none">
+                  <div style="width:38px;height:38px;border-radius:11px;background:#14201B;color:#F6F5F2;display:grid;place-items:center;font-weight:700;font-size:14px">AV</div>
+                  <span style="font-size:17px;font-weight:600">Au Village</span>
+                </div>
+                <div style="display:flex;gap:4px;padding:4px;border-radius:15px;background:#F0EEEA;margin-left:12px">
+                  <sc-for list="{{ zones }}" as="z" hint-placeholder-count="3">
+                    <button onClick="{{ z.onClick }}" style="height:48px;padding:0 18px;border:0;border-radius:11px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;background:{{ z.bg }};color:{{ z.color }}">{{ z.name }}<span style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:{{ z.sub }}">{{ z.count }}</span></button>
+                  </sc-for>
+                </div>
+                <div style="flex:1"></div>
+                <button onClick="{{ openProfile }}" style="display:flex;align-items:center;gap:12px;height:56px;padding:0 14px 0 7px;border:0;border-radius:28px;background:transparent;cursor:pointer;text-align:left" style-hover="background:#F0EEEA">
+                  <span style="width:42px;height:42px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:14px">{{ userIni }}</span>
+                  <span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:600">{{ userName }}</span><span style="font-size:12.5px;color:#8E918D">Mon profil · {{ userSince }}</span></span>
+                </button>
+                <button onClick="{{ lock }}" style="height:48px;padding:0 16px 0 12px;border:1.5px solid #D6D2CA;border-radius:12px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">lock</span>Verrouiller</button>
+              </header>
+              <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px">
+                <div style="padding:22px 24px 0;display:flex;flex-direction:column;min-height:0">
+                  <div style="position:relative;flex:1;border-radius:22px;background-color:#FBFAF8;background-image:radial-gradient(#DDD9D1 1px,transparent 1px);background-size:22px 22px;border:1px solid #E4E1DB">
+                    <sc-for list="{{ planTables }}" as="t" hint-placeholder-count="15">
+                      <button onClick="{{ t.onClick }}" style="position:absolute;left:{{ t.x }};top:{{ t.y }};width:{{ t.w }};height:{{ t.h }};border-radius:{{ t.radius }};background:{{ t.bg }};border:{{ t.border }};color:{{ t.color }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0;box-shadow:0 1px 2px rgba(20,32,27,.06)" style-active="transform:scale(.97)">
+                        <span style="font-size:20px;font-weight:600;letter-spacing:-.01em">{{ t.id }}</span>
+                        <span style="font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;color:{{ t.subc }}">{{ t.sub1 }}</span>
+                        <sc-if value="{{ t.hasSub2 }}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px;color:{{ t.subc }}">{{ t.sub2 }}</span></sc-if>
+                        <sc-if value="{{ t.ready }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:-10px;right:-12px;height:26px;padding:0 10px 0 7px;border-radius:13px;background:#1E8A5A;color:#FFFFFF;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:4px;box-shadow:0 0 0 3px #FBFAF8"><span style="font-family:'Material Symbols Rounded';font-size:16px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">room_service</span>Prêt</span></sc-if>
+                        <sc-if value="{{ t.other }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:-9px;left:-9px;width:30px;height:30px;border-radius:50%;background:#FFFFFF;border:1px solid #D6D2CA;color:#3E4441;font-size:11px;font-weight:600;display:grid;place-items:center">{{ t.ini }}</span></sc-if>
+                      </button>
+                    </sc-for>
+                  </div>
+                  <div style="height:54px;flex:none;display:flex;align-items:center;gap:20px;font-size:13px;color:#5E625F">
+                    <span style="display:flex;align-items:center;gap:7px"><span style="width:16px;height:16px;border-radius:5px;background:#FFFFFF;border:1.5px solid #D6D2CA"></span>Libre</span>
+                    <span style="display:flex;align-items:center;gap:7px"><span style="width:16px;height:16px;border-radius:5px;background:#14201B"></span>Mes tables</span>
+                    <span style="display:flex;align-items:center;gap:7px"><span style="width:16px;height:16px;border-radius:5px;background:#ECEAE5;border:1.5px solid #E1DED7"></span>Autre serveur</span>
+                    <span style="display:flex;align-items:center;gap:7px"><span style="width:16px;height:16px;border-radius:5px;background:#6B4BC4"></span>Addition demandée</span>
+                    <span style="display:flex;align-items:center;gap:7px"><span style="width:16px;height:16px;border-radius:5px;background:#FFFFFF;border:1.5px dashed #8E918D"></span>Réservée</span>
+                    <span style="display:flex;align-items:center;gap:7px"><span style="height:18px;padding:0 7px;border-radius:9px;background:#1E8A5A;color:#FFFFFF;font-size:11px;font-weight:600;display:flex;align-items:center">Prêt</span>À servir</span>
+                  </div>
+                </div>
+                <aside style="background:#FFFFFF;border-left:1px solid #E4E1DB;display:flex;flex-direction:column;min-height:0">
+                  <sc-if value="{{ hasInbox }}" hint-placeholder-val="{{ false }}">
+                    <div style="padding:14px 16px;border-bottom:1px solid #E4E1DB;background:#FFF8EA;display:flex;flex-direction:column;gap:8px">
+                      <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#8A5A00"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">notifications_active</span>À traiter · {{ inboxCount }}</span>
+                      <sc-for list="{{ inboxRows }}" as="x" hint-placeholder-count="2">
+                        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#FFFFFF;border:1px solid #F0D9A8">
+                          <span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#8A5A00">{{ x.icon }}</span>
+                          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:14px;font-weight:600">{{ x.title }}</span><span style="font-size:12px;color:#5E625F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.sub }}</span></span>
+                          <button onClick="{{ x.onClick }}" style="height:38px;padding:0 12px;border:0;border-radius:10px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:13px;font-weight:600">{{ x.btn }}</button>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px;border-bottom:1px solid #E4E1DB">
+                    <button onClick="{{ newTake }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">takeout_dining</span>À emporter</button>
+                    <button onClick="{{ newDeliv }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">two_wheeler</span>Livraison</button>
+                    <button onClick="{{ openResa }}" style="height:66px;border:1.5px solid #E4E1DB;border-radius:14px;background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">event_available</span>Réservations</button>
+                  </div>
+                  <div style="padding:18px 20px 16px;border-bottom:1px solid #E4E1DB;display:flex;flex-direction:column;gap:6px">
+                    <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#5E625F"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">payments</span>À remettre à la caisse</span>
+                    <span style="font-size:32px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ cashDue }}</span>
+                    <span style="font-size:13px;color:#8E918D">{{ cashNote }}</span>
+                  </div>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;padding:18px 20px 8px">
+                    <span style="font-size:15px;font-weight:600">Mes tables</span>
+                    <span style="font-size:13px;color:#8E918D;font-variant-numeric:tabular-nums">{{ myCount }}</span>
+                  </div>
+                  <div style="flex:1;min-height:0;overflow-y:auto">
+                    <sc-for list="{{ myTables }}" as="m" hint-placeholder-count="4">
+                      <button onClick="{{ m.onClick }}" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 20px;border:0;border-bottom:1px solid #F0EEEA;background:#FFFFFF;cursor:pointer;text-align:left" style-hover="background:#FAF9F7">
+                        <span style="min-width:52px;height:52px;padding:0 6px;flex:none;border-radius:14px;background:#14201B;color:#FFFFFF;display:grid;place-items:center;font-size:15px;font-weight:600">{{ m.label }}</span>
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+                          <span style="font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">{{ m.amount }}</span>
+                          <span style="font-size:13px;color:#5E625F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.zone }} · {{ m.meta }}</span>
+                        </span>
+                        <span style="flex:none;height:28px;padding:0 10px;border-radius:14px;font-size:12.5px;font-weight:600;display:flex;align-items:center;background:{{ m.pillBg }};color:{{ m.pillColor }}">{{ m.pill }}</span>
+                      </button>
+                    </sc-for>
+                    <sc-if value="{{ noMine }}" hint-placeholder-val="{{ false }}">
+                      <p style="margin:0;padding:12px 20px;font-size:14px;color:#8E918D">Touchez une table libre pour commencer.</p>
+                    </sc-if>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isOrder }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;padding-top:28px;display:flex;flex-direction:column;background:#F6F5F2">
+              <header style="height:72px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px 0 14px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
+                <button onClick="{{ back }}" style="height:48px;padding:0 14px 0 10px;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500" style-hover="background:#E8E5DF"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">arrow_back</span>Plan<sc-if value="{{ hasInbox }}" hint-placeholder-val="{{ false }}"><span style="min-width:22px;height:22px;padding:0 6px;margin-left:2px;border-radius:11px;background:#C93B33;color:#FFFFFF;font-size:12px;font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums">{{ inboxCount }}</span></sc-if></button>
+                <div style="display:flex;flex-direction:column;gap:2px;margin-left:4px">
+                  <span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ tblTitle }}</span>
+                  <span style="font-size:13px;color:#5E625F">{{ tblMeta }}</span>
+                </div>
+                <sc-if value="{{ isTableOrder }}" hint-placeholder-val="{{ true }}"><button onClick="{{ editGuests }}" style="height:44px;padding:0 14px 0 10px;border:1.5px solid #E4E1DB;border-radius:22px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500;margin-left:8px" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">group</span>{{ guestsLabel }}</button></sc-if>
+                <div style="flex:1"></div>
+                <button onClick="{{ askBill }}" style="height:48px;padding:0 18px 0 14px;border:1.5px solid #6B4BC4;border-radius:12px;background:#FFFFFF;color:#5A3BAF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600" style-hover="background:#F6F3FD"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">receipt_long</span>Addition</button>
+              </header>
+              <div style="flex:1;min-height:0;display:grid;grid-template-columns:212px minmax(0,1fr) 392px">
+                <nav style="padding:16px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;border-right:1px solid #E4E1DB">
+                  <div style="position:relative;margin-bottom:10px">
+                    <span style="position:absolute;left:12px;top:13px;font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#8E918D;pointer-events:none">search</span>
+                    <input value="{{ q }}" onChange="{{ onQ }}" placeholder="Rechercher" style="width:100%;height:48px;border-radius:12px;border:1.5px solid #E4E1DB;padding:0 12px 0 40px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                  </div>
+                  <span style="display:flex;align-items:center;gap:7px;padding:6px 10px 4px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#B04A17"><span style="width:8px;height:8px;border-radius:50%;background:#D2622C"></span>Cuisine</span>
+                  <sc-for list="{{ catsCuisine }}" as="c" hint-placeholder-count="5">
+                    <button onClick="{{ c.onClick }}" style="height:46px;flex:none;padding:0 12px;border:0;border-radius:12px;cursor:pointer;text-align:left;font-size:15px;display:flex;align-items:center;justify-content:space-between;background:{{ c.bg }};color:{{ c.color }};font-weight:{{ c.weight }}">{{ c.name }}<span style="font-size:12.5px;font-variant-numeric:tabular-nums;color:{{ c.color }}">{{ c.n }}</span></button>
+                  </sc-for>
+                  <span style="display:flex;align-items:center;gap:7px;padding:16px 10px 4px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#2457AD"><span style="width:8px;height:8px;border-radius:50%;background:#2C67C9"></span>Bar</span>
+                  <sc-for list="{{ catsBar }}" as="c" hint-placeholder-count="5">
+                    <button onClick="{{ c.onClick }}" style="height:46px;flex:none;padding:0 12px;border:0;border-radius:12px;cursor:pointer;text-align:left;font-size:15px;display:flex;align-items:center;justify-content:space-between;background:{{ c.bg }};color:{{ c.color }};font-weight:{{ c.weight }}">{{ c.name }}<span style="font-size:12.5px;font-variant-numeric:tabular-nums;color:{{ c.color }}">{{ c.n }}</span></button>
+                  </sc-for>
+                </nav>
+                <section style="min-width:0;display:flex;flex-direction:column;min-height:0">
+                  <div style="flex:none;display:flex;align-items:center;gap:12px;padding:18px 20px 14px">
+                    <span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ gridTitle }}</span>
+                    <sc-if value="{{ hasDestPill }}" hint-placeholder-val="{{ true }}">
+                      <span style="height:28px;padding:0 10px 0 8px;border-radius:14px;display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;background:{{ destBg }};color:{{ destColor }}"><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ destIcon }}</span>{{ destLabel }}</span>
+                    </sc-if>
+                  </div>
+                  <div style="flex:1;min-height:0;overflow-y:auto;padding:0 20px 20px">
+                    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+                      <sc-for list="{{ gridItems }}" as="it" hint-placeholder-count="6">
+                        <button onClick="{{ it.onClick }}" style="position:relative;display:flex;flex-direction:column;padding:0;border:1px solid #E4E1DB;border-radius:16px;background:#FFFFFF;cursor:pointer;text-align:left;overflow:hidden;box-shadow:0 1px 2px rgba(20,32,27,.04);opacity:{{ it.op }}" style-hover="border-color:#C9C5BC" style-active="transform:scale(.98)">
+                          <sc-if value="{{ photoTiles }}" hint-placeholder-val="{{ true }}">
+                            <sc-if value="{{ it.hasImg }}" hint-placeholder-val="{{ false }}"><span style="display:block;height:108px;background-color:#F0EEEA;background-size:cover;background-position:center;background-image:{{ it.bg }}"></span></sc-if>
+                            <sc-if value="{{ it.noImg }}" hint-placeholder-val="{{ true }}"><span style="height:108px;display:grid;place-items:center;font:500 11px 'Geist Mono',monospace;letter-spacing:.04em;background:{{ it.ph }};color:{{ it.phInk }}">photo</span></sc-if>
+                          </sc-if>
+                          <span style="display:flex;flex-direction:column;gap:8px;padding:11px 12px 12px;flex:1;justify-content:space-between;min-height:84px">
+                            <span style="font-size:15px;font-weight:600;line-height:1.25;text-wrap:pretty">{{ it.name }}</span>
+                            <span style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                              <span style="font-size:14px;color:#3E4441;font-variant-numeric:tabular-nums">{{ it.price }}</span>
+                              <sc-if value="{{ it.hasOpts }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:3px;font-size:12px;color:#5E625F"><span style="font-family:'Material Symbols Rounded';font-size:16px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">tune</span>Options</span></sc-if>
+                            </span>
+                          </span>
+                          <sc-if value="{{ it.isOut }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:8px;left:8px;height:28px;padding:0 10px 0 7px;border-radius:14px;background:#B3342D;color:#FFFFFF;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:4px"><span style="font-family:'Material Symbols Rounded';font-size:16px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">block</span>Épuisé</span></sc-if>
+                          <sc-if value="{{ it.hasQty }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:8px;right:8px;min-width:30px;height:30px;padding:0 8px;border-radius:15px;background:#14201B;color:#FFFFFF;font-size:14px;font-weight:600;display:grid;place-items:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px #FFFFFF">{{ it.qty }}</span></sc-if>
+                        </button>
+                      </sc-for>
+                    </div>
+                    <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}"><p style="margin:24px 0;font-size:15px;color:#8E918D">Aucun article ne correspond.</p></sc-if>
+                  </div>
+                </section>
+                <aside style="background:#FFFFFF;border-left:1px solid #E4E1DB;display:flex;flex-direction:column;min-height:0">
+                  <div style="flex:1;min-height:0;overflow-y:auto;padding-bottom:12px">
+                    <sc-if value="{{ hasBill }}" hint-placeholder-val="{{ false }}">
+                      <div style="margin:14px 16px 0;padding:12px 14px;border-radius:12px;background:#EFEAFB;color:#4A2F98;font-size:13.5px;display:flex;gap:8px;align-items:flex-start"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">receipt_long</span>{{ billNote }}</div>
+                    </sc-if>
+                    <sc-if value="{{ hasSent }}" hint-placeholder-val="{{ true }}">
+                      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px 6px;min-height:52px">
+                        <span style="font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8E918D">Déjà envoyé</span>
+                        <sc-if value="{{ hasReady }}" hint-placeholder-val="{{ false }}">
+                          <button onClick="{{ markServed }}" style="height:36px;padding:0 12px 0 9px;border:1.5px solid #1E8A5A;border-radius:10px;background:#FFFFFF;color:#17714A;font-size:13.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">done_all</span>Marquer servi</button>
+                        </sc-if>
+                      </div>
+                      <sc-for list="{{ sentLines }}" as="l" hint-placeholder-count="3">
+                        <button onClick="{{ l.onClick }}" style="width:100%;display:flex;align-items:flex-start;gap:10px;padding:9px 20px;border:0;background:transparent;cursor:pointer;text-align:left" style-hover="background:#FAF9F7">
+                          <span style="width:8px;height:8px;border-radius:50%;margin-top:7px;flex:none;background:{{ l.dot }}"></span>
+                          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+                            <span style="font-size:14.5px;font-weight:500;color:{{ l.ink }}">{{ l.qty }} × {{ l.name }}</span>
+                            <sc-if value="{{ l.hasSub }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#8E918D">{{ l.sub }}</span></sc-if>
+                          </span>
+                          <span style="flex:none;height:24px;padding:0 9px;border-radius:12px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px;background:{{ l.pillBg }};color:{{ l.pillColor }};border:{{ l.pillBorder }}">{{ l.pill }}</span>
+                        </button>
+                      </sc-for>
+                    </sc-if>
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px">
+                      <span style="font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#14201B">À envoyer</span>
+                      <span style="font-size:13px;color:#8E918D;font-variant-numeric:tabular-nums">{{ draftCount }}</span>
+                    </div>
+                    <sc-if value="{{ noDraft }}" hint-placeholder-val="{{ true }}">
+                      <p style="margin:6px 20px;padding:18px;border:1.5px dashed #E1DED7;border-radius:14px;font-size:14px;color:#8E918D;text-align:center">Touchez un article pour l’ajouter.</p>
+                    </sc-if>
+                    <sc-if value="{{ hasDraftCuisine }}" hint-placeholder-val="{{ false }}">
+                      <span style="display:flex;align-items:center;gap:7px;padding:8px 20px 2px;font-size:12.5px;font-weight:600;color:#B04A17"><span style="width:8px;height:8px;border-radius:50%;background:#D2622C"></span>Cuisine</span>
+                      <sc-for list="{{ draftCuisine }}" as="l" hint-placeholder-count="2">
+                        <div style="display:flex;align-items:center;gap:10px;padding:8px 16px 8px 20px">
+                          <div style="flex:none;display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:12px">
+                            <button onClick="{{ l.minus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                            <span style="width:22px;text-align:center;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">{{ l.qty }}</span>
+                            <button onClick="{{ l.plus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                          </div>
+                          <button onClick="{{ l.edit }}" style="flex:1;min-width:0;border:0;background:transparent;padding:2px 0;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px">
+                            <span style="font-size:14.5px;font-weight:600;line-height:1.25">{{ l.name }}</span>
+                            <sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#5E625F;line-height:1.3">{{ l.detail }}</span></sc-if>
+                            <sc-if value="{{ l.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#B04A17;line-height:1.3">« {{ l.note }} »</span></sc-if>
+                            <sc-if value="{{ l.noNote }}" hint-placeholder-val="{{ true }}"><span style="font-size:12.5px;color:#8E918D;display:flex;align-items:center;gap:3px"><span style="font-family:'Material Symbols Rounded';font-size:15px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">edit_note</span>Note</span></sc-if>
+                          </button>
+                          <span style="flex:none;font-size:14.5px;font-weight:500;font-variant-numeric:tabular-nums">{{ l.total }}</span>
+                        </div>
+                      </sc-for>
+                    </sc-if>
+                    <sc-if value="{{ hasDraftBar }}" hint-placeholder-val="{{ false }}">
+                      <span style="display:flex;align-items:center;gap:7px;padding:10px 20px 2px;font-size:12.5px;font-weight:600;color:#2457AD"><span style="width:8px;height:8px;border-radius:50%;background:#2C67C9"></span>Bar</span>
+                      <sc-for list="{{ draftBar }}" as="l" hint-placeholder-count="2">
+                        <div style="display:flex;align-items:center;gap:10px;padding:8px 16px 8px 20px">
+                          <div style="flex:none;display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:12px">
+                            <button onClick="{{ l.minus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                            <span style="width:22px;text-align:center;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">{{ l.qty }}</span>
+                            <button onClick="{{ l.plus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                          </div>
+                          <button onClick="{{ l.edit }}" style="flex:1;min-width:0;border:0;background:transparent;padding:2px 0;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px">
+                            <span style="font-size:14.5px;font-weight:600;line-height:1.25">{{ l.name }}</span>
+                            <sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#5E625F;line-height:1.3">{{ l.detail }}</span></sc-if>
+                            <sc-if value="{{ l.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#2457AD;line-height:1.3">« {{ l.note }} »</span></sc-if>
+                            <sc-if value="{{ l.noNote }}" hint-placeholder-val="{{ true }}"><span style="font-size:12.5px;color:#8E918D;display:flex;align-items:center;gap:3px"><span style="font-family:'Material Symbols Rounded';font-size:15px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">edit_note</span>Note</span></sc-if>
+                          </button>
+                          <span style="flex:none;font-size:14.5px;font-weight:500;font-variant-numeric:tabular-nums">{{ l.total }}</span>
+                        </div>
+                      </sc-for>
+                    </sc-if>
+                  </div>
+                  <div style="flex:none;padding:14px 20px 18px;border-top:1px solid #E4E1DB;display:flex;flex-direction:column;gap:12px">
+                    <div style="display:flex;align-items:baseline;justify-content:space-between">
+                      <span style="font-size:14px;color:#5E625F">{{ totalLabel }}</span>
+                      <span style="font-size:24px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums">{{ tblTotal }}</span>
+                    </div>
+                    <button onClick="{{ send }}" style="height:64px;border:0;border-radius:16px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:18px;font-weight:600;background:{{ sendBg }};color:{{ sendColor }};cursor:{{ sendCursor }}"><span style="display:flex;align-items:center;gap:10px"><span style="font-family:'Material Symbols Rounded';font-size:23px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">send</span>{{ sendLabel }}</span><span style="font-size:14px;font-weight:500;opacity:.75">{{ sendSub }}</span></button>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isBill }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;padding-top:28px;display:flex;flex-direction:column;background:#EEECE7">
+              <header style="height:72px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px 0 14px">
+                <button onClick="{{ bvBack }}" style="height:48px;padding:0 14px 0 10px;border:0;border-radius:12px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">arrow_back</span>Commande</button>
+                <span style="display:flex;align-items:center;gap:6px;font-size:14px;color:#5E625F"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">visibility</span>Vue client</span>
+                <button onClick="{{ bvDone }}" style="height:48px;padding:0 20px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Terminé</button>
+              </header>
+              <div style="flex:1;min-height:0;display:flex;justify-content:center;padding:0 0 24px">
+                <div style="width:560px;background:#FFFFFF;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 40px -20px rgba(20,32,27,.3)">
+                  <div style="flex:none;padding:22px 28px 18px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border-bottom:1.5px dashed #D6D2CA">
+                    <div style="width:40px;height:40px;border-radius:12px;background:#14201B;color:#F6F5F2;display:grid;place-items:center;font-weight:700;font-size:14px;margin-bottom:6px">AV</div>
+                    <span style="font-size:20px;font-weight:600">Au Village</span>
+                    <span style="font-size:14px;color:#3E4441">{{ bvTable }}</span>
+                    <span style="font-size:13px;color:#8E918D">{{ bvMeta }} · {{ bvDate }}</span>
+                  </div>
+                  <div style="flex:1;min-height:0;overflow-y:auto;padding:6px 28px">
+                    <sc-for list="{{ bvLines }}" as="l" hint-placeholder-count="5">
+                      <div style="display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid #F0EEEA">
+                        <span style="width:28px;flex:none;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:#5E625F">{{ l.qty }}×</span>
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:500">{{ l.name }}</span><sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#8E918D">{{ l.detail }}</span></sc-if></span>
+                        <span style="flex:none;font-size:16px;font-variant-numeric:tabular-nums">{{ l.total }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="flex:none;padding:18px 28px 22px;border-top:1.5px dashed #D6D2CA;display:flex;flex-direction:column;gap:6px">
+                    <div style="display:flex;align-items:baseline;justify-content:space-between"><span style="font-size:16px;font-weight:500">Total à payer</span><span style="font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ bvTotal }}</span></div>
+                    <span style="font-size:13.5px;color:#8E918D">Paiement en espèces · Merci de votre visite</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isResa }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;padding-top:28px;display:flex;flex-direction:column;background:#F6F5F2">
+              <header style="height:72px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px 0 14px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
+                <button onClick="{{ rBack }}" style="height:48px;padding:0 14px 0 10px;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500" style-hover="background:#E8E5DF"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">arrow_back</span>Plan</button>
+                <span style="font-size:22px;font-weight:600;letter-spacing:-.01em;margin-left:4px">Réservations</span>
+                <div style="flex:1"></div>
+                <button onClick="{{ rNew }}" style="height:48px;padding:0 18px 0 14px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600" style-hover="background:#22352C"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span>Nouvelle réservation</button>
+              </header>
+              <div style="flex:1;min-height:0;display:grid;grid-template-columns:260px minmax(0,1fr)">
+                <nav style="background:#FFFFFF;border-right:1px solid #E4E1DB;padding:16px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto">
+                  <sc-for list="{{ rDays }}" as="d" hint-placeholder-count="7">
+                    <button onClick="{{ d.onClick }}" style="height:52px;flex:none;padding:0 14px;border:0;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;text-align:left;background:{{ d.bg }};color:{{ d.color }}">{{ d.label }}<span style="font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:{{ d.sub }}">{{ d.count }}</span></button>
+                  </sc-for>
+                </nav>
+                <section style="min-width:0;min-height:0;display:flex;flex-direction:column;padding:20px 24px 0">
+                  <div style="flex:none;display:flex;align-items:baseline;gap:12px;padding-bottom:14px"><span style="font-size:24px;font-weight:600;letter-spacing:-.01em">{{ rTitle }}</span><span style="font-size:15px;color:#5E625F">{{ rCount }}</span></div>
+                  <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:20px">
+                    <sc-for list="{{ rRows }}" as="r" hint-placeholder-count="3">
+                      <div style="flex:none;display:flex;align-items:center;gap:18px;padding:16px 18px;border:1px solid #E4E1DB;border-radius:18px;background:#FFFFFF">
+                        <span style="width:74px;flex:none;font-size:24px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:{{ r.ink }}">{{ r.at }}</span>
+                        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+                          <span style="font-size:17px;font-weight:600;color:{{ r.ink }}">{{ r.name }}</span>
+                          <span style="font-size:14px;color:#3E4441">{{ r.meta }}</span>
+                          <span style="display:flex;align-items:center;gap:6px;font-size:13.5px;color:#5E625F"><span style="font-family:'Material Symbols Rounded';font-size:17px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">call</span>{{ r.tel }} · {{ r.by }}</span>
+                          <sc-if value="{{ r.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size:13.5px;color:#B04A17">« {{ r.note }} »</span></sc-if>
+                        </div>
+                        <span style="flex:none;height:28px;padding:0 11px;border-radius:14px;display:flex;align-items:center;font-size:13px;font-weight:600;background:{{ r.pillBg }};color:{{ r.pillInk }}">{{ r.pill }}</span>
+                        <sc-if value="{{ r.canSeat }}" hint-placeholder-val="{{ false }}">
+                          <button onClick="{{ r.seat }}" style="height:46px;padding:0 16px;border:0;border-radius:12px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:14.5px;font-weight:600">Arrivés</button>
+                          <button onClick="{{ r.noShow }}" style="height:46px;padding:0 14px;border:1.5px solid #D6D2CA;border-radius:12px;background:#FFFFFF;cursor:pointer;font-size:14.5px;font-weight:600">Absents</button>
+                        </sc-if>
+                        <sc-if value="{{ r.canCancel }}" hint-placeholder-val="{{ false }}"><button onClick="{{ r.cancel }}" style="height:46px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:#B3342D;cursor:pointer;font-size:14.5px;font-weight:600">Annuler</button></sc-if>
+                      </div>
+                    </sc-for>
+                    <sc-if value="{{ rEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin:8px 2px;font-size:15px;color:#8E918D">Aucune réservation ce jour-là.</p></sc-if>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isProfile }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;inset:0;padding-top:28px;display:flex;flex-direction:column;background:#F6F5F2">
+              <header style="height:72px;flex:none;display:flex;align-items:center;gap:16px;padding:0 20px 0 14px;background:#FFFFFF;border-bottom:1px solid #E4E1DB">
+                <button onClick="{{ pBack }}" style="height:48px;padding:0 14px 0 10px;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:500" style-hover="background:#E8E5DF"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">arrow_back</span>Plan</button>
+                <span style="font-size:22px;font-weight:600;letter-spacing:-.01em;margin-left:4px">Mon profil</span>
+                <div style="flex:1"></div>
+                <button onClick="{{ pLock }}" style="height:48px;padding:0 16px 0 12px;border:1.5px solid #D6D2CA;border-radius:12px;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500" style-hover="border-color:#14201B"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">lock</span>Verrouiller</button>
+              </header>
+              <div style="flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr)">
+                <aside style="background:#FFFFFF;border-right:1px solid #E4E1DB;padding:24px 14px;display:flex;flex-direction:column;gap:22px">
+                  <div style="display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:0 10px">
+                    <span style="width:64px;height:64px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-size:22px;font-weight:600">{{ pIni }}</span>
+                    <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:20px;font-weight:600">{{ pName }}</span><span style="font-size:14px;color:#5E625F">Serveur · {{ pUser }}</span><span style="font-size:13px;color:#8E918D">{{ pSince }}</span></div>
+                  </div>
+                  <nav style="display:flex;flex-direction:column;gap:4px">
+                    <sc-for list="{{ pTabs }}" as="t" hint-placeholder-count="4">
+                      <button onClick="{{ t.onClick }}" style="height:52px;padding:0 14px;border:0;border-radius:12px;cursor:pointer;display:flex;align-items:center;gap:12px;font-size:16px;text-align:left;background:{{ t.bg }};font-weight:{{ t.weight }}"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:400;color:#5E625F">{{ t.icon }}</span>{{ t.label }}</button>
+                    </sc-for>
+                  </nav>
+                </aside>
+                <section style="min-width:0;min-height:0;display:flex;flex-direction:column;gap:18px;padding:22px 24px 0">
+                  <div style="flex:none;display:flex;align-items:baseline;gap:12px"><span style="font-size:24px;font-weight:600;letter-spacing:-.01em">{{ pTitle }}</span><span style="font-size:15px;color:#5E625F">{{ pSub }}</span></div>
+                  <sc-if value="{{ pIsToday }}" hint-placeholder-val="{{ true }}">
+                    <div style="flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+                      <sc-for list="{{ pStats }}" as="k" hint-placeholder-count="4">
+                        <div style="padding:16px 18px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:6px">
+                          <span style="font-size:13px;color:#5E625F">{{ k.label }}</span>
+                          <span style="display:flex;align-items:baseline;gap:5px"><span style="font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ k.value }}</span><span style="font-size:15px;font-weight:500;color:#5E625F">{{ k.unit }}</span></span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ pShowOrders }}" hint-placeholder-val="{{ true }}">
+                    <div style="flex:1;min-height:0;display:flex;gap:18px">
+                      <sc-if value="{{ pIsHistory }}" hint-placeholder-val="{{ false }}">
+                        <div style="width:250px;flex:none;display:flex;flex-direction:column;min-height:0;margin-bottom:20px;background:#FFFFFF;border:1px solid #E4E1DB;border-radius:16px;overflow:hidden">
+                          <div style="flex:none;padding:14px 16px;border-bottom:1px solid #F0EEEA;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:#5E625F">Total sur 30 jours</span><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">{{ pMonth }}</span><span style="font-size:12.5px;color:#8E918D">{{ pMonthSub }}</span></div>
+                          <div style="flex:1;min-height:0;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px">
+                            <sc-for list="{{ pDays }}" as="d" hint-placeholder-count="8">
+                              <button onClick="{{ d.onClick }}" style="width:100%;flex:none;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:0;border-radius:10px;cursor:pointer;text-align:left;background:{{ d.bg }};color:{{ d.color }}"><span style="font-size:14.5px;font-weight:600">{{ d.label }}</span><span style="font-size:12.5px;font-variant-numeric:tabular-nums;color:{{ d.subc }}">{{ d.sub }}</span></button>
+                            </sc-for>
+                          </div>
+                        </div>
+                      </sc-if>
+                      <div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
+                        <div style="flex:none;display:flex;align-items:baseline;justify-content:space-between;padding:0 2px 10px"><span style="font-size:16px;font-weight:600">{{ pListTitle }}</span><span style="font-size:13.5px;color:#5E625F;font-variant-numeric:tabular-nums">{{ pListSub }}</span></div>
+                        <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:20px">
+                          <sc-for list="{{ pRows }}" as="r" hint-placeholder-count="5">
+                            <div style="flex:none;border:1px solid #E4E1DB;border-radius:16px;background:#FFFFFF;overflow:hidden">
+                              <button onClick="{{ r.toggle }}" style="width:100%;display:flex;align-items:center;gap:14px;padding:12px 14px;border:0;background:transparent;cursor:pointer;text-align:left" style-hover="background:#FAF9F7">
+                                <span style="width:50px;height:50px;flex:none;border-radius:13px;background:#F0EEEA;display:grid;place-items:center;font-size:16px;font-weight:600">{{ r.table }}</span>
+                                <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-size:15px;font-weight:600;font-variant-numeric:tabular-nums">{{ r.when }}</span><span style="font-size:13px;color:#5E625F">{{ r.meta }}</span></span>
+                                <span style="flex:none;height:26px;padding:0 10px;border-radius:13px;font-size:12.5px;font-weight:600;display:flex;align-items:center;background:{{ r.pillBg }};color:{{ r.pillColor }}">{{ r.pill }}</span>
+                                <span style="flex:none;width:96px;text-align:right;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">{{ r.total }}</span>
+                                <span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#8E918D">{{ r.chev }}</span>
+                              </button>
+                              <sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}">
+                                <div style="display:flex;flex-direction:column;padding:2px 50px 10px 78px;border-top:1px solid #F0EEEA">
+                                  <sc-for list="{{ r.lines }}" as="l" hint-placeholder-count="3">
+                                    <div style="display:flex;align-items:flex-start;gap:12px;padding:8px 0;border-bottom:1px solid #F6F5F2">
+                                      <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:14px;text-decoration:{{ l.deco }}">{{ l.text }}</span><sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;color:#8E918D">{{ l.detail }}</span></sc-if></span>
+                                      <span style="flex:none;font-size:12.5px;color:{{ l.stColor }}">{{ l.st }}</span>
+                                      <span style="flex:none;width:80px;text-align:right;font-size:14px;font-variant-numeric:tabular-nums">{{ l.total }}</span>
+                                    </div>
+                                  </sc-for>
+                                </div>
+                              </sc-if>
+                            </div>
+                          </sc-for>
+                          <sc-if value="{{ pNoRows }}" hint-placeholder-val="{{ false }}"><p style="margin:8px 2px;font-size:15px;color:#8E918D">Aucune table ce jour-là.</p></sc-if>
+                        </div>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ pIsHours }}" hint-placeholder-val="{{ false }}">
+                    <div style="flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-content:start;padding-bottom:20px">
+                      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+                        <div style="padding:18px 20px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:12px">
+                          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+                            <span style="font-size:13px;color:#5E625F">Heures cette semaine</span>
+                            <span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ hWorked }}</span><span style="font-size:14px;color:#5E625F">sur {{ hPlanned }} prévues</span></span>
+                          </div>
+                          <div style="height:8px;border-radius:4px;background:#F0EEEA;overflow:hidden"><div style="height:100%;border-radius:4px;background:#14201B;width:{{ hPct }}"></div></div>
+                        </div>
+                        <div style="border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;overflow:hidden">
+                          <sc-for list="{{ hRows }}" as="d" hint-placeholder-count="7">
+                            <div style="display:grid;grid-template-columns:130px minmax(0,1fr) minmax(0,1.2fr) 70px;align-items:center;gap:12px;padding:13px 18px;border-bottom:1px solid #F0EEEA;background:{{ d.bg }}">
+                              <span style="font-size:14.5px;font-weight:{{ d.weight }}">{{ d.day }}</span>
+                              <span style="font-size:14px;font-variant-numeric:tabular-nums;color:{{ d.planColor }}">{{ d.plan }}</span>
+                              <span style="font-size:13.5px;font-variant-numeric:tabular-nums;color:{{ d.actColor }}">{{ d.actual }}</span>
+                              <span style="font-size:14px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums">{{ d.dur }}</span>
+                            </div>
+                          </sc-for>
+                        </div>
+                      </div>
+                      <div style="border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;overflow:hidden;align-self:start">
+                        <div style="padding:14px 18px;border-bottom:1px solid #F0EEEA;font-size:15px;font-weight:600">Prochains services</div>
+                        <sc-for list="{{ hNext }}" as="n" hint-placeholder-count="5">
+                          <div style="display:flex;flex-direction:column;gap:2px;padding:12px 18px;border-bottom:1px solid #F0EEEA">
+                            <span style="font-size:14.5px;font-weight:600">{{ n.day }}</span>
+                            <span style="font-size:13.5px;color:#5E625F;font-variant-numeric:tabular-nums">{{ n.time }} · {{ n.zone }}</span>
+                          </div>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ pIsAccount }}" hint-placeholder-val="{{ false }}">
+                    <div style="flex:1;min-height:0;overflow-y:auto;padding-bottom:20px">
+                      <div style="max-width:560px;padding:22px 24px 24px;border-radius:16px;background:#FFFFFF;border:1px solid #E4E1DB;display:flex;flex-direction:column;gap:16px">
+                        <span style="font-size:17px;font-weight:600">Changer le mot de passe</span>
+                        <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Mot de passe actuel</span><input type="password" value="{{ pw0 }}" onChange="{{ onPw0 }}" style="height:54px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:17px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                        <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nouveau mot de passe</span><input type="password" value="{{ pw1 }}" onChange="{{ onPw1 }}" style="height:54px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:17px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                        <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Confirmer le nouveau mot de passe</span><input type="password" value="{{ pw2 }}" onChange="{{ onPw2 }}" style="height:54px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:17px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                        <div style="display:flex;flex-direction:column;gap:6px;font-size:13.5px">
+                          <span style="display:flex;align-items:center;gap:7px;color:{{ r1Color }}"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ r1Icon }}</span>Au moins 6 caractères</span>
+                          <span style="display:flex;align-items:center;gap:7px;color:{{ r2Color }}"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ r2Icon }}</span>Les deux nouveaux mots de passe sont identiques</span>
+                        </div>
+                        <sc-if value="{{ pwHasErr }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ pwErr }}</div></sc-if>
+                        <button onClick="{{ pwSave }}" style="height:56px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600" style-hover="background:#22352C">Enregistrer le mot de passe</button>
+                        <span style="font-size:13px;color:#8E918D">Mot de passe oublié ? Le manager peut le réinitialiser depuis le back-office.</span>
+                      </div>
+                    </div>
+                  </sc-if>
+                </section>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+            <div onClick="{{ closeSheet }}" style="position:absolute;inset:0;z-index:10;background:rgba(20,32,27,.38);display:flex;align-items:center;justify-content:center;padding:36px">
+              <sc-if value="{{ shQr }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:600px;max-height:100%;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ qrTitle }}</span><span style="font-size:14px;color:#5E625F">{{ qrSub }}</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:flex;flex-direction:column;border-top:1px solid #F0EEEA;overflow-y:auto">
+                    <sc-for list="{{ qrLines }}" as="l" hint-placeholder-count="3">
+                      <button onClick="{{ l.toggle }}" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 0;border:0;border-bottom:1px solid #F0EEEA;background:transparent;cursor:pointer;text-align:left">
+                        <span style="width:8px;height:8px;border-radius:50%;flex:none;background:{{ l.dot }}"></span>
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600;color:{{ l.ink }};text-decoration:{{ l.deco }}">{{ l.text }}</span><sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#5E625F">{{ l.detail }}</span></sc-if><sc-if value="{{ l.hasWarn }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;font-weight:600;color:#B3342D">{{ l.warn }}</span></sc-if></span>
+                        <span style="font-size:15px;font-variant-numeric:tabular-nums;color:{{ l.ink }}">{{ l.total }}</span>
+                        <span style="flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#FFFFFF;background:{{ l.chkBg }};border:{{ l.chkBorder }}"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;font-weight:600">{{ l.chkIcon }}</span></span>
+                      </button>
+                    </sc-for>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:14px;color:#5E625F">Total · touchez un article pour le retirer</span><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">{{ qrTotal }}</span></div>
+                  <sc-if value="{{ qrFree }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:12px;background:#F6F5F2">
+                      <span style="flex:1;font-size:14px;color:#3E4441;text-wrap:pretty">{{ qrFreeText }}</span>
+                      <span style="font-size:13px;color:#5E625F">Couverts</span>
+                      <div style="flex:none;display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:12px;background:#FFFFFF">
+                        <button onClick="{{ qrGMinus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                        <span style="width:24px;text-align:center;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">{{ qrG }}</span>
+                        <button onClick="{{ qrGPlus }}" style="width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ qrOther }}" hint-placeholder-val="{{ false }}"><div style="padding:12px 14px;border-radius:12px;background:#F6F5F2;font-size:14px;color:#3E4441">{{ qrOtherText }}</div></sc-if>
+                  <div style="display:flex;gap:12px">
+                    <button onClick="{{ qrRefuse }}" style="height:56px;padding:0 20px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Refuser</button>
+                    <button onClick="{{ qrConfirm }}" style="flex:1;height:56px;border:0;border-radius:14px;cursor:pointer;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;background:{{ qrBtnBg }};color:{{ qrBtnInk }}"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">send</span>{{ qrBtn }}</button>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shUnav }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:560px;max-height:100%;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ uTitle }}</span><span style="font-size:14px;color:#5E625F">{{ uSub }}</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:flex;flex-direction:column;padding:6px 16px;border-radius:14px;background:#FBE9E7">
+                    <sc-for list="{{ uLines }}" as="l" hint-placeholder-count="1">
+                      <div style="display:flex;align-items:center;gap:10px;padding:8px 0"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#B3342D">block</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:600;color:#8E2A24">{{ l.text }}</span><sc-if value="{{ l.hasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#8E2A24">{{ l.detail }}</span></sc-if></span></div>
+                    </sc-for>
+                  </div>
+                  <p style="margin:0;font-size:14.5px;line-height:1.45;color:#3E4441;text-wrap:pretty">{{ uText }}</p>
+                  <div style="display:flex;gap:12px">
+                    <button onClick="{{ uDone }}" style="height:56px;padding:0 20px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Client prévenu</button>
+                    <sc-if value="{{ uCanOpen }}" hint-placeholder-val="{{ false }}"><button onClick="{{ uOpen }}" style="flex:1;height:56px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add_circle</span>Proposer autre chose</button></sc-if>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shNewTake }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:580px;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">Nouvelle commande à emporter</span><span style="font-size:14px;color:#5E625F">Le client paie à la caisse au moment du retrait.</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nom du client</span><input value="{{ ntName }}" onChange="{{ onNtName }}" placeholder="ex. Mme Koudawo" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Téléphone (facultatif)</span><input value="{{ ntTel }}" onChange="{{ onNtTel }}" placeholder="90 00 00 00" inputmode="tel" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:8px">
+                    <span style="font-size:13px;font-weight:500;color:#5E625F">Retrait</span>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ ntWhens }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="height:48px;padding:0 16px;border-radius:14px;cursor:pointer;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;background:{{ c.bg }};color:{{ c.color }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div>
+                  </div>
+                  <sc-if value="{{ xHasErr }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ xErr }}</div></sc-if>
+                  <button onClick="{{ ntCreate }}" style="height:56px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600">Créer et prendre la commande</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shNewDeliv }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:620px;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">Nouvelle livraison</span><span style="font-size:14px;color:#5E625F">Le livreur encaisse en espèces et remet l’argent à la caisse.</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nom du client</span><input value="{{ ndName }}" onChange="{{ onNdName }}" placeholder="ex. M. Adjovi" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Téléphone</span><input value="{{ ndTel }}" onChange="{{ onNdTel }}" placeholder="90 00 00 00" inputmode="tel" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Quartier, rue</span><input value="{{ ndAddr }}" onChange="{{ onNdAddr }}" placeholder="ex. Bè Kpota, rue des Palmiers" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Repère (facultatif)</span><input value="{{ ndLandmark }}" onChange="{{ onNdLandmark }}" placeholder="ex. derrière la pharmacie" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:8px">
+                    <span style="font-size:13px;font-weight:500;color:#5E625F">Frais de livraison</span>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ ndFees }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="height:48px;padding:0 16px;border-radius:14px;cursor:pointer;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;background:{{ c.bg }};color:{{ c.color }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div>
+                  </div>
+                  <sc-if value="{{ xHasErr }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ xErr }}</div></sc-if>
+                  <button onClick="{{ ndCreate }}" style="height:56px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600">Créer et prendre la commande</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shNewResa }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:820px;max-height:100%;background:#FFFFFF;border-radius:24px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 26px 14px">
+                    <span style="font-size:22px;font-weight:600;letter-spacing:-.01em">Nouvelle réservation</span>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="flex:1;min-height:0;overflow-y:auto;padding:0 26px 16px;display:flex;flex-direction:column;gap:16px">
+                    <div style="display:grid;grid-template-columns:1fr 1fr 170px;gap:12px;align-items:end">
+                      <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Nom</span><input value="{{ nrName }}" onChange="{{ onNrName }}" placeholder="ex. M. Lawson" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                      <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Téléphone</span><input value="{{ nrTel }}" onChange="{{ onNrTel }}" placeholder="90 00 00 00" inputmode="tel" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Personnes</span>
+                        <div style="display:flex;align-items:center;justify-content:space-between;border:1.5px solid #E4E1DB;border-radius:14px">
+                          <button onClick="{{ nrMinus }}" style="width:50px;height:50px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                          <span style="font-size:18px;font-weight:600;font-variant-numeric:tabular-nums">{{ nrN }}</span>
+                          <button onClick="{{ nrPlus }}" style="width:50px;height:50px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                        </div>
+                      </div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Jour</span><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ nrDays }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.onClick }}" style="height:46px;padding:0 16px;border-radius:14px;cursor:pointer;font-size:15px;font-weight:500;background:{{ c.bg }};color:{{ c.color }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                    <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Heure</span><div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ nrTimes }}" as="c" hint-placeholder-count="8"><button onClick="{{ c.onClick }}" style="height:46px;padding:0 14px;border-radius:14px;cursor:pointer;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;background:{{ c.bg }};color:{{ c.color }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                    <div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:13px;font-weight:500;color:#5E625F">Table libre ce jour-là, assez grande</span>
+                      <sc-for list="{{ nrZones }}" as="z" hint-placeholder-count="3">
+                        <div style="display:flex;align-items:flex-start;gap:12px"><span style="width:90px;flex:none;padding-top:12px;font-size:14px;font-weight:600">{{ z.name }}</span><div style="flex:1;display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ z.tables }}" as="c" hint-placeholder-count="5"><button onClick="{{ c.onClick }}" style="height:44px;padding:0 12px;border-radius:12px;cursor:pointer;font-size:14px;font-weight:500;background:{{ c.bg }};color:{{ c.color }};border:{{ c.border }}">{{ c.label }}</button></sc-for></div></div>
+                      </sc-for>
+                    </div>
+                    <label style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:500;color:#5E625F">Note (facultatif)</span><input value="{{ nrNote }}" onChange="{{ onNrNote }}" placeholder="ex. anniversaire, chaise bébé" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 14px;font-size:16px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B"></label>
+                  </div>
+                  <div style="flex:none;display:flex;align-items:center;gap:14px;padding:14px 26px 22px;border-top:1px solid #E4E1DB">
+                    <sc-if value="{{ xHasErr }}" hint-placeholder-val="{{ false }}"><span style="flex:1;display:flex;align-items:center;gap:8px;font-size:14px;color:#B3342D"><span style="font-family:'Material Symbols Rounded';font-size:18px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ xErr }}</span></sc-if>
+                    <div style="flex:1"></div>
+                    <button onClick="{{ nrSave }}" style="height:56px;padding:0 28px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600">Enregistrer la réservation</button>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shGuests }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:580px;background:#FFFFFF;border-radius:24px;padding:26px 28px 28px;display:flex;flex-direction:column;gap:22px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ gTitle }}</span><span style="font-size:15px;color:#5E625F">{{ gSub }}</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px">
+                    <sc-for list="{{ gNums }}" as="g" hint-placeholder-count="12">
+                      <button onClick="{{ g.onClick }}" style="height:72px;border-radius:16px;cursor:pointer;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;background:{{ g.bg }};color:{{ g.color }};border:{{ g.border }}" style-active="transform:scale(.96)">{{ g.n }}</button>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shOptions }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:780px;max-height:100%;background:#FFFFFF;border-radius:24px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="flex:none;display:flex;align-items:center;gap:16px;padding:20px 22px;border-bottom:1px solid #E4E1DB">
+                    <sc-if value="{{ photoTiles }}" hint-placeholder-val="{{ true }}"><sc-if value="{{ oHasImg }}" hint-placeholder-val="{{ false }}"><span style="width:120px;height:80px;flex:none;border-radius:14px;background-color:#F0EEEA;background-size:cover;background-position:center;background-image:{{ oBg }}"></span></sc-if><sc-if value="{{ oNoImg }}" hint-placeholder-val="{{ true }}"><span style="width:120px;height:80px;flex:none;border-radius:14px;display:grid;place-items:center;font:500 11px 'Geist Mono',monospace;background:{{ oPh }};color:{{ oPhInk }}">photo</span></sc-if></sc-if>
+                    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+                      <span style="font-size:23px;font-weight:600;letter-spacing:-.01em">{{ oName }}</span>
+                      <span style="display:flex;align-items:center;gap:10px"><span style="font-size:15px;color:#3E4441;font-variant-numeric:tabular-nums">{{ oPrice }}</span><span style="height:26px;padding:0 9px 0 7px;border-radius:13px;display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;background:{{ oDestBg }};color:{{ oDestColor }}"><span style="font-family:'Material Symbols Rounded';font-size:16px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">{{ oDestIcon }}</span>{{ oDest }}</span></span>
+                    </div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center;align-self:flex-start"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="flex:1;min-height:0;overflow-y:auto;padding:6px 22px 18px;display:flex;flex-direction:column">
+                    <sc-for list="{{ oGroups }}" as="g" hint-placeholder-count="3">
+                      <div style="display:flex;flex-direction:column;gap:10px;padding:14px 0;border-bottom:1px solid #F0EEEA">
+                        <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:16px;font-weight:600">{{ g.label }}</span><span style="font-size:12.5px;font-weight:500;color:{{ g.hintColor }}">{{ g.hint }}</span></div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px">
+                          <sc-for list="{{ g.choices }}" as="c" hint-placeholder-count="3">
+                            <button onClick="{{ c.onClick }}" style="min-height:52px;padding:0 18px;border-radius:14px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;background:{{ c.bg }};color:{{ c.color }};border:{{ c.border }}">{{ c.label }}<sc-if value="{{ c.hasPrice }}" hint-placeholder-val="{{ false }}"><span style="font-size:13.5px;font-variant-numeric:tabular-nums;color:{{ c.priceColor }}">{{ c.price }}</span></sc-if></button>
+                          </sc-for>
+                        </div>
+                      </div>
+                    </sc-for>
+                    <div style="display:flex;flex-direction:column;gap:10px;padding:14px 0 0">
+                      <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:16px;font-weight:600">Note</span><span style="font-size:12.5px;font-weight:500;color:#8E918D">Facultatif</span></div>
+                      <div style="display:flex;flex-wrap:wrap;gap:8px">
+                        <sc-for list="{{ oNotes }}" as="n" hint-placeholder-count="4">
+                          <button onClick="{{ n.onClick }}" style="height:44px;padding:0 14px;border-radius:22px;cursor:pointer;font-size:14px;font-weight:500;background:{{ n.bg }};color:{{ n.color }};border:{{ n.border }}">{{ n.label }}</button>
+                        </sc-for>
+                      </div>
+                      <input value="{{ oText }}" onChange="{{ onOText }}" placeholder="Autre précision…" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                    </div>
+                  </div>
+                  <div style="flex:none;display:flex;align-items:center;gap:14px;padding:16px 22px;border-top:1px solid #E4E1DB">
+                    <div style="flex:none;display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:14px">
+                      <button onClick="{{ oMinus }}" style="width:56px;height:56px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                      <span style="width:34px;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">{{ oQty }}</span>
+                      <button onClick="{{ oPlus }}" style="width:56px;height:56px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                    </div>
+                    <button onClick="{{ oAdd }}" style="flex:1;height:60px;border:0;border-radius:16px;cursor:pointer;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;background:{{ oAddBg }};color:{{ oAddColor }}">{{ oAddLabel }}</button>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shLine }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:580px;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:20px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ lName }}</span><sc-if value="{{ lHasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#5E625F">{{ lDetail }}</span></sc-if></div>
+                    <div style="flex:none;display:flex;align-items:center;border:1.5px solid #E4E1DB;border-radius:14px">
+                      <button onClick="{{ lMinus }}" style="width:52px;height:52px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">remove</span></button>
+                      <span style="width:30px;text-align:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums">{{ lQty }}</span>
+                      <button onClick="{{ lPlus }}" style="width:52px;height:52px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">add</span></button>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:10px">
+                    <span style="font-size:15px;font-weight:600">Note</span>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                      <sc-for list="{{ lNotes }}" as="n" hint-placeholder-count="4">
+                        <button onClick="{{ n.onClick }}" style="height:44px;padding:0 14px;border-radius:22px;cursor:pointer;font-size:14px;font-weight:500;background:{{ n.bg }};color:{{ n.color }};border:{{ n.border }}">{{ n.label }}</button>
+                      </sc-for>
+                    </div>
+                    <input value="{{ lText }}" onChange="{{ onLText }}" placeholder="Autre précision…" style="height:52px;border-radius:14px;border:1.5px solid #D6D2CA;padding:0 16px;font-size:15px;background:#FFFFFF;outline:none" style-focus="border-color:#14201B">
+                  </div>
+                  <div style="display:flex;gap:12px">
+                    <button onClick="{{ lRemove }}" style="height:56px;padding:0 20px 0 16px;border:1.5px solid #E8C4C1;border-radius:14px;background:#FFFFFF;color:#B3342D;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">delete</span>Retirer</button>
+                    <button onClick="{{ lSave }}" style="flex:1;height:56px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600">Enregistrer</button>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shInfo }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:560px;max-height:100%;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ iTitle }}</span>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <span style="width:44px;height:44px;border-radius:50%;background:#E8E5DF;display:grid;place-items:center;font-weight:600;font-size:14px">{{ iIni }}</span>
+                    <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:600">Servie par {{ iWaiter }}</span><span style="font-size:13px;color:#5E625F">{{ iMeta }}</span></span>
+                  </div>
+                  <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;border-top:1px solid #F0EEEA">
+                    <sc-for list="{{ iLines }}" as="l" hint-placeholder-count="3">
+                      <div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #F0EEEA;font-size:14.5px"><span>{{ l.text }}</span><span style="font-variant-numeric:tabular-nums;color:#3E4441">{{ l.total }}</span></div>
+                    </sc-for>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:14px;color:#5E625F">Total</span><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">{{ iTotal }}</span></div>
+                  <div style="display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:#F6F5F2;font-size:14px;color:#3E4441"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">lock</span>{{ iRule }}</div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shResa }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:540px;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:20px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ rTitle }}</span><span style="font-size:15px;color:#5E625F">Réservée à {{ rAt }}</span></div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:12px;padding:16px 18px;border:1.5px dashed #B9B5AD;border-radius:16px">
+                    <span style="font-size:19px;font-weight:600">{{ rName }}</span>
+                    <span style="display:flex;gap:18px;font-size:15px;color:#3E4441">
+                      <span style="display:flex;align-items:center;gap:6px"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">group</span>{{ rN }}</span>
+                      <span style="display:flex;align-items:center;gap:6px"><span style="font-family:'Material Symbols Rounded';font-size:19px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">call</span>{{ rTel }}</span>
+                    </span>
+                  </div>
+                  <div style="display:flex;gap:12px">
+                    <button onClick="{{ closeSheet }}" style="height:56px;padding:0 22px;border:1.5px solid #D6D2CA;border-radius:14px;background:#FFFFFF;cursor:pointer;font-size:15px;font-weight:600">Fermer</button>
+                    <button onClick="{{ rSeat }}" style="flex:1;height:56px;border:0;border-radius:14px;background:#14201B;color:#FFFFFF;cursor:pointer;font-size:16px;font-weight:600">Installer les clients</button>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shCancel }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:580px;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ cLine }}</span><sc-if value="{{ cHasDetail }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#5E625F">{{ cDetail }}</span></sc-if></div>
+                    <button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button>
+                  </div>
+                  <div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#F6F5F2;font-size:14px;line-height:1.45;color:#3E4441"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">lock</span>Cet article est déjà parti en cuisine ou au bar. Seul le manager peut l’annuler.</div>
+                  <sc-if value="{{ cOpen }}" hint-placeholder-val="{{ true }}">
+                    <div style="display:flex;flex-direction:column;gap:10px">
+                      <span style="font-size:15px;font-weight:600">Motif</span>
+                      <div style="display:flex;flex-wrap:wrap;gap:8px">
+                        <sc-for list="{{ cReasons }}" as="r" hint-placeholder-count="4">
+                          <button onClick="{{ r.onClick }}" style="height:48px;padding:0 16px;border-radius:14px;cursor:pointer;font-size:14.5px;font-weight:500;background:{{ r.bg }};color:{{ r.color }};border:{{ r.border }}">{{ r.label }}</button>
+                        </sc-for>
+                      </div>
+                    </div>
+                    <button onClick="{{ cSend }}" style="height:58px;border:0;border-radius:14px;cursor:pointer;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;background:{{ cBtnBg }};color:{{ cBtnColor }}"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">admin_panel_settings</span>Demander au manager</button>
+                  </sc-if>
+                  <sc-if value="{{ cPending }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#FBE9E7;font-size:14px;line-height:1.45;color:#8E2A24"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">hourglass_top</span>Demande envoyée au manager · motif : {{ cReason }}. L’article reste sur l’addition tant qu’elle n’est pas acceptée.</div>
+                  </sc-if>
+                </div>
+              </sc-if>
+              <sc-if value="{{ shBill }}" hint-placeholder-val="{{ false }}">
+                <div onClick="{{ stop }}" style="width:640px;background:#FFFFFF;border-radius:24px;padding:24px 26px 26px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 60px -20px rgba(20,32,27,.45)">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px">
+                    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">{{ bTitle }}</span><span style="font-size:14px;color:#5E625F">{{ bCount }}</span></div>
+                    <div style="display:flex;align-items:center;gap:16px"><span style="font-size:30px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums">{{ bTotal }}</span><button onClick="{{ closeSheet }}" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#F0EEEA;cursor:pointer;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:22px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">close</span></button></div>
+                  </div>
+                  <sc-if value="{{ bBlocked }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#FBE9E7;font-size:14px;line-height:1.45;color:#8E2A24"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">error</span>{{ bBlockText }}</div>
+                  </sc-if>
+                  <sc-if value="{{ bHasPend }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#F6F5F2;font-size:14px;line-height:1.45;color:#3E4441"><span style="font-family:'Material Symbols Rounded';font-size:20px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#5E625F">schedule</span>{{ bPendText }}</div>
+                  </sc-if>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                    <button onClick="{{ bPrint }}" style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px;border:1.5px solid #D6D2CA;border-radius:18px;background:#FFFFFF;text-align:left;opacity:{{ bOpacity }};cursor:{{ bCursor }}" style-hover="border-color:#6B4BC4">
+                      <span style="width:48px;height:48px;border-radius:14px;background:#EFEAFB;color:#5A3BAF;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:26px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">print</span></span>
+                      <span style="font-size:17px;font-weight:600">Imprimer à la caisse</span>
+                      <span style="font-size:13.5px;color:#5E625F;line-height:1.4">Le ticket sort à l’imprimante de la caisse.</span>
+                    </button>
+                    <button onClick="{{ bShow }}" style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px;border:1.5px solid #D6D2CA;border-radius:18px;background:#FFFFFF;text-align:left;opacity:{{ bOpacity }};cursor:{{ bCursor }}" style-hover="border-color:#6B4BC4">
+                      <span style="width:48px;height:48px;border-radius:14px;background:#EFEAFB;color:#5A3BAF;display:grid;place-items:center"><span style="font-family:'Material Symbols Rounded';font-size:26px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block">tablet</span></span>
+                      <span style="font-size:17px;font-weight:600">Afficher sur la tablette</span>
+                      <span style="font-size:13.5px;color:#5E625F;line-height:1.4">Montrez l’addition au client à table.</span>
+                    </button>
+                  </div>
+                  <span style="font-size:13px;color:#8E918D">Paiement en espèces. L’addition reste à votre nom jusqu’à l’encaissement en caisse.</span>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;padding:14px 20px 14px 16px;border-radius:16px;background:#14201B;color:#FFFFFF;font-size:15px;font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:0 14px 30px -12px rgba(20,32,27,.5)"><span style="font-family:'Material Symbols Rounded';font-size:21px;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;display:inline-block;color:#7FD3A7">check_circle</span>{{ toast }}</div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showGuide&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;simulateKitchen&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;tileStyle&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Photos&quot;,&quot;Texte&quot;],&quot;default&quot;:&quot;Photos&quot;,&quot;tsType&quot;:&quot;'Photos' | 'Texte'&quot;,&quot;section&quot;:&quot;Commande&quot;}}">
+class Component extends DCLogic {
+  state = { scale: 0.6, now: Date.now(), screen: 'login', user: null, since: null, lu: '', lp: '', lerr: '', showPass: false, zone: 'esplanade', orders: {}, resa: {}, tableId: null, cat: 'grillades', q: '', sheet: null, sd: null, toast: null, loaded: false };
+
+  componentDidMount() {
+    const wait = () => { if (window.AV && window.AVBus) this.init(); else this.wt = setTimeout(wait, 40); };
+    wait();
+    this.clock = setInterval(() => this.setState({ now: Date.now() }), 10000);
+    this.onResize = () => this.fit();
+    window.addEventListener('resize', this.onResize);
+    requestAnimationFrame(() => this.fit()); this.fitT = setTimeout(() => this.fit(), 150);
+    this.vro = new ResizeObserver(() => this.fit()); this.vro.observe(document.documentElement);
+  }
+  componentDidUpdate(prev, prevState) {
+    if ((prev.showGuide ?? true) !== (this.props.showGuide ?? true)) this.fit();
+    if (!this.fromBusFlag && prevState && prevState.loaded && this.state.loaded && prevState.orders !== this.state.orders) {
+      const a = prevState.orders, b = this.state.orders, keys = Object.keys(Object.assign({}, a, b)).filter(k => a[k] !== b[k]);
+      if (keys.length) window.AVBus.update(sh => { sh.orders = sh.orders || {}; keys.forEach(k => { if (b[k]) sh.orders[k] = b[k]; else delete sh.orders[k]; }); });
+    }
+  }
+  fromBus(sh) {
+    const prev = this.state.orders, next = sh.orders || {}, me = this.state.user, msgs = [];
+    if (me) {
+      const seen = {}; (this.state.inbox || []).forEach(x => { seen[x.id] = x.status; });
+      (sh.inbox || []).forEach(x => {
+        if (x.status === 'new' && !seen[x.id] && this.forMe(x, next)) msgs.push(this.inboxMsg(x));
+        if (seen[x.id] === 'new' && x.kind === 'qr' && x.status === 'confirmed' && x.by && x.by !== this.person(me).short && this.forMe(x, prev)) msgs.push('Table ' + x.table + ' prise par ' + x.by);
+      });
+    }
+    Object.keys(next).forEach(k => {
+      const a = prev[k], b = next[k]; if (!a || !b) return;
+      if (a.w === me && b.w && b.w !== me) msgs.push(this.title(k) + ' confiée à ' + this.person(b.w).short + ' par le manager');
+      if (b.w !== me) return;
+      if (a.w && a.w !== me) { msgs.push(this.title(k) + ' vous est confiée par le manager'); return; }
+      if (b.mgrAt && b.mgrAt !== a.mgrAt) msgs.push(this.title(k) + ' modifiée par le manager');
+      const fresh = b.lines.filter(l => l.status === 'ready' && !a.lines.some(x => x.uid === l.uid && x.status === 'ready'));
+      if (fresh.length) msgs.push(this.title(k) + ' · ' + (fresh.some(l => l.dest === 'bar') ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
+    });
+    Object.keys(prev).forEach(k => { if (prev[k].w === me && !next[k] && next[sh.movedTo && sh.movedTo[k]]) msgs.push(this.title(k) + ' déplacée en ' + sh.movedTo[k] + ' par le manager'); });
+    if (msgs.length) this.showToast(msgs[0]);
+    const st = this.state, mv = sh.movedTo || {}, nav = {};
+    if (st.screen === 'order' && st.tableId && !next[st.tableId] && mv[st.tableId] && next[mv[st.tableId]]) nav.tableId = mv[st.tableId];
+    const cur = next[nav.tableId || st.tableId];
+    if ((st.screen === 'order' || st.screen === 'billView') && cur && cur.w && cur.w !== me) Object.assign(nav, { screen: 'plan', sheet: null, sd: null });
+    this.fromBusFlag = true;
+    this.setState(Object.assign({ orders: next, inbox: sh.inbox || [], menu: sh.menu || {}, staff: sh.staff || null }, nav), () => { this.fromBusFlag = false; });
+  }
+  forMe(x, orders) { const me = this.state.user; if (!me) return false; if (x.kind === 'unavail') return !x.to || x.to === me; const o = (orders || this.state.orders)[x.table]; return !o || !o.w || o.w === me; }
+  inboxMsg(x) {
+    if (x.kind === 'unavail') return (x.station === 'bar' ? 'Bar' : 'Cuisine') + ' : ' + x.lines.map(l => l.qty + ' × ' + l.name).join(', ') + ' indisponible · Table ' + x.table;
+    if (x.kind === 'qr') return 'Nouvelle commande QR · Table ' + x.table;
+    return x.kind === 'bill' ? 'Table ' + x.table + ' demande l’addition' : 'Table ' + x.table + ' appelle un serveur';
+  }
+  busUpdate(fn) { const s2 = window.AVBus.update(fn); this.fromBusFlag = true; this.setState({ orders: s2.orders, inbox: s2.inbox || [], menu: s2.menu || {}, staff: s2.staff || null }, () => { this.fromBusFlag = false; }); return s2; }
+  componentWillUnmount() { if (this.vro) this.vro.disconnect(); clearTimeout(this.fitR);
+    clearTimeout(this.wt); clearTimeout(this.tt); clearInterval(this.clock); clearInterval(this.hb); if (this.unsub) this.unsub();
+    window.removeEventListener('resize', this.onResize);
+    if (this.ro) this.ro.disconnect();
+    (this.tm || []).forEach(clearTimeout);
+  }
+  stageRef = el => {
+    if (!el || el === this.stageEl) return;
+    this.stageEl = el;
+    if (!this.ro) this.ro = new ResizeObserver(() => this.fit());
+    this.ro.observe(el);
+    this.fit();
+  };
+  guideOn() { return /[?&]embed=1/.test(location.search) ? false : (this.props.showGuide ?? true); }
+  fit() {
+    if (window.innerWidth < 50 || window.innerHeight < 50) { clearTimeout(this.fitR); this.fitR = setTimeout(() => this.fit(), 120); return; }
+    const avail = Math.max(1, window.innerWidth - (this.guideOn() ? 301 : 0));
+    const pad = this.guideOn() ? 40 : 12;
+    const s = Math.max(0.08, Math.min(1, (avail - pad) / 1316, (window.innerHeight - pad) / 836));
+    if (Math.abs(s - this.state.scale) > 0.002) this.setState({ scale: s });
+  }
+  init() {
+    const AV = window.AV, now = Date.now(), orders = {};
+    this.items = AV.byId;
+    this.dest = AV.destByCat;
+    const shared = window.AVBus.ensure(); Object.assign(orders, shared.orders);
+    const resaList = Object.keys(AV.resa).map((tid, i) => Object.assign({ id: 'r' + i, day: 0, table: tid, by: 'Komla M.', note: '', status: 'upcoming' }, AV.resa[tid])).concat([
+      { id: 'r7', day: 1, at: '13:00', name: 'Mme Ayivi', n: 3, tel: '92 33 41 07', table: 'T2', note: 'Anniversaire, gâteau apporté', by: 'Afi D.', status: 'upcoming' },
+      { id: 'r8', day: 1, at: '20:30', name: 'M. Tchalla', n: 6, tel: '90 58 22 14', table: 'E8', note: '', by: 'Kossi A.', status: 'upcoming' },
+      { id: 'r9', day: 2, at: '19:30', name: 'M. Gbeassor', n: 2, tel: '99 01 52 88', table: 'E1', note: 'Table au calme', by: 'Yawa K.', status: 'upcoming' }]);
+    this.setState({ orders, inbox: shared.inbox || [], menu: shared.menu || {}, staff: shared.staff || null, resa: Object.assign({}, AV.resa), resaList, loaded: true });
+    this.unsub = window.AVBus.sub(sh => this.fromBus(sh)); if (/[?&]embed=1/.test(location.search)) this.setState({ user: 'kossi', since: Date.now() - 100 * 60000, screen: 'plan' }); window.AVBus.beat('tablet'); this.hb = setInterval(() => window.AVBus.beat('tablet'), 3000);
+  }
+  mkLine(id, qty, status, detail, unit, note) {
+    const it = this.items[id];
+    this.u = (this.u || 0) + 1;
+    this.uidp = this.uidp || Math.random().toString(36).slice(2, 6);
+    return { uid: this.uidp + this.u, id, name: it.name, qty, status, detail: detail || '', unit: unit || it.price, note: note || '', dest: this.dest[it.cat] };
+  }
+  fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
+  hm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  ago(t) { const m = Math.max(0, Math.round((this.state.now - t) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
+  total(o) { return o.lines.reduce((s, l) => s + (l.status === 'cancelled' ? 0 : l.qty * l.unit), 0) + (o.fee || 0); }
+  title(id) { const o = this.state.orders[id]; return o && o.kind ? (o.kind === 'take' ? 'À emporter ' : 'Livraison ') + id : 'Table ' + id; }
+  person(id) { const AV = window.AV, list = this.state.staff || []; return list.find(p => p.id === id) || AV.staff.find(p => p.id === id) || AV.staff[0]; }
+  zoneName(tid) { const AV = window.AV, t = AV.tables.find(x => x.id === tid), z = t && AV.zones.find(z => z.id === t.zone); return z ? z.name : ''; }
+  showToast(msg) { clearTimeout(this.tt); this.setState({ toast: msg }); this.tt = setTimeout(() => this.setState({ toast: null }), 2800); }
+  setOrder(tid, fn) {
+    this.setState(s => {
+      const o = s.orders[tid]; if (!o) return null;
+      return { orders: Object.assign({}, s.orders, { [tid]: fn(Object.assign({}, o, { lines: o.lines.map(l => Object.assign({}, l)) })) }) };
+    });
+  }
+
+  doLogin() {
+    const s = this.state, AV = window.AV, p = AV && (s.staff || AV.staff).find(x => x.user === s.lu.trim().toLowerCase());
+    if (!p) return this.setState({ lerr: 'Identifiant inconnu. Vérifiez l’orthographe ou voyez le manager.' });
+    if (p.status === 'suspended') return this.setState({ lerr: 'Ce compte est suspendu. Voyez le manager.' });
+    if (p.access && !p.access.includes('tablette')) return this.setState({ lerr: 'Ce compte n’a pas accès à la tablette serveur.' });
+    if (!s.lp) return this.setState({ lerr: 'Saisissez votre mot de passe.' });
+    if (p.pw && s.lp !== p.pw) return this.setState({ lerr: 'Mot de passe incorrect.' });
+    this.setState({ user: p.id, lp: '', lerr: '', showPass: false, screen: 'plan', since: s.user === p.id && s.since ? s.since : Date.now() });
+    this.showToast('Bonjour ' + p.name.split(' ')[0] + ', bon service');
+  }
+  lock() {
+    const p = this.person(this.state.user);
+    this.setState({ screen: 'login', sheet: null, sd: null, lu: p ? p.user : '', lp: '', lerr: '' });
+  }
+  jump(to) {
+    if (to === 'login') return this.setState({ screen: 'login', sheet: null, sd: null, lu: '', lp: '', lerr: '' });
+    const base = { user: 'kossi', since: this.state.since || Date.now() - 100 * 60000, sheet: null, sd: null, q: '' };
+    if (to === 'plan') return this.setState(Object.assign(base, { screen: 'plan', zone: 'esplanade' }));
+    this.setState(Object.assign(base, { zone: 'esplanade' }));
+    this.openTable('E7');
+    if (to === 'options') this.setState({ cat: 'grillades', sheet: 'options', sd: { id: 'poulet', sel: {}, notes: [], text: '', qty: 1 } });
+    if (to === 'bill') this.setState({ sheet: 'bill', sd: {} });
+  }
+  tapTable(id) {
+    const s = this.state, o = s.orders[id];
+    if (o && o.w === s.user) return this.openTable(id);
+    if (o) return this.setState({ sheet: 'info', sd: { id } });
+    if (s.resa[id]) return this.setState({ sheet: 'resa', sd: { id } });
+    this.setState({ sheet: 'guests', sd: { id, mode: 'new' } });
+  }
+  openTable(id) {
+    this.setState(s => ({
+      screen: 'order', tableId: id, q: '', sheet: null, sd: null,
+      cat: s.tableId === id ? s.cat : 'grillades',
+      orders: s.orders[id] ? Object.assign({}, s.orders, { [id]: Object.assign({}, s.orders[id], { ready: false }) }) : s.orders
+    }));
+  }
+
+  vLogin() {
+    const s = this.state, AV = window.AV;
+    return {
+      recent: (AV ? AV.staff : []).filter(p => { const m = (s.staff || []).find(x => x.id === p.id); return !m || m.status !== 'suspended'; }).map(p => {
+        const on = s.lu.trim().toLowerCase() === p.user;
+        return { ini: p.ini, short: p.short, bg: on ? '#F1F4F2' : '#FFFFFF', border: on ? '#14201B' : '#E4E1DB', pick: () => { this.setState({ lu: p.user, lerr: '' }); setTimeout(() => this.passEl && this.passEl.focus(), 0); } };
+      }),
+      lu: s.lu, lp: s.lp, lerr: s.lerr, hasErr: !!s.lerr,
+      passType: s.showPass ? 'text' : 'password', eye: s.showPass ? 'visibility_off' : 'visibility',
+      onLu: e => this.setState({ lu: e.target.value, lerr: '' }),
+      onLp: e => this.setState({ lp: e.target.value, lerr: '' }),
+      onKey: e => { if (e.key === 'Enter') this.doLogin(); },
+      togglePass: () => this.setState({ showPass: !this.state.showPass }),
+      passRef: el => { this.passEl = el; },
+      doLogin: () => this.doLogin()
+    };
+  }
+
+  vPlan() {
+    const s = this.state, AV = window.AV, me = s.user, p = this.person(me), F = n => this.fmt(n);
+    const zones = AV.zones.map(z => {
+      const ts = AV.tables.filter(t => t.zone === z.id), on = z.id === s.zone;
+      return { name: z.name, count: ts.filter(t => s.orders[t.id]).length + '/' + ts.length, bg: on ? '#14201B' : 'transparent', color: on ? '#FFFFFF' : '#3E4441', sub: on ? 'rgba(255,255,255,.62)' : '#8E918D', onClick: () => this.setState({ zone: z.id }) };
+    });
+    const ST = { free: ['#FFFFFF', '1.5px solid #D6D2CA', '#14201B', '#8E918D'], mine: ['#14201B', '1.5px solid #14201B', '#FFFFFF', 'rgba(255,255,255,.68)'], bill: ['#6B4BC4', '1.5px solid #6B4BC4', '#FFFFFF', 'rgba(255,255,255,.8)'], other: ['#ECEAE5', '1.5px solid #E1DED7', '#3E4441', '#7C807C'], resa: ['#FFFFFF', '1.5px dashed #8E918D', '#14201B', '#5E625F'] };
+    const planTables = AV.tables.filter(t => t.zone === s.zone).map(t => {
+      const o = s.orders[t.id], r = s.resa[t.id], round = t.shape === 'round' || t.shape === 'big';
+      const k = o ? (o.w === me ? (o.bill ? 'bill' : 'mine') : 'other') : r ? 'resa' : 'free', st = ST[k];
+      const otherBill = !!(o && o.bill && o.w !== me);
+      const sub1 = o ? F(this.total(o)) + ' F' : r ? 'Réservée ' + r.at : t.seats + ' places';
+      const sub2 = o ? (otherBill ? 'Addition' : (t.shape === 'round' ? this.ago(o.at) : o.g + ' couv. · ' + this.ago(o.at))) : (r && t.shape !== 'round' ? r.name : '');
+      const w = o && o.w !== me ? this.person(o.w) : null;
+      return { id: t.id, x: t.x + 'px', y: t.y + 'px', w: t.w + 'px', h: t.h + 'px', radius: round ? '50%' : '18px', bg: st[0], border: st[1], color: st[2], subc: otherBill ? '#6B4BC4' : st[3], sub1, sub2, hasSub2: !!sub2, ready: !!(o && o.w === me && o.ready), other: !!w, ini: w ? w.ini : '', onClick: () => this.tapTable(t.id) };
+    });
+    const mine = Object.keys(s.orders).filter(id => s.orders[id].w === me).map(id => {
+      const t = AV.tables.find(x => x.id === id), o = s.orders[id], pending = o.lines.some(l => l.status === 'sent' || l.status === 'prep');
+      const pill = o.ready ? ['Prêt à servir', '#E3F3EA', '#17714A'] : o.bill ? ['Addition', '#EFEAFB', '#5A3BAF'] : pending ? ['En préparation', '#EEF0EF', '#3E4441'] : ['Servi', '#F6F5F2', '#7C807C'];
+      return { rank: o.ready ? 0 : pending ? 1 : o.bill ? 3 : 2, label: id, zone: o.kind ? (o.kind === 'take' ? 'À emporter' : 'Livraison') + ' · ' + o.cust.name : this.zoneName(id), meta: o.kind ? (o.kind === 'take' ? 'retrait ' + o.cust.when : o.cust.addr) : o.g + ' couv. · ' + this.ago(o.at), amount: F(this.total(o)) + ' F', pill: pill[0], pillBg: pill[1], pillColor: pill[2], onClick: () => { if (t) this.setState({ zone: t.zone }); this.openTable(id); } };
+    }).sort((a, b) => a.rank - b.rank);
+    const billed = Object.keys(s.orders).filter(id => s.orders[id].w === me && s.orders[id].bill);
+    return {
+      zones, planTables, myTables: mine, hasMine: mine.length > 0, noMine: mine.length === 0, myCount: String(mine.length),
+      cashDue: F(billed.reduce((a, id) => a + this.total(s.orders[id]), 0)) + ' F',
+      cashNote: billed.length ? billed.length + (billed.length > 1 ? ' additions en attente' : ' addition en attente') + ' d’encaissement' : 'Aucune addition en attente',
+      userName: p.name, userShort: p.short, userIni: p.ini, userSince: 'Connecté depuis ' + this.hm(s.since || s.now),
+      lock: () => this.lock()
+    };
+  }
+
+  vOrder() {
+    const s = this.state, AV = window.AV, o = s.orders[s.tableId];
+    if (!o) return {};
+    const F = n => this.fmt(n), tid = s.tableId, photo = (this.props.tileStyle ?? 'Photos') !== 'Texte';
+    const draft = o.lines.filter(l => l.status === 'draft');
+    const qtyBy = {}, catN = {};
+    draft.forEach(l => { qtyBy[l.id] = (qtyBy[l.id] || 0) + l.qty; const c = (this.items[l.id] || {}).cat; catN[c] = (catN[c] || 0) + l.qty; });
+    const cats = AV.cats.map(c => {
+      const on = !s.q && c.id === s.cat, cu = c.dest === 'cuisine';
+      return { name: c.name, dest: c.dest, n: catN[c.id] ? String(catN[c.id]) : '', bg: on ? (cu ? '#FBEEE6' : '#E9F0FB') : 'transparent', color: on ? (cu ? '#9E4215' : '#21509F') : '#3E4441', weight: on ? 600 : 500, onClick: () => this.setState({ cat: c.id, q: '' }) };
+    });
+    const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const q = norm(s.q.trim()), cur = AV.cats.find(c => c.id === s.cat) || AV.cats[0], cu = cur.dest === 'cuisine';
+    const list = q ? AV.items.filter(i => norm(i.name).includes(q)) : AV.items.filter(i => i.cat === cur.id);
+    const gridItems = list.map(it => {
+      const d = this.dest[it.cat], hasVar = it.groups.some(g => g.variant), out = (s.menu || {})[it.id] && s.menu[it.id].out ? s.menu[it.id] : null;
+      return { name: it.name, price: (hasVar ? 'dès ' : '') + F(it.price) + ' F', hasOpts: it.groups.length > 0, qty: String(qtyBy[it.id] || 0), hasQty: !!qtyBy[it.id],
+        ph: d === 'cuisine' ? 'repeating-linear-gradient(135deg,#F7EAE1 0 9px,#F2E0D4 9px 18px)' : 'repeating-linear-gradient(135deg,#E7EEF9 0 9px,#DCE6F5 9px 18px)',
+        phInk: d === 'cuisine' ? '#B0927F' : '#8A9BB6', onClick: () => out ? this.showToast(it.name + ' épuisé · signalé ' + (out.station === 'bar' ? 'par le bar' : 'par la cuisine') + ' à ' + this.hm(out.at)) : this.tapItem(it), isOut: !!out, op: out ? '.55' : '1',
+        bg: (window.AV_PHOTOS || {})[it.id] ? 'url("' + window.AV_PHOTOS[it.id].u + '")' : 'none', hasImg: !!(window.AV_PHOTOS || {})[it.id], noImg: !(window.AV_PHOTOS || {})[it.id] };
+    });
+    const mapDraft = l => ({ name: l.name, qty: String(l.qty), detail: l.detail, hasDetail: !!l.detail, note: l.note, hasNote: !!l.note, noNote: !l.note, total: F(l.qty * l.unit),
+      minus: () => this.bump(l.uid, -1), plus: () => this.bump(l.uid, 1), edit: () => this.setState({ sheet: 'line', sd: { uid: l.uid, text: l.note } }) });
+    const PS = { sent: ['Envoyé', '#FFFFFF', '#5E625F', '1px dashed #B9B5AD'], prep: ['En préparation', '#F0EEEA', '#3E4441', '1px solid #F0EEEA'], ready: ['Prêt', '#E3F3EA', '#17714A', '1px solid #E3F3EA'], served: ['Servi', 'transparent', '#8E918D', '1px solid transparent'], cancelReq: ['Annulation demandée', '#FBE9E7', '#B3342D', '1px solid #FBE9E7'], cancelled: ['Annulé', 'transparent', '#B3342D', '1px solid transparent'], unavail: ['Indisponible', '#FBE9E7', '#B3342D', '1px solid #FBE9E7'] };
+    const sent = o.lines.filter(l => l.status !== 'draft');
+    const sentLines = sent.map(l => {
+      const p = PS[l.status === 'cancelled' && l.unavail ? 'unavail' : l.status], sub = [l.detail, l.note && ('« ' + l.note + ' »')].filter(Boolean).join(' · ');
+      return { qty: l.qty, name: l.name, sub, hasSub: !!sub, pill: p[0], pillBg: p[1], pillColor: p[2], pillBorder: p[3], dot: l.dest === 'cuisine' ? '#D2622C' : '#2C67C9', ink: l.status === 'served' || l.status === 'cancelled' ? '#8E918D' : '#14201B', onClick: () => this.setState({ sheet: 'cancel', sd: { uid: l.uid, reason: '' } }) };
+    });
+    const dC = draft.filter(l => l.dest === 'cuisine'), dB = draft.filter(l => l.dest === 'bar');
+    const nC = dC.reduce((a, l) => a + l.qty, 0), nB = dB.reduce((a, l) => a + l.qty, 0), has = draft.length > 0;
+    return {
+      tblId: tid, tblTitle: this.title(tid), isTableOrder: !o.kind, totalLabel: o.kind ? (o.fee ? 'Total · livraison ' + F(o.fee) + ' F incluse' : 'Total') : 'Total table', tblMeta: o.kind ? [o.cust.name, o.kind === 'take' ? 'retrait ' + o.cust.when : o.cust.addr + (o.cust.landmark ? ' (' + o.cust.landmark + ')' : ''), o.cust.tel].filter(Boolean).join(' · ') : this.zoneName(tid) + ' · ouverte à ' + this.hm(o.at) + ' · ' + this.ago(o.at), guestsLabel: o.g + (o.g > 1 ? ' couverts' : ' couvert'),
+      back: () => this.setState({ screen: 'plan', sheet: null }), editGuests: () => this.setState({ sheet: 'guests', sd: { id: tid, mode: 'edit' } }), askBill: () => this.setState({ sheet: 'bill', sd: {} }),
+      catsCuisine: cats.filter(c => c.dest === 'cuisine'), catsBar: cats.filter(c => c.dest === 'bar'), q: s.q, onQ: e => this.setState({ q: e.target.value }),
+      gridTitle: q ? 'Résultats' : cur.name, hasDestPill: !q, destLabel: cu ? 'Part en cuisine' : 'Part au bar', destIcon: cu ? 'skillet' : 'local_bar', destBg: cu ? '#FBEEE6' : '#E9F0FB', destColor: cu ? '#9E4215' : '#21509F',
+      gridItems, noResults: gridItems.length === 0, photoTiles: photo,
+      hasBill: !!o.bill, billNote: o.bill ? (o.bill.outdated ? 'Addition du ' + this.hm(o.bill.at) + ' dépassée · la commande a changé depuis. Redemandez l’addition pour la mettre à jour.' : 'Addition demandée à ' + this.hm(o.bill.at) + (o.bill.mode === 'print' ? ' · imprimée à la caisse' : ' · présentée sur la tablette')) : '',
+      hasSent: sent.length > 0, sentLines, hasReady: sent.some(l => l.status === 'ready'), markServed: () => this.markServed(tid),
+      draftCount: has ? (nC + nB) + (nC + nB > 1 ? ' articles' : ' article') : '', noDraft: !has,
+      hasDraftCuisine: dC.length > 0, hasDraftBar: dB.length > 0, draftCuisine: dC.map(mapDraft), draftBar: dB.map(mapDraft),
+      tblTotal: F(this.total(o)) + ' F',
+      sendLabel: has ? 'Envoyer' : 'Rien à envoyer', sendSub: [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(' · '),
+      sendBg: has ? '#14201B' : '#ECEAE5', sendColor: has ? '#FFFFFF' : '#8E918D', sendCursor: has ? 'pointer' : 'default',
+      send: () => this.send(tid)
+    };
+  }
+  tapItem(it) {
+    if (it.groups.length) return this.setState({ sheet: 'options', sd: { id: it.id, sel: {}, notes: [], text: '', qty: 1 } });
+    this.addLine(this.state.tableId, it.id, 1, '', it.price, '');
+  }
+  addLine(tid, id, qty, detail, unit, note) {
+    this.setOrder(tid, o => {
+      const same = o.lines.find(l => l.status === 'draft' && l.id === id && l.detail === detail && l.note === note && l.unit === unit);
+      if (same) same.qty += qty; else o.lines.push(this.mkLine(id, qty, 'draft', detail, unit, note));
+      return o;
+    });
+  }
+  bump(uid, d) {
+    this.setOrder(this.state.tableId, o => {
+      const l = o.lines.find(x => x.uid === uid); if (!l) return o;
+      l.qty += d; if (l.qty <= 0) o.lines = o.lines.filter(x => x.uid !== uid);
+      return o;
+    });
+  }
+  send(tid) {
+    const o = this.state.orders[tid]; if (!o) return;
+    const draft = o.lines.filter(l => l.status === 'draft'); if (!draft.length) return;
+    const uids = draft.map(l => l.uid), cnt = d => draft.filter(l => l.dest === d).reduce((a, l) => a + l.qty, 0), nC = cnt('cuisine'), nB = cnt('bar');
+    const rnd = 'r' + Date.now();
+    this.setOrder(tid, o => { o.lines.forEach(l => { if (l.status === 'draft') { l.status = 'sent'; l.round = rnd; l.sentAt = Date.now(); } }); if (o.bill) o.bill = Object.assign({}, o.bill, { outdated: (o.bill.outdated || 0) + nC + nB }); return o; });
+    this.setState({ screen: 'plan', sheet: null });
+    this.showToast(this.title(tid) + ' envoyée · ' + [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(', '));
+    if ((this.props.simulateKitchen ?? true) && !window.AVBus.alive('kds_cuisine') && !window.AVBus.alive('kds_bar')) {
+      this.tm = this.tm || [];
+      const step = (ms, dest, from, to) => this.tm.push(setTimeout(() => this.advance(tid, uids, dest, from, to), ms));
+      step(2500, 'bar', 'sent', 'prep'); step(6000, 'bar', 'prep', 'ready');
+      step(4000, 'cuisine', 'sent', 'prep'); step(12000, 'cuisine', 'prep', 'ready');
+    }
+  }
+  advance(tid, uids, dest, from, to) {
+    const o = this.state.orders[tid]; if (!o) return;
+    const match = l => uids.includes(l.uid) && l.dest === dest && l.status === from;
+    if (!o.lines.some(match)) return;
+    const viewing = this.state.screen === 'order' && this.state.tableId === tid;
+    this.setOrder(tid, o => { o.lines.forEach(l => { if (match(l)) l.status = to; }); if (to === 'ready' && !viewing) o.ready = true; return o; });
+    if (to === 'ready') this.showToast(this.title(tid) + ' · ' + (dest === 'bar' ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
+  }
+  markServed(tid) {
+    this.setOrder(tid, o => { o.lines.forEach(l => { if (l.status === 'ready') l.status = 'served'; }); o.ready = false; return o; });
+  }
+
+  setSd(patch) { this.setState(s => ({ sd: Object.assign({}, s.sd, patch) })); }
+  pickGuests(id, mode, n) {
+    if (mode === 'edit') { this.setOrder(id, o => { o.g = n; return o; }); return this.setState({ sheet: null, sd: null }); }
+    this.setState(s => { const resa = Object.assign({}, s.resa); delete resa[id]; return { resa, resaList: (s.resaList || []).map(r => r.day === 0 && r.table === id && r.status === 'upcoming' ? Object.assign({}, r, { status: 'seated' }) : r), orders: Object.assign({}, s.orders, { [id]: { w: s.user, g: n, at: Date.now(), ready: false, bill: null, lines: [] } }) }; });
+    this.openTable(id);
+  }
+  pickOpt(gi, ci, multi, req) {
+    this.setState(s => {
+      const sel = Object.assign({}, s.sd.sel), cur = sel[gi] || [];
+      sel[gi] = multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !req ? [] : [ci]);
+      return { sd: Object.assign({}, s.sd, { sel }) };
+    });
+  }
+  toggleNote(n) { this.setState(s => { const notes = (s.sd.notes || []).slice(), i = notes.indexOf(n); if (i >= 0) notes.splice(i, 1); else notes.push(n); return { sd: Object.assign({}, s.sd, { notes }) }; }); }
+  toggleLineNote(n) { this.setState(s => { const parts = (s.sd.text || '').split(',').map(x => x.trim()).filter(Boolean), i = parts.indexOf(n); if (i >= 0) parts.splice(i, 1); else parts.push(n); return { sd: Object.assign({}, s.sd, { text: parts.join(', ') }) }; }); }
+  unitFor(it, sel) {
+    let unit = it.price; const parts = [];
+    it.groups.forEach((g, gi) => { if (g.variant && (sel[gi] || []).length) unit = g.choices[sel[gi][0]][1]; });
+    it.groups.forEach((g, gi) => (sel[gi] || []).forEach(ci => { const c = g.choices[ci]; parts.push(c[0]); if (!g.variant) unit += c[1]; }));
+    return { unit, detail: parts.join(' · ') };
+  }
+  addFromOptions() {
+    const s = this.state, sd = s.sd, it = this.items[sd.id], sel = sd.sel || {};
+    if (it.groups.some((g, gi) => g.req && !(sel[gi] || []).length)) return;
+    const r = this.unitFor(it, sel), note = (sd.notes || []).concat((sd.text || '').trim() ? [sd.text.trim()] : []).join(', ');
+    this.addLine(s.tableId, it.id, sd.qty || 1, r.detail, r.unit, note);
+    this.setState({ sheet: null, sd: null });
+  }
+  requestCancel(uid, reason) {
+    if (!reason) return;
+    this.setOrder(this.state.tableId, o => { const l = o.lines.find(x => x.uid === uid); if (l) { l.prev = l.status; l.status = 'cancelReq'; l.reason = reason; l.reqAt = Date.now(); } return o; });
+    this.setState({ sheet: null, sd: null });
+    this.showToast('Demande d’annulation envoyée au manager');
+  }
+  billPrint() {
+    const s = this.state, o = s.orders[s.tableId]; if (!o || o.lines.some(l => l.status === 'draft')) return;
+    this.setOrder(s.tableId, o => { o.bill = { mode: 'print', at: Date.now() }; return o; });
+    this.setState({ sheet: null, sd: null, screen: 'plan' });
+    this.showToast('Addition · ' + this.title(s.tableId) + ' imprimée à la caisse');
+  }
+  billShow() {
+    const s = this.state, o = s.orders[s.tableId]; if (!o || o.lines.some(l => l.status === 'draft')) return;
+    this.setState({ sheet: null, sd: null, screen: 'billView' });
+  }
+  billDone() {
+    const tid = this.state.tableId;
+    this.setOrder(tid, o => { o.bill = { mode: 'tablet', at: Date.now() }; return o; });
+    this.setState({ screen: 'plan' });
+    this.showToast(this.title(tid) + ' · encaissez en espèces, puis remettez à la caisse');
+  }
+
+  vSheets() {
+    const s = this.state, AV = window.AV, sd = s.sd || {}, F = n => this.fmt(n), sh = s.sheet;
+    const chip = on => ({ bg: on ? '#14201B' : '#FFFFFF', color: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #D6D2CA' });
+    const close = () => this.setState({ sheet: null, sd: null });
+    const v = { hasSheet: !!sh, closeSheet: close, stop: e => e.stopPropagation(), shGuests: sh === 'guests', shOptions: sh === 'options', shLine: sh === 'line', shInfo: sh === 'info', shResa: sh === 'resa', shCancel: sh === 'cancel', shBill: sh === 'bill' };
+    const destUi = d => d === 'cuisine' ? { label: 'Part en cuisine', icon: 'skillet', bg: '#FBEEE6', color: '#9E4215', ph: 'repeating-linear-gradient(135deg,#F7EAE1 0 9px,#F2E0D4 9px 18px)', phInk: '#B0927F' } : { label: 'Part au bar', icon: 'local_bar', bg: '#E9F0FB', color: '#21509F', ph: 'repeating-linear-gradient(135deg,#E7EEF9 0 9px,#DCE6F5 9px 18px)', phInk: '#8A9BB6' };
+    if (sh === 'guests') {
+      const o = s.orders[sd.id], r = s.resa[sd.id], t = AV.tables.find(x => x.id === sd.id);
+      const cur = sd.mode === 'edit' && o ? o.g : (sd.mode === 'resa' && r ? r.n : 0);
+      Object.assign(v, { gTitle: 'Table ' + sd.id + ' · ' + this.zoneName(sd.id), gSub: sd.mode === 'edit' ? 'Modifier le nombre de couverts' : t.seats + ' places · combien de personnes ?',
+        gNums: Array.from({ length: 12 }, (_, i) => i + 1).map(n => Object.assign({ n: String(n), onClick: () => this.pickGuests(sd.id, sd.mode, n) }, chip(n === cur))) });
+    }
+    if (sh === 'options') {
+      const it = this.items[sd.id], du = destUi(this.dest[it.cat]), sel = sd.sel || {}, qty = sd.qty || 1, missing = [];
+      const groups = it.groups.map((g, gi) => {
+        const picked = sel[gi] || [];
+        if (g.req && !picked.length) missing.push(g.label.toLowerCase());
+        return { label: g.label, hint: g.multi ? 'Plusieurs choix possibles' : (g.req ? 'Obligatoire' : 'Facultatif'), hintColor: g.req && !picked.length ? '#B04A17' : '#8E918D',
+          choices: g.choices.map((c, ci) => { const on = picked.includes(ci); return Object.assign({ label: c[0], price: g.variant ? F(c[1]) + ' F' : (c[1] ? '+' + F(c[1]) : ''), hasPrice: !!(g.variant || c[1] > 0), priceColor: on ? 'rgba(255,255,255,.72)' : '#5E625F', onClick: () => this.pickOpt(gi, ci, g.multi, g.req) }, chip(on)); }) };
+      });
+      const r = this.unitFor(it, sel), notes = sd.notes || [];
+      const ph = (window.AV_PHOTOS || {})[it.id];
+      Object.assign(v, { oBg: ph ? 'url("' + ph.u + '")' : 'none', oHasImg: !!ph, oNoImg: !ph, oName: it.name, oPrice: (it.groups.some(g => g.variant) ? 'dès ' : '') + F(it.price) + ' F', oDest: du.label, oDestIcon: du.icon, oDestBg: du.bg, oDestColor: du.color, oPh: du.ph, oPhInk: du.phInk,
+        oGroups: groups, oNotes: AV.notes[this.dest[it.cat]].map(n => Object.assign({ label: n, onClick: () => this.toggleNote(n) }, chip(notes.includes(n)))),
+        oText: sd.text || '', onOText: e => this.setSd({ text: e.target.value }), oQty: String(qty), oMinus: () => this.setSd({ qty: Math.max(1, qty - 1) }), oPlus: () => this.setSd({ qty: qty + 1 }),
+        oAddLabel: missing.length ? 'Choisir : ' + missing.join(', ') : 'Ajouter · ' + F(r.unit * qty) + ' F', oAddBg: missing.length ? '#ECEAE5' : '#14201B', oAddColor: missing.length ? '#5E625F' : '#FFFFFF', oAdd: () => this.addFromOptions() });
+    }
+    if (sh === 'line') {
+      const o = s.orders[s.tableId], l = o && o.lines.find(x => x.uid === sd.uid);
+      if (!l) { v.shLine = false; v.hasSheet = false; }
+      else {
+        const text = sd.text || '', parts = text.split(',').map(x => x.trim());
+        Object.assign(v, { lName: l.name, lDetail: l.detail, lHasDetail: !!l.detail, lQty: String(l.qty), lMinus: () => this.bump(l.uid, -1), lPlus: () => this.bump(l.uid, 1),
+          lNotes: AV.notes[l.dest].map(n => Object.assign({ label: n, onClick: () => this.toggleLineNote(n) }, chip(parts.includes(n)))), lText: text, onLText: e => this.setSd({ text: e.target.value }),
+          lSave: () => { this.setOrder(s.tableId, o => { const x = o.lines.find(y => y.uid === l.uid); if (x) x.note = (this.state.sd.text || '').trim(); return o; }); close(); },
+          lRemove: () => { this.setOrder(s.tableId, o => { o.lines = o.lines.filter(x => x.uid !== l.uid); return o; }); close(); } });
+      }
+    }
+    if (sh === 'info') {
+      const o = s.orders[sd.id], w = o && this.person(o.w);
+      if (o) Object.assign(v, { iTitle: 'Table ' + sd.id + ' · ' + this.zoneName(sd.id), iWaiter: w.name, iIni: w.ini, iMeta: o.g + ' couverts · ouverte à ' + this.hm(o.at) + ' · ' + this.ago(o.at), iTotal: F(this.total(o)) + ' F',
+        iLines: o.lines.map(l => ({ text: l.qty + ' × ' + l.name, total: F(l.qty * l.unit) })), iRule: 'Seuls ' + w.short + ' et le manager peuvent modifier cette table.', iHasBill: !!o.bill });
+    }
+    if (sh === 'resa') {
+      const r = s.resa[sd.id];
+      if (r) Object.assign(v, { rTitle: 'Table ' + sd.id + ' · ' + this.zoneName(sd.id), rName: r.name, rAt: r.at, rN: r.n + ' personnes', rTel: r.tel, rSeat: () => this.setState({ sheet: 'guests', sd: { id: sd.id, mode: 'resa' } }) });
+    }
+    if (sh === 'cancel') {
+      const o = s.orders[s.tableId], l = o && o.lines.find(x => x.uid === sd.uid);
+      if (l) {
+        const pending = l.status === 'cancelReq';
+        Object.assign(v, { cLine: l.qty + ' × ' + l.name, cDetail: l.detail, cHasDetail: !!l.detail, cPending: pending, cOpen: !pending && l.status !== 'cancelled', cReason: l.reason || '',
+          cReasons: ['Erreur de saisie', 'Le client a changé d’avis', 'Article indisponible', 'Attente trop longue'].map(r => Object.assign({ label: r, onClick: () => this.setSd({ reason: r }) }, chip(sd.reason === r))),
+          cBtnBg: sd.reason ? '#C93B33' : '#ECEAE5', cBtnColor: sd.reason ? '#FFFFFF' : '#8E918D', cSend: () => this.requestCancel(l.uid, sd.reason) });
+      }
+    }
+    if (sh === 'bill') {
+      const o = s.orders[s.tableId];
+      if (o) {
+        const nD = o.lines.filter(l => l.status === 'draft').reduce((a, l) => a + l.qty, 0);
+        const pend = o.lines.filter(l => l.status === 'sent' || l.status === 'prep').length;
+        const bl = o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled'), tot = bl.reduce((a, l) => a + l.qty * l.unit, 0), n = bl.reduce((a, l) => a + l.qty, 0);
+        Object.assign(v, { bTitle: 'Addition · ' + this.title(s.tableId), bTotal: F(tot) + ' F', bCount: n + (n > 1 ? ' articles' : ' article') + ' · ' + o.g + (o.g > 1 ? ' couverts' : ' couvert'),
+          bBlocked: nD > 0, bBlockText: nD + (nD > 1 ? ' articles ne sont pas encore envoyés.' : ' article n’est pas encore envoyé.') + ' Envoyez-les ou retirez-les avant de demander l’addition.',
+          bHasPend: pend > 0 && !nD, bPendText: pend + (pend > 1 ? ' articles sont' : ' article est') + ' encore en préparation. Ils figurent déjà sur l’addition.',
+          bOpacity: nD ? '.45' : '1', bCursor: nD ? 'not-allowed' : 'pointer', bPrint: () => this.billPrint(), bShow: () => this.billShow() });
+      }
+    }
+    if (s.screen === 'billView') {
+      const o = s.orders[s.tableId];
+      if (o) {
+        const p = this.person(o.w), lines = o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled'), tot = lines.reduce((a, l) => a + l.qty * l.unit, 0);
+        Object.assign(v, { bvTable: this.title(s.tableId) + (o.kind ? '' : ' · ' + this.zoneName(s.tableId)), bvMeta: o.g + (o.g > 1 ? ' couverts' : ' couvert') + ' · Serveur : ' + p.short,
+          bvDate: new Date(s.now).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' · ' + this.hm(s.now),
+          bvLines: lines.map(l => ({ qty: String(l.qty), name: l.name, detail: l.detail, hasDetail: !!l.detail, total: F(l.qty * l.unit) })), bvTotal: F(tot) + ' FCFA',
+          bvBack: () => this.setState({ screen: 'order' }), bvDone: () => this.billDone() });
+      }
+    }
+    return v;
+  }
+
+  openProfile(tab) { this.setState({ screen: 'profile', sheet: null, sd: null, ptab: tab || 'today', pday: 0, pexp: null, pw0: '', pw1: '', pw2: '', pwErr: '' }); }
+  histFor(uid) {
+    this.hcache = this.hcache || {};
+    if (!this.hcache[uid]) { const now = Date.now(), AV = window.AV; this.hcache[uid] = { closed: AV.todayClosed(uid, now), days: AV.history(uid, now), sched: AV.schedule(uid, now) }; }
+    return this.hcache[uid];
+  }
+  dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
+  dayName(t, month) {
+    const t0 = new Date(this.state.now); t0.setHours(0, 0, 0, 0);
+    const diff = Math.round((t0.getTime() - t) / 86400000);
+    if (diff === 0) return 'Aujourd’hui';
+    if (diff === 1) return 'Hier';
+    if (diff === -1) return 'Demain';
+    const s = new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: month || 'short' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  savePw() {
+    const s = this.state;
+    if (!s.pw0) return this.setState({ pwErr: 'Saisissez votre mot de passe actuel.' });
+    if ((s.pw1 || '').length < 6) return this.setState({ pwErr: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' });
+    if (s.pw1 !== s.pw2) return this.setState({ pwErr: 'Les deux nouveaux mots de passe ne correspondent pas.' });
+    if (s.pw1 === s.pw0) return this.setState({ pwErr: 'Choisissez un mot de passe différent de l’actuel.' });
+    const me = this.person(s.user);
+    if (me.pw && s.pw0 !== me.pw) return this.setState({ pwErr: 'Le mot de passe actuel est incorrect.' });
+    if (s.staff) this.busUpdate(sh => { const m = (sh.staff || []).find(x => x.id === s.user); if (m) m.pw = s.pw1; return { kind: 'staff', text: 'Mot de passe modifié · ' + me.short, who: me.short }; });
+    this.setState({ pw0: '', pw1: '', pw2: '', pwErr: '' });
+    this.showToast('Mot de passe modifié');
+  }
+  vProfile() {
+    const s = this.state, AV = window.AV, me = s.user, p = this.person(me), F = n => this.fmt(n), h = this.histFor(me), tab = s.ptab || 'today';
+    const t0 = new Date(s.now); t0.setHours(0, 0, 0, 0);
+    const lt = l => l.status === 'cancelled' ? 0 : l.qty * l.unit, sum = os => os.reduce((a, o) => a + o.lines.reduce((b, l) => b + lt(l), 0), 0);
+    const zn = id => (AV.zones.find(z => z.id === id) || {}).name || '';
+    const live = AV.tables.filter(t => s.orders[t.id] && s.orders[t.id].w === me).map(t => { const o = s.orders[t.id]; return { key: 'live-' + t.id, table: t.id, zone: t.zone, g: o.g, at: o.at, end: null, lines: o.lines.filter(l => l.status !== 'draft'), live: true, bill: !!o.bill }; });
+    const today = live.concat(h.closed.map((o, i) => Object.assign({ key: 'c' + i }, o))).sort((a, b) => b.at - a.at);
+    const days = [{ date: t0.getTime(), orders: today }].concat(h.days.map((d, i) => ({ date: d.date, orders: d.orders.map((o, j) => Object.assign({ key: 'd' + i + '-' + j }, o)) })));
+    const SL = { draft: 'À envoyer', sent: 'Envoyé', prep: 'En préparation', ready: 'Prêt', served: 'Servi', cancelReq: 'Annulation demandée' };
+    const rowOf = o => {
+      const tot = o.lines.reduce((b, l) => b + lt(l), 0), n = o.lines.reduce((b, l) => b + (l.status === 'cancelled' ? 0 : l.qty), 0), open = s.pexp === o.key;
+      const st = o.live ? (o.bill ? ['Addition demandée', '#EFEAFB', '#5A3BAF'] : ['En cours', '#E3F3EA', '#17714A']) : ['Encaissée', '#F0EEEA', '#3E4441'];
+      const nc = o.lines.filter(l => l.status === 'cancelled').length;
+      return { table: o.table, when: this.hm(o.at) + (o.end ? ' – ' + this.hm(o.end) : ' · en cours') + ' · ' + zn(o.zone), meta: o.g + (o.g > 1 ? ' couverts' : ' couvert') + ' · ' + n + (n > 1 ? ' articles' : ' article') + (nc ? ' · ' + nc + ' annulé' + (nc > 1 ? 's' : '') : ''),
+        total: F(tot) + ' F', pill: st[0], pillBg: st[1], pillColor: st[2], open, chev: open ? 'expand_less' : 'expand_more', toggle: () => this.setState({ pexp: open ? null : o.key }),
+        lines: o.lines.map(l => ({ text: l.qty + ' × ' + l.name, detail: l.detail, hasDetail: !!l.detail, st: l.status === 'cancelled' ? (l.unavail ? (l.reason || 'Indisponible') : 'Annulé par le manager · ' + (l.reason || '')) : (SL[l.status] || ''), stColor: l.status === 'cancelled' || l.status === 'cancelReq' ? '#B3342D' : '#8E918D', total: l.status === 'cancelled' ? '—' : F(l.qty * l.unit), deco: l.status === 'cancelled' ? 'line-through' : 'none' })) };
+    };
+    const wk = h.sched.week, wkLabel = new Date(wk[0].day).getDate() + ' – ' + new Date(wk[6].day).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+    const titles = { today: ['Aujourd’hui', this.dayName(t0.getTime(), 'long') === 'Aujourd’hui' ? new Date(s.now).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''], history: ['Historique', '30 derniers jours'], hours: ['Horaires', 'Semaine du ' + wkLabel], account: ['Compte', 'Identifiant et mot de passe'] };
+    const v = { isProfile: true, pName: p.name, pIni: p.ini, pUser: p.user, pSince: 'Connecté depuis ' + this.hm(s.since || s.now), pBack: () => this.setState({ screen: 'plan' }), pLock: () => this.lock(),
+      pTitle: titles[tab][0], pSub: titles[tab][1],
+      pTabs: [['today', 'today', 'Aujourd’hui'], ['history', 'history', 'Historique'], ['hours', 'schedule', 'Horaires'], ['account', 'manage_accounts', 'Compte']].map(([id, icon, label]) => ({ icon, label, bg: tab === id ? '#F0EEEA' : 'transparent', weight: tab === id ? 600 : 500, onClick: () => this.setState({ ptab: id, pexp: null, pwErr: '' }) })),
+      pIsToday: tab === 'today', pIsHistory: tab === 'history', pIsHours: tab === 'hours', pIsAccount: tab === 'account', pShowOrders: tab === 'today' || tab === 'history' };
+    if (v.pShowOrders) {
+      const pday = tab === 'today' ? 0 : Math.min(s.pday || 0, days.length - 1), sel = days[pday], rows = sel.orders.map(rowOf), tot = sum(sel.orders), cov = sel.orders.reduce((a, o) => a + o.g, 0);
+      Object.assign(v, { pRows: rows, pNoRows: rows.length === 0, pListTitle: tab === 'today' ? 'Tables du service' : this.dayName(sel.date, 'long'), pListSub: rows.length + (rows.length > 1 ? ' tables · ' : ' table · ') + F(tot) + ' F' });
+      if (tab === 'today') v.pStats = [['Tables servies', String(rows.length), ''], ['Couverts', String(cov), ''], ['Ventes', F(tot), 'F'], ['Addition moyenne', F(rows.length ? tot / rows.length : 0), 'F']].map(([label, value, unit]) => ({ label, value, unit }));
+      if (tab === 'history') Object.assign(v, {
+        pDays: days.map((d, i) => { const on = i === pday; return { label: this.dayName(d.date), sub: d.orders.length + ' tables · ' + F(sum(d.orders)) + ' F', bg: on ? '#14201B' : 'transparent', color: on ? '#FFFFFF' : '#14201B', subc: on ? 'rgba(255,255,255,.65)' : '#8E918D', onClick: () => this.setState({ pday: i, pexp: null }) }; }),
+        pMonth: F(days.reduce((a, d) => a + sum(d.orders), 0)) + ' F', pMonthSub: days.reduce((a, d) => a + d.orders.length, 0) + ' tables · ' + days.length + ' services' });
+    }
+    if (tab === 'hours') {
+      let worked = 0, planned = 0;
+      const rows = wk.map(d => {
+        const isT = d.day === t0.getTime(), end = d.actual ? (d.actual.out || s.now) : 0;
+        if (d.plan) planned += d.plan.end - d.plan.start;
+        if (d.actual) worked += end - d.actual.in;
+        return { day: this.dayName(d.day), plan: d.off ? 'Repos' : this.hm(d.plan.start) + ' – ' + this.hm(d.plan.end) + ' · ' + d.plan.zone, planColor: d.off ? '#8E918D' : '#14201B',
+          actual: d.actual ? (d.actual.out ? 'Pointé ' + this.hm(d.actual.in) + ' → ' + this.hm(d.actual.out) : 'Pointé à ' + this.hm(d.actual.in) + ' · en service') : (d.off ? '' : 'À venir'),
+          actColor: d.actual && !d.actual.out ? '#17714A' : '#5E625F', dur: d.actual ? this.dur(end - d.actual.in) : '', bg: isT ? '#F6F5F2' : '#FFFFFF', weight: isT ? 600 : 500 };
+      });
+      Object.assign(v, { hRows: rows, hWorked: this.dur(worked), hPlanned: this.dur(planned), hPct: Math.min(100, Math.round(worked / Math.max(1, planned) * 100)) + '%',
+        hNext: h.sched.next.map(n => ({ day: this.dayName(n.day), time: this.hm(n.start) + ' – ' + this.hm(n.end), zone: n.zone })) });
+    }
+    if (tab === 'account') {
+      const ok1 = (s.pw1 || '').length >= 6, ok2 = !!s.pw1 && s.pw1 === s.pw2;
+      Object.assign(v, { pw0: s.pw0 || '', pw1: s.pw1 || '', pw2: s.pw2 || '', onPw0: e => this.setState({ pw0: e.target.value, pwErr: '' }), onPw1: e => this.setState({ pw1: e.target.value, pwErr: '' }), onPw2: e => this.setState({ pw2: e.target.value, pwErr: '' }),
+        pwErr: s.pwErr || '', pwHasErr: !!s.pwErr, pwSave: () => this.savePw(),
+        r1Icon: ok1 ? 'check_circle' : 'radio_button_unchecked', r1Color: ok1 ? '#17714A' : '#8E918D', r2Icon: ok2 ? 'check_circle' : 'radio_button_unchecked', r2Color: ok2 ? '#17714A' : '#8E918D' });
+    }
+    return v;
+  }
+
+  newOrder(kind, cust, fee) {
+    this.seq = this.seq || { take: 14, deliv: 6 }; this.seq[kind] += 1;
+    const id = (kind === 'take' ? 'A-' : 'L-') + String(this.seq[kind]).padStart(3, '0');
+    this.setState(st => ({ orders: Object.assign({}, st.orders, { [id]: { w: st.user, g: 1, at: Date.now(), ready: false, bill: null, lines: [], kind, cust, fee: fee || 0 } }), sheet: null, sd: null }));
+    this.openTable(id);
+    this.showToast((kind === 'take' ? 'Commande à emporter ' : 'Livraison ') + id + ' créée');
+  }
+  setResa(id, status) {
+    this.setState(s => {
+      const r = (s.resaList || []).find(x => x.id === id), resa = Object.assign({}, s.resa);
+      if (r && r.day === 0 && status !== 'upcoming') delete resa[r.table];
+      return { resa, resaList: (s.resaList || []).map(x => x.id === id ? Object.assign({}, x, { status }) : x) };
+    });
+  }
+  saveResa() {
+    const s = this.state, sd = s.sd || {}, err = m => this.setState({ sd: Object.assign({}, sd, { err: m }) });
+    if (!sd.name.trim()) return err('Indiquez le nom du client.');
+    if (!sd.tel.trim()) return err('Indiquez un numéro de téléphone.');
+    if (!sd.table) return err('Choisissez une table.');
+    this.rs = (this.rs || 20) + 1;
+    const r = { id: 'r' + this.rs, day: sd.day, at: sd.at, name: sd.name.trim(), n: sd.n, tel: sd.tel.trim(), table: sd.table, note: sd.note.trim(), by: this.person(s.user).short, status: 'upcoming' };
+    this.setState(st => ({ resaList: (st.resaList || []).concat(r), resa: r.day === 0 ? Object.assign({}, st.resa, { [r.table]: { at: r.at, name: r.name, n: r.n, tel: r.tel } }) : st.resa, sheet: null, sd: null, screen: 'resa', rday: r.day }));
+    this.showToast('Réservation enregistrée · Table ' + r.table + ' à ' + r.at);
+  }
+  inboxDone(x) {
+    const short = this.person(this.state.user).short, o = this.state.orders[x.table];
+    this.busUpdate(sh => { const e = (sh.inbox || []).find(y => y.id === x.id); if (e) { e.status = 'done'; e.by = short; } return { kind: 'call', text: (x.kind === 'bill' ? 'Addition demandée depuis le QR' : 'Appel serveur') + ' · Table ' + x.table, who: short }; });
+    if (x.kind === 'bill' && o && o.w === this.state.user) { this.openTable(x.table); setTimeout(() => this.setState({ sheet: 'bill', sd: {} }), 0); }
+    else this.showToast('Table ' + x.table + ' · ' + short + ' arrive');
+  }
+  qrSkipDefault(x) { const m = this.state.menu || {}, k = {}; (x.lines || []).forEach((l, i) => { if (m[l.id] && m[l.id].out) k[i] = true; }); return k; }
+  confirmQr(id) {
+    const s = this.state, me = s.user, short = this.person(me).short, sd = s.sd || {}, skip = sd.skip || {}, g = sd.g || 2, rnd = 'r' + Date.now(), now = Date.now();
+    let res = null;
+    this.busUpdate(sh => {
+      const e = (sh.inbox || []).find(y => y.id === id); if (!e) return;
+      if (e.status !== 'new') { res = { taken: e.by || 'un autre serveur' }; return; }
+      const cur = sh.orders[e.table];
+      if (cur && cur.w && cur.w !== me) { res = { other: cur.w }; return; }
+      const kept = e.lines.map((l, i) => [l, i]).filter(p => !skip[p[1]]);
+      if (!kept.length) { res = { none: true }; return; }
+      e.status = 'confirmed'; e.by = short; e.skip = e.lines.map((l, i) => i).filter(i => skip[i]);
+      const ord = cur || { w: me, g, at: now, ready: false, bill: null, lines: [] };
+      if (!ord.w) ord.w = me;
+      kept.forEach(([l, i]) => { ord.lines.push({ uid: id + '-' + i, id: l.id, name: l.name, qty: l.qty, status: 'sent', detail: l.detail || '', unit: l.unit, note: l.note || '', dest: l.dest, round: rnd, sentAt: now, qr: id }); });
+      if (ord.bill) ord.bill = Object.assign({}, ord.bill, { outdated: (ord.bill.outdated || 0) + kept.length });
+      sh.orders[e.table] = ord; res = { ok: true, free: !cur, table: e.table };
+      return { kind: 'qr', tid: e.table, text: (cur ? 'Commande QR confirmée et envoyée' : 'Table prise et commande QR envoyée') + ' · Table ' + e.table, who: short };
+    });
+    this.setState({ sheet: null, sd: null });
+    if (!res) return;
+    if (res.taken) return this.showToast('Déjà prise par ' + res.taken);
+    if (res.other) return this.showToast('Table servie par ' + this.person(res.other).short);
+    if (res.none) return this.showToast('Rien à envoyer');
+    this.showToast((res.free ? 'Table ' + res.table + ' est à vous · ' : 'Table ' + res.table + ' · ') + 'commande envoyée en cuisine et au bar');
+  }
+  refuseQr(id) {
+    const short = this.person(this.state.user).short;
+    this.busUpdate(sh => { const e = (sh.inbox || []).find(y => y.id === id); if (e && e.status === 'new') { e.status = 'refused'; e.by = short; } return { kind: 'qr', text: 'Commande QR refusée', who: short }; });
+    this.setState({ sheet: null, sd: null });
+    this.showToast('Commande refusée · passez voir la table');
+  }
+  unavDone(x, open) {
+    const short = this.person(this.state.user).short;
+    this.busUpdate(sh => { const e = (sh.inbox || []).find(y => y.id === x.id); if (e) { e.status = 'done'; e.doneBy = short; } return { kind: 'call', tid: x.table, text: 'Client prévenu · article indisponible · Table ' + x.table, who: short }; });
+    if (!open) return this.setState({ sheet: null, sd: null });
+    const it = this.items[(x.lines[0] || {}).id];
+    this.openTable(x.table); if (it) setTimeout(() => this.setState({ cat: it.cat, q: '' }), 0);
+  }
+  vInbox() {
+    const s = this.state, F = n => this.fmt(n), sd = s.sd || {}, inbox = (s.inbox || []).filter(x => x.status === 'new' && this.forMe(x));
+    const K = { qr: ['qr_code_2', 'Commande QR'], call: ['front_hand', 'Appel'], bill: ['receipt_long', 'L’addition'], unavail: ['remove_shopping_cart', 'Indisponible'] };
+    const subOf = x => x.kind === 'unavail' ? x.lines.map(l => l.qty + ' × ' + l.name).join(', ') + ' · ' + (x.station === 'bar' ? 'bar' : 'cuisine')
+      : x.kind === 'qr' ? (x.lines || []).reduce((a, l) => a + l.qty, 0) + ' article(s)' + (x.name ? ' · ' + x.name : '') + (s.orders[x.table] ? '' : ' · table libre')
+      : x.kind === 'bill' ? 'Le client demande l’addition' : 'Le client appelle un serveur';
+    inbox.sort((a, b) => ((a.kind === 'unavail' ? 0 : 1) - (b.kind === 'unavail' ? 0 : 1)) || a.at - b.at);
+    const v = { hasInbox: inbox.length > 0, inboxCount: String(inbox.length), shQr: s.sheet === 'qr', shUnav: s.sheet === 'unav',
+      inboxRows: inbox.map(x => ({ icon: K[x.kind][0], title: K[x.kind][1] + ' · Table ' + x.table, sub: subOf(x) + ' · ' + this.ago(x.at),
+        btn: x.kind === 'qr' || x.kind === 'unavail' ? 'Voir' : 'J’y vais',
+        onClick: () => x.kind === 'qr' ? this.setState({ sheet: 'qr', sd: { id: x.id, skip: this.qrSkipDefault(x), g: 2 } }) : x.kind === 'unavail' ? this.setState({ sheet: 'unav', sd: { id: x.id } }) : this.inboxDone(x) })) };
+    if (s.sheet === 'qr') {
+      const x = (s.inbox || []).find(y => y.id === sd.id);
+      if (x && x.status === 'new') {
+        const o = s.orders[x.table], other = !!(o && o.w && o.w !== s.user), free = !o, skip = sd.skip || {}, menu = s.menu || {}, g = sd.g || 2;
+        const kept = x.lines.filter((l, i) => !skip[i]), n = kept.reduce((a, l) => a + l.qty, 0), ok = n > 0 && !other;
+        Object.assign(v, { qrTitle: 'Commande QR · Table ' + x.table + ' · ' + this.zoneName(x.table), qrSub: (x.name ? 'De ' + x.name + ' · ' : '') + 'envoyée il y a ' + this.ago(x.at) + (o ? ' · ajoutée à la commande en cours' : ''),
+          qrLines: x.lines.map((l, i) => { const off = !!skip[i], out = !!(menu[l.id] && menu[l.id].out);
+            return { text: l.qty + ' × ' + l.name, detail: [l.detail, l.note && '« ' + l.note + ' »'].filter(Boolean).join(' · '), hasDetail: !!(l.detail || l.note), total: off ? '—' : F(l.qty * l.unit) + ' F', dot: l.dest === 'cuisine' ? '#D2622C' : '#2C67C9',
+              ink: off ? '#8E918D' : '#14201B', deco: off ? 'line-through' : 'none', hasWarn: out || off, warn: out ? 'Épuisé · prévenez le client' : 'Retiré · ne partira pas',
+              chkBg: off ? '#FFFFFF' : '#1E8A5A', chkBorder: off ? '2px solid #D6D2CA' : '2px solid #1E8A5A', chkIcon: off ? '' : 'check', toggle: () => this.setSd({ skip: Object.assign({}, skip, { [i]: !off }) }) }; }),
+          qrTotal: F(kept.reduce((a, l) => a + l.qty * l.unit, 0)) + ' F', qrOther: other, qrOtherText: other ? 'Cette table est servie par ' + this.person(o.w).short + '. Seul ce serveur peut confirmer.' : '',
+          qrFree: free, qrFreeText: 'Table libre. En acceptant, vous devenez le serveur de cette table.', qrG: String(g), qrGMinus: () => this.setSd({ g: Math.max(1, g - 1) }), qrGPlus: () => this.setSd({ g: g + 1 }),
+          qrBtn: !n ? 'Rien à envoyer' : free ? 'Prendre la table et envoyer' : 'Confirmer et envoyer', qrBtnBg: ok ? '#14201B' : '#ECEAE5', qrBtnInk: ok ? '#FFFFFF' : '#8E918D',
+          qrConfirm: () => { if (ok) this.confirmQr(x.id); }, qrRefuse: () => this.refuseQr(x.id) });
+      } else { v.shQr = false; v.hasSheet = false; }
+    }
+    if (s.sheet === 'unav') {
+      const x = (s.inbox || []).find(y => y.id === sd.id);
+      if (x) {
+        const o = s.orders[x.table], bar = x.station === 'bar';
+        Object.assign(v, { uTitle: 'Indisponible · ' + this.title(x.table), uSub: 'Signalé par ' + x.by + (bar ? ' au bar' : ' en cuisine') + ' à ' + this.hm(x.at),
+          uLines: x.lines.map(l => ({ text: l.qty + ' × ' + l.name, detail: l.detail, hasDetail: !!l.detail })),
+          uText: 'L’article est retiré de l’addition et de la carte jusqu’à ce que ' + (bar ? 'le bar' : 'la cuisine') + ' le remette en vente. Prévenez le client et proposez-lui autre chose.',
+          uCanOpen: !!(o && o.w === s.user), uDone: () => this.unavDone(x, false), uOpen: () => this.unavDone(x, true) });
+      } else { v.shUnav = false; v.hasSheet = false; }
+    }
+    return v;
+  }
+  vChannels() {
+    const s = this.state, sd = s.sd || {}, sh = s.sheet, AV = window.AV, F = n => this.fmt(n);
+    const chip = on => ({ bg: on ? '#14201B' : '#FFFFFF', color: on ? '#FFFFFF' : '#14201B', border: on ? '1.5px solid #14201B' : '1.5px solid #D6D2CA' });
+    const setSd = p => this.setState(st => ({ sd: Object.assign({}, st.sd, p) }));
+    const inp = k => e => setSd({ [k]: e.target.value, err: '' });
+    const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+    const base = new Date(s.now); base.setHours(0, 0, 0, 0);
+    const dayLabel = d => d === 0 ? 'Aujourd’hui' : d === 1 ? 'Demain' : cap(new Date(base.getTime() + d * 86400000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }));
+    const v = {
+      newTake: () => this.setState({ sheet: 'newTake', sd: { name: '', tel: '', when: 'Dès que possible', err: '' } }),
+      newDeliv: () => this.setState({ sheet: 'newDeliv', sd: { name: '', tel: '', addr: '', landmark: '', fee: 1000, err: '' } }),
+      openResa: () => this.setState({ screen: 'resa', sheet: null, sd: null, rday: 0 }),
+      shNewTake: sh === 'newTake', shNewDeliv: sh === 'newDeliv', shNewResa: sh === 'newResa'
+    };
+    const errV = { xErr: sd.err || '', xHasErr: !!sd.err };
+    if (sh === 'newTake') {
+      const n = Date.now(), r = m => this.hm(Math.ceil((n + m * 60000) / 300000) * 300000);
+      Object.assign(v, errV, { ntName: sd.name, ntTel: sd.tel, onNtName: inp('name'), onNtTel: inp('tel'),
+        ntWhens: ['Dès que possible', r(30), r(45), r(60)].map(w => Object.assign({ label: w, onClick: () => setSd({ when: w }) }, chip(sd.when === w))),
+        ntCreate: () => { if (!sd.name.trim()) return setSd({ err: 'Indiquez le nom du client.' }); this.newOrder('take', { name: sd.name.trim(), tel: sd.tel.trim(), when: sd.when === 'Dès que possible' ? 'dès que possible' : 'à ' + sd.when }); } });
+    }
+    if (sh === 'newDeliv') {
+      Object.assign(v, errV, { ndName: sd.name, ndTel: sd.tel, ndAddr: sd.addr, ndLandmark: sd.landmark, onNdName: inp('name'), onNdTel: inp('tel'), onNdAddr: inp('addr'), onNdLandmark: inp('landmark'),
+        ndFees: [500, 1000, 1500, 2000].map(f => Object.assign({ label: F(f) + ' F', onClick: () => setSd({ fee: f }) }, chip(sd.fee === f))),
+        ndCreate: () => {
+          if (!sd.name.trim()) return setSd({ err: 'Indiquez le nom du client.' });
+          if (!sd.tel.trim()) return setSd({ err: 'Le téléphone est obligatoire pour une livraison.' });
+          if (!sd.addr.trim()) return setSd({ err: 'Indiquez le quartier ou l’adresse.' });
+          this.newOrder('deliv', { name: sd.name.trim(), tel: sd.tel.trim(), addr: sd.addr.trim(), landmark: sd.landmark.trim() }, sd.fee);
+        } });
+    }
+    if (s.screen === 'resa' || sh === 'newResa') {
+      const list = s.resaList || [], day = s.rday || 0;
+      const ST = { upcoming: ['À venir', '#F0EEEA', '#3E4441'], seated: ['Installés', '#E3F3EA', '#17714A'], noshow: ['Absents', '#FBE9E7', '#B3342D'], cancelled: ['Annulée', '#F6F5F2', '#8E918D'] };
+      const rows = list.filter(r => r.day === day).sort((a, b) => a.at.localeCompare(b.at)).map(r => ({
+        at: r.at, name: r.name, meta: r.n + ' pers. · Table ' + r.table + ' · ' + this.zoneName(r.table), tel: r.tel, note: r.note, hasNote: !!r.note, by: 'Saisie par ' + r.by,
+        pill: ST[r.status][0], pillBg: ST[r.status][1], pillInk: ST[r.status][2], canSeat: r.status === 'upcoming' && day === 0, canCancel: r.status === 'upcoming', ink: r.status === 'cancelled' ? '#8E918D' : '#14201B',
+        seat: () => this.setState({ screen: 'plan', zone: (AV.tables.find(t => t.id === r.table) || {}).zone || s.zone, sheet: 'guests', sd: { id: r.table, mode: 'resa' } }),
+        noShow: () => this.setResa(r.id, 'noshow'), cancel: () => this.setResa(r.id, 'cancelled') }));
+      Object.assign(v, { rDays: [0, 1, 2, 3, 4, 5, 6].map(d => { const n = list.filter(r => r.day === d && r.status !== 'cancelled').length, on = d === day; return { label: dayLabel(d), count: n ? String(n) : '', bg: on ? '#14201B' : 'transparent', color: on ? '#FFFFFF' : '#14201B', sub: on ? 'rgba(255,255,255,.7)' : '#8E918D', onClick: () => this.setState({ rday: d }) }; }),
+        rRows: rows, rEmpty: !rows.length, rTitle: dayLabel(day), rCount: rows.filter(r => r.pill !== 'Annulée').length + ' réservation(s)',
+        rBack: () => this.setState({ screen: 'plan' }), rNew: () => this.setState({ sheet: 'newResa', sd: { name: '', tel: '', day, at: '20:00', n: 2, table: '', note: '', err: '' } }) });
+      if (sh === 'newResa') {
+        const taken = list.filter(r => r.day === sd.day && r.status === 'upcoming').map(r => r.table);
+        Object.assign(v, errV, { nrName: sd.name, nrTel: sd.tel, nrNote: sd.note, onNrName: inp('name'), onNrTel: inp('tel'), onNrNote: inp('note'), nrN: String(sd.n),
+          nrMinus: () => setSd({ n: Math.max(1, sd.n - 1), table: '' }), nrPlus: () => setSd({ n: sd.n + 1, table: '' }),
+          nrDays: [0, 1, 2, 3].map(d => Object.assign({ label: dayLabel(d), onClick: () => setSd({ day: d, table: '' }) }, chip(sd.day === d))),
+          nrTimes: ['12:00', '12:30', '13:00', '13:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30'].map(t => Object.assign({ label: t, onClick: () => setSd({ at: t }) }, chip(sd.at === t))),
+          nrZones: AV.zones.map(z => ({ name: z.name, tables: AV.tables.filter(t => t.zone === z.id && t.seats >= sd.n && !taken.includes(t.id)).map(t => Object.assign({ label: t.id + ' · ' + t.seats + ' pl.', onClick: () => setSd({ table: t.id, err: '' }) }, chip(sd.table === t.id))) })).filter(z => z.tables.length),
+          nrSave: () => this.saveResa() });
+      }
+    }
+    return v;
+  }
+
+  renderVals() {
+    const s = this.state, sc = s.scale, d = new Date(s.now);
+    const v = {
+      devW: Math.round(1316 * sc) + 'px', devH: Math.round(836 * sc) + 'px', devT: 'scale(' + sc + ')',
+      stageRef: this.stageRef, clock: this.hm(s.now),
+      dateLabel: d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+      showGuide: this.guideOn(), mainPad: this.guideOn() ? '20px' : '6px',
+      isLogin: s.screen === 'login', isPlan: s.screen === 'plan', isOrder: s.screen === 'order', isBill: s.screen === 'billView', isProfile: s.screen === 'profile', isResa: s.screen === 'resa',
+      barColor: s.screen === 'login' ? '#FFFFFF' : '#14201B',
+      jTake: () => { this.jump('plan'); this.setState({ sheet: 'newDeliv', sd: { name: '', tel: '', addr: '', landmark: '', fee: 1000, err: '' } }); },
+      jResa: () => { this.jump('plan'); this.setState({ screen: 'resa', rday: 0 }); },
+      jProfile: () => { this.jump('plan'); this.openProfile('today'); },
+      hasToast: !!s.toast, toast: s.toast || '',
+      loginBg: (window.AV_PHOTOS || {}).__login ? 'url("' + window.AV_PHOTOS.__login.u + '")' : 'none',
+      credits: (window.AV_CREDITS || []).map(c => ({ n: c.n, l: c.l })),
+      jLogin: () => this.jump('login'), jPlan: () => this.jump('plan'), jOrder: () => this.jump('order'), jOptions: () => this.jump('options'), jBill: () => this.jump('bill')
+    };
+    Object.assign(v, this.vLogin());
+    if (s.loaded && s.user) {
+      Object.assign(v, this.vPlan());
+      if (this.vOrder) Object.assign(v, this.vOrder());
+      if (this.vSheets) Object.assign(v, this.vSheets());
+      v.openProfile = () => this.openProfile('today');
+      v.jProfile = () => { this.jump('plan'); this.openProfile('today'); };
+      if (s.screen === 'profile') Object.assign(v, this.vProfile());
+      if (this.vChannels) Object.assign(v, this.vChannels());
+      Object.assign(v, this.vInbox());
+    }
+    return v;
+  }
+}
+</script>
+</body>
+</html>
