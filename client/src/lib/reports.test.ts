@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addDays, businessDay, pnl, rangeLabel, rangeOf, signed, type Report } from './reports';
+import { addDays, businessDay, pnl, pnlTotals, rangeLabel, rangeOf, signed, type Report } from './reports';
 import { workbook, zip } from './xlsx';
 import { reportSheets } from '../screens/manager/reportExport';
 
@@ -30,6 +30,7 @@ const REP: Report = {
   from: '2026-12-06', to: '2026-12-07', dayStart: 5,
   totals: { cui: 22500, bar: 5000, disc: 1000, net: 26500, vat: 4042, ht: 22458, tickets: 3, covers: 7, cancelled: { n: 1, amount: 7500 } },
   stock: { cogsBar: 800, cogsCui: 1500, losses: 400, gaps: -400 }, gross: 20158,
+  expenses: { achats: 2000, factures: 10000, fournisseurs: 50000, salaires: 3000 },
   days: [{ day: '2026-12-06', cui: 15000, bar: 5000, disc: 1000, net: 19000, tickets: 2, covers: 5 }, { day: '2026-12-07', cui: 7500, bar: 0, disc: 0, net: 7500, tickets: 1, covers: 2 }],
   cats: [{ id: 'grillades', name: 'Grillades', dest: 'cuisine', qty: 3, amount: 22500 }, { id: 'bieres', name: 'Bières', dest: 'bar', qty: 5, amount: 5000 }],
   items: [{ id: 'poulet', name: 'Poulet braisé', cat: 'grillades', dest: 'cuisine', qty: 3, amount: 22500 }, { id: 'pils', name: 'Pils', cat: 'bieres', dest: 'bar', qty: 5, amount: 5000 }],
@@ -37,16 +38,17 @@ const REP: Report = {
 };
 
 describe('profit and loss statement', () => {
-  it('goes from sales to the gross margin, a gain at the count added back', () => {
+  it('goes from sales to the result: purchases, gross margin, charges and salaries; drinks suppliers left to the stock', () => {
     const lines = pnl(REP);
     expect(lines.map(l => [l.label, (l.sign || 1) * l.amount])).toEqual([
       ['Ventes cuisine', 22500], ['Ventes bar', 5000], ['Remises et offerts', -1000], ['Chiffre d’affaires TTC', 26500],
       ['TVA collectée (18 %)', -4042], ['Chiffre d’affaires HT', 22458], ['Coût des boissons (sorties de stock bar)', -800],
-      ['Coût cuisine (sorties de stock cuisine)', -1500], ['Pertes de stock (casse, périmés, repas, offerts)', -400],
-      ['Écarts d’inventaire et de transfert', 400], ['Marge brute', 20158],
+      ['Coût cuisine (sorties de stock cuisine)', -1500], ['Achats cuisine (dépenses)', -2000], ['Pertes de stock (casse, périmés, repas, offerts)', -400],
+      ['Écarts d’inventaire et de transfert', 400], ['Marge brute', 18158], ['Électricité & eau', -10000], ['Salaires & avances', -3000], ['Résultat', 5158],
     ]);
-    const sum = lines.filter(l => !l.total && l.label !== 'Ventes cuisine' && l.label !== 'Ventes bar').reduce((s, l) => s + (l.sign || 1) * l.amount, 27500);
-    expect(sum).toBe(REP.gross);
+    expect(pnlTotals(REP)).toMatchObject({ gross: 18158, charges: 13000, payroll: 3000, result: 5158, suppliers: 50000 });
+    const loss = pnl({ ...REP, expenses: { factures: 40000 } }).at(-1)!;
+    expect(signed(loss, n => String(n))).toBe('−19842');
     expect(signed(lines[2], n => String(n))).toBe('−1000');
   });
 });
@@ -76,7 +78,7 @@ describe('Excel export', () => {
   it('builds the report workbook: summary, days, categories, items, tickets', () => {
     const tickets = [{ day: '2026-12-06', at: at('2026-12-06T20:15:00'), ticket: 12, src: 'E4', w: 'kossi', g: 2, cashier: 'Akossiwa T.', method: 'cash', doc: 'ticket' as const, sub: 8500, disc: 500, total: 8000, status: 'paid' as const, cancelReason: '' }];
     const sheets = reportSheets(REP, tickets, { name: 'Au Village & Cie' }, id => (id === 'kossi' ? 'Kossi A.' : '—'));
-    expect(sheets.map(s => s.name)).toEqual(['Résumé', 'Par jour', 'Par catégorie', 'Articles', 'Tickets']);
+    expect(sheets.map(s => s.name)).toEqual(['Résumé', 'Par jour', 'Par catégorie', 'Articles', 'Tickets', 'Dépenses']);
     const files = unzip(workbook(sheets));
     expect(Object.keys(files)).toContain('xl/worksheets/sheet5.xml');
     expect(files['xl/workbook.xml']).toContain('name="Par catégorie"');

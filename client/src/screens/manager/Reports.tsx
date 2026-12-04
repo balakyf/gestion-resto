@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { fmt, money, plural } from '../../lib/format';
 import { toast } from '../../lib/toast';
-import { METHOD_LABEL, PERIODS, businessDay, daysBetween, dayLabel, fetchReport, fetchTickets, pct, pnl, rangeLabel, rangeOf, signed, type Period, type Report } from '../../lib/reports';
+import { METHOD_LABEL, PERIODS, businessDay, daysBetween, dayLabel, fetchReport, fetchTickets, pct, pnl, pnlTotals, rangeLabel, rangeOf, signed, type Period, type Report } from '../../lib/reports';
 import { Btn, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { StackChart } from './charts';
+import { fetchExpenses } from '../../lib/expenses';
 import { exportXlsx, printReport, reportHtml } from './reportExport';
 
 const SHOWN_ITEMS = 12;
@@ -41,7 +42,11 @@ export function Reports() {
   const onXlsx = async () => {
     if (!shown) return;
     setBusy('xlsx');
-    try { exportXlsx(shown, await fetchTickets(shown.from, shown.to), st.settings || {}, who); toast('Rapport exporté en Excel'); }
+    try {
+      const [tickets, exp] = await Promise.all([fetchTickets(shown.from, shown.to), fetchExpenses(shown.from, shown.to)]);
+      exportXlsx(shown, tickets, st.settings || {}, who, exp.expenses);
+      toast('Rapport exporté en Excel · ventes, marges et dépenses');
+    }
     catch (e) { toast((e as Error).message || 'Export impossible', true); }
     finally { setBusy(''); }
   };
@@ -84,11 +89,12 @@ export function Reports() {
 
 function ReportBody({ r, allItems, onAllItems }: { r: Report; allItems: boolean; onAllItems: () => void }) {
   const t = r.totals, gross = t.cui + t.bar;
+  const k = pnlTotals(r);
   const kpis = [
-    { icon: 'payments', label: 'Chiffre d’affaires TTC', value: money(t.net), sub: 'après ' + money(t.disc) + ' de remises et offerts' },
-    { icon: 'trending_up', label: 'Marge brute', value: money(r.gross), sub: pct(r.gross, t.ht) + ' du CA HT (' + money(t.ht) + ')', tone: r.gross < 0 ? 'bad' : '' },
-    { icon: 'receipt', label: 'Ticket moyen', value: money(t.tickets ? t.net / t.tickets : 0), sub: plural(t.tickets, 'ticket', 'tickets') + ' · ' + plural(t.covers, 'couvert', 'couverts') },
-    { icon: 'block', label: 'Tickets annulés', value: String(t.cancelled.n), sub: t.cancelled.n ? money(t.cancelled.amount) + ' annulés après encaissement' : 'aucune annulation', tone: t.cancelled.n ? 'warn' : '' },
+    { icon: 'payments', label: 'Chiffre d’affaires TTC', value: money(t.net), sub: plural(t.tickets, 'ticket', 'tickets') + ' · moyen ' + money(t.tickets ? t.net / t.tickets : 0) + ' · ' + plural(t.covers, 'couvert', 'couverts') },
+    { icon: 'trending_up', label: 'Marge brute', value: money(k.gross), sub: pct(k.gross, t.ht) + ' du CA HT (' + money(t.ht) + ')', tone: k.gross < 0 ? 'bad' : '' },
+    { icon: 'receipt_long', label: 'Charges', value: money(k.charges), sub: 'dont salaires ' + money(k.payroll), tone: '' },
+    { icon: 'account_balance', label: 'Résultat', value: (k.result < 0 ? '−' : '') + money(Math.abs(k.result)), sub: pct(k.result, t.ht) + ' du CA HT', tone: k.result < 0 ? 'bad' : 'ok' },
   ];
   const cols = useMemo(() => r.days.map(d => ({ key: d.day, x: r.days.length > 10 ? dayLabel(d.day, { day: 'numeric', month: 'short' }) : dayLabel(d.day, { weekday: 'short', day: 'numeric' }), tip: dayLabel(d.day, { weekday: 'long', day: 'numeric', month: 'long' }), cui: d.cui, bar: d.bar })), [r]);
   const catMax = Math.max(1, ...r.cats.map(c => c.amount));
@@ -98,11 +104,11 @@ function ReportBody({ r, allItems, onAllItems }: { r: Report; allItems: boolean;
   return (
     <>
       <div className="dash-kpis">
-        {kpis.map(k => (
-          <div key={k.label} className="card dash-kpi">
-            <span className="dash-kpi-label"><span className="dash-kpi-ic"><Icon name={k.icon} /></span>{k.label}</span>
-            <b className={cx('tnum', k.tone === 'bad' && 'bad-ink')}>{k.value}</b>
-            <span className={cx('small', k.tone === 'warn' ? 'warn-ink' : 'faint')}>{k.sub}</span>
+        {kpis.map(x => (
+          <div key={x.label} className="card dash-kpi">
+            <span className="dash-kpi-label"><span className="dash-kpi-ic"><Icon name={x.icon} /></span>{x.label}</span>
+            <b className={cx('tnum', x.tone === 'bad' && 'bad-ink', x.tone === 'ok' && 'ok-ink')}>{x.value}</b>
+            <span className="small faint">{x.sub}</span>
           </div>
         ))}
       </div>
@@ -123,7 +129,12 @@ function ReportBody({ r, allItems, onAllItems }: { r: Report; allItems: boolean;
               <span>{l.label}</span><span className="tnum">{signed(l, money)}</span>
             </div>
           ))}
-          <p className="rep-note faint small">Coûts d’après les fiches techniques de la carte et les sorties de stock. Une journée va de {r.dayStart} h à {r.dayStart} h le lendemain.</p>
+          <p className="rep-note faint small">
+            Coûts d’après les fiches techniques et les sorties de stock ; charges d’après la page Dépenses.
+            {k.suppliers > 0 && ' Les paiements aux fournisseurs de boissons (' + money(k.suppliers) + ') ne sont pas comptés : les boissons coûtent ce qui sort du stock du bar.'}
+            {t.cancelled.n > 0 && ' ' + plural(t.cancelled.n, 'ticket annulé', 'tickets annulés') + ' après encaissement (' + money(t.cancelled.amount) + '), hors chiffre d’affaires.'}
+            {' '}Une journée va de {r.dayStart} h à {r.dayStart} h le lendemain.
+          </p>
         </section>
 
         <div className="rep-side">

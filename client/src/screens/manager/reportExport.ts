@@ -1,8 +1,9 @@
 // Exports of the sales report: an Excel workbook, and an A4 page the browser prints or saves as PDF.
 import { fmt } from '../../lib/format';
 import { billLabel } from '../../lib/print';
-import { METHOD_LABEL, dayDate, dayLabel, pct, pnl, rangeLabel, signed, type Report, type TicketRow } from '../../lib/reports';
+import { METHOD_LABEL, dayDate, expCatName, dayLabel, pct, pnl, pnlTotals, rangeLabel, signed, type Report, type TicketRow } from '../../lib/reports';
 import type { Settings } from '../../lib/types';
+import { SRC_LABEL, type Expense } from '../../lib/expenses';
 import { workbook, download, XLSX_TYPE, type Cell, type SheetDef } from '../../lib/xlsx';
 
 const B = (v: string | number | Date) => ({ v, bold: true });
@@ -10,7 +11,7 @@ const F = (n: number) => fmt(n) + ' F';
 
 export const reportFileName = (r: Report, ext: string) => 'au-village-rapport-' + (r.from === r.to ? r.from : r.from + '_' + r.to) + '.' + ext;
 
-export function reportSheets(r: Report, tickets: TicketRow[], st: Settings, who: (id: string | null) => string): SheetDef[] {
+export function reportSheets(r: Report, tickets: TicketRow[], st: Settings, who: (id: string | null) => string, expenses: Expense[] = []): SheetDef[] {
   const t = r.totals;
   const summary: Cell[][] = [
     [B(st.name || 'Au Village')], ['Rapport des ventes · ' + rangeLabel(r.from, r.to)], ['Journée de ' + r.dayStart + ' h à ' + r.dayStart + ' h le lendemain · montants en FCFA'], [],
@@ -33,24 +34,27 @@ export function reportSheets(r: Report, tickets: TicketRow[], st: Settings, who:
     ...r.items.map(i => [i.name, r.cats.find(c => c.id === i.cat)?.name || '', i.dest === 'bar' ? 'Bar' : 'Cuisine', { v: i.qty, money: false }, i.amount] as Cell[])];
   const tk: Cell[][] = [[B('N°'), B('Date et heure'), B('Journée'), B('Commande'), B('Serveur'), B('Couverts'), B('Caisse'), B('Mode'), B('Document'), B('Sous-total'), B('Remise'), B('Total'), B('Statut'), B('Motif d’annulation')],
     ...tickets.map(x => [{ v: x.ticket, money: false }, new Date(x.at), dayDate(x.day), billLabel(x.src), x.w ? who(x.w) : 'Comptoir', { v: x.g, money: false }, x.cashier, METHOD_LABEL[x.method] || x.method, x.doc === 'invoice' ? 'Facture' : 'Ticket', x.sub, x.disc, x.total, x.status === 'cancelled' ? 'Annulé' : 'Encaissé', x.cancelReason] as Cell[])];
+  const exp: Cell[][] = [[B('Date'), B('Libellé'), B('Catégorie'), B('Payé depuis'), B('Saisi par'), B('Montant'), B('Statut'), B('Note')],
+    ...expenses.map(e => [dayDate(e.day), e.label, expCatName(e.cat), SRC_LABEL[e.src]?.[0] || e.src, e.who, e.amount, e.status === 'cancelled' ? 'Annulée · ' + (e.cancelReason || '') : '', e.note] as Cell[])];
   return [
     { name: 'Résumé', rows: summary, widths: [52, 18], moneyCols: [] },
     { name: 'Par jour', rows: days, widths: [14, 14, 14, 12, 14, 10, 10, 14], moneyCols: [1, 2, 3, 4, 7] },
     { name: 'Par catégorie', rows: cats, widths: [30, 10, 12, 14, 8], moneyCols: [3] },
     { name: 'Articles', rows: items, widths: [36, 26, 10, 12, 14], moneyCols: [4] },
     { name: 'Tickets', rows: tk, widths: [8, 18, 12, 18, 16, 10, 16, 14, 10, 12, 10, 12, 10, 30], moneyCols: [9, 10, 11] },
+    { name: 'Dépenses', rows: exp, widths: [12, 40, 22, 16, 16, 14, 24, 30], moneyCols: [5] },
   ];
 }
 
-export function exportXlsx(r: Report, tickets: TicketRow[], st: Settings, who: (id: string | null) => string): void {
-  download(workbook(reportSheets(r, tickets, st, who)), reportFileName(r, 'xlsx'), XLSX_TYPE);
+export function exportXlsx(r: Report, tickets: TicketRow[], st: Settings, who: (id: string | null) => string, expenses: Expense[] = []): void {
+  download(workbook(reportSheets(r, tickets, st, who, expenses)), reportFileName(r, 'xlsx'), XLSX_TYPE);
 }
 
 const esc = (x: unknown) => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** the report as an A4 page */
 export function reportHtml(r: Report, st: Settings): string {
-  const t = r.totals, gross = t.cui + t.bar;
+  const t = r.totals, gross = t.cui + t.bar, k = pnlTotals(r);
   const ids = [st.address, st.phone ? 'Tél. ' + st.phone : '', st.nif ? 'NIF ' + st.nif : '', st.rccm ? 'RCCM ' + st.rccm : ''].filter(Boolean).join(' · ');
   const kpi = (l: string, v: string, s: string) => `<div class="k"><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`;
   const rows = pnl(r).map(l => `<tr class="${l.total ? 'tot' : ''}"><td>${esc(l.label)}</td><td class="n">${esc(signed(l, F))}</td></tr>`).join('');
@@ -78,13 +82,13 @@ footer { margin-top: 6mm; color: #8E918D; font-size: 8.5pt; }
 </style></head><body>
 <header><div><h1>${esc(st.name || 'Au Village')}</h1><div class="sub">${esc(ids)}</div></div>
 <div class="right"><b>Rapport des ventes</b><div class="sub">${esc(rangeLabel(r.from, r.to))}</div></div></header>
-<div class="kpis">${kpi('Chiffre d’affaires TTC', F(t.net), 'après ' + F(t.disc) + ' de remises')}${kpi('Marge brute', F(r.gross), pct(r.gross, t.ht) + ' du CA HT')}${kpi('Tickets · couverts', t.tickets + ' · ' + t.covers, 'ticket moyen ' + F(t.tickets ? t.net / t.tickets : 0))}${kpi('Tickets annulés', String(t.cancelled.n), F(t.cancelled.amount))}</div>
+<div class="kpis">${kpi('Chiffre d’affaires TTC', F(t.net), t.tickets + ' tickets · ' + t.covers + ' couverts')}${kpi('Marge brute', F(k.gross), pct(k.gross, t.ht) + ' du CA HT')}${kpi('Charges', F(k.charges), 'dont salaires ' + F(k.payroll))}${kpi('Résultat', (k.result < 0 ? '−' : '') + F(Math.abs(k.result)), pct(k.result, t.ht) + ' du CA HT')}</div>
 <div class="cols"><div><h2>Compte de résultat</h2><table>${rows}</table></div>
 <div><h2>Ventes par catégorie</h2><table><thead><tr><th>Catégorie</th><th>Poste</th><th class="n">Montant</th><th class="n">Part</th></tr></thead><tbody>${cats || '<tr><td colspan="4">Aucune vente</td></tr>'}</tbody></table>
 ${methods.length ? `<h2>Encaissements par mode</h2><table>${methods.map(([m, v]) => `<tr><td>${esc(METHOD_LABEL[m] || m)}</td><td class="n">${esc(F(v))}</td></tr>`).join('')}</table>` : ''}</div></div>
 ${days ? `<h2>Chiffre d’affaires par jour</h2><table><thead><tr><th>Journée</th><th class="n">Cuisine</th><th class="n">Bar</th><th class="n">Remises</th><th class="n">CA TTC</th><th class="n">Tickets</th><th class="n">Couverts</th></tr></thead><tbody>${days}</tbody></table>` : ''}
 ${top ? `<h2>Articles les plus vendus</h2><table><thead><tr><th>Article</th><th class="n">Quantité</th><th class="n">Montant</th></tr></thead><tbody>${top}</tbody></table>` : ''}
-<footer>Journée de ${r.dayStart} h à ${r.dayStart} h le lendemain. Coûts des ventes d’après les fiches techniques et les sorties de stock. Édité le ${esc(new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }))}.</footer>
+<footer>Journée de ${r.dayStart} h à ${r.dayStart} h le lendemain. Coûts des ventes d’après les fiches techniques et les sorties de stock, charges d’après les dépenses saisies${k.suppliers ? ' (paiements aux fournisseurs de boissons non comptés : ' + esc(F(k.suppliers)) + ')' : ''}.${t.cancelled.n ? ' ' + t.cancelled.n + ' ticket(s) annulé(s) : ' + esc(F(t.cancelled.amount)) + '.' : ''} Édité le ${esc(new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }))}.</footer>
 </body></html>`;
 }
 

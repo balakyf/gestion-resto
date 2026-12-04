@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { pool } from './db.js';
 import { requireUser, type User } from './auth.js';
 import { has } from './rules/types.js';
+import { expenseTotals } from './expenses.js';
 
 export const REPORT_TZ = process.env.REPORT_TZ || process.env.TZ || 'Africa/Lome';
 /** hour at which a business day starts */
@@ -122,11 +123,13 @@ export async function salesReport(range: Range) {
   const R = Math.round;
   const stock = { cogsBar: R(cogsBar), cogsCui: R(cogsCui), losses: R(losses), gaps: R(gaps) };
   const gross = ht - stock.cogsBar - stock.cogsCui - stock.losses - stock.gaps;
+  // expenses by category, as entered on the Dépenses page (by the day they were paid)
+  const expenses = await expenseTotals(range);
 
   return {
     from: range.from, to: range.to, dayStart: DAY_START,
     totals: { cui, bar, disc, net, vat, ht, tickets: sum('tickets'), covers: sum('covers'), cancelled: { n: cancelled.n, amount: Number(cancelled.amount) } },
-    stock, gross,
+    stock, gross, expenses,
     days: dayRows,
     cats: [...byCat.values()].sort((x, y) => y.amount - x.amount),
     items: itemRows,

@@ -9,7 +9,10 @@ export interface Report {
   totals: { cui: number; bar: number; disc: number; net: number; vat: number; ht: number; tickets: number; covers: number; cancelled: { n: number; amount: number } };
   /** cost of what left the stock: sales by station (fiches techniques), losses, count and transfer gaps (negative = found more) */
   stock: { cogsBar: number; cogsCui: number; losses: number; gaps: number };
+  /** margin before the kitchen's purchases (expenses « Achats cuisine »), which the statement takes off */
   gross: number;
+  /** expenses of the range by category */
+  expenses: Record<string, number>;
   days: DayRow[];
   cats: CatRow[];
   items: ItemRow[];
@@ -73,8 +76,24 @@ export const METHOD_LABEL: Record<string, string> = { cash: 'Espèces', momo: 'M
 /** one line of the profit and loss statement; `sign` -1 is taken away, `total` is a subtotal */
 export interface PnlLine { label: string; amount: number; sign?: 1 | -1; total?: boolean; note?: string }
 
+export const EXP_CATS: [string, string][] = [
+  ['achats', 'Achats cuisine'], ['fournisseurs', 'Fournisseurs boissons'], ['factures', 'Électricité & eau'], ['energie', 'Gaz & charbon'],
+  ['transport', 'Transport'], ['entretien', 'Entretien'], ['salaires', 'Salaires & avances'], ['divers', 'Divers'],
+];
+export const expCatName = (id: string): string => EXP_CATS.find(c => c[0] === id)?.[1] || id;
+/** expense categories counted as charges; « Fournisseurs boissons » is not: drinks cost what left the bar's stock */
+const CHARGES = ['factures', 'energie', 'transport', 'entretien', 'divers', 'salaires'];
+
+/** the statement's key figures: gross margin after the kitchen's purchases, charges, result */
+export function pnlTotals(r: Report): { gross: number; charges: number; payroll: number; result: number; achats: number; suppliers: number } {
+  const e = r.expenses || {}, achats = e.achats || 0;
+  const gross = r.gross - achats;
+  const charges = Object.entries(e).filter(([k]) => CHARGES.includes(k) || !EXP_CATS.some(c => c[0] === k)).reduce((s, [, v]) => s + v, 0);
+  return { gross, charges, payroll: e.salaires || 0, result: gross - charges, achats, suppliers: e.fournisseurs || 0 };
+}
+
 export function pnl(r: Report): PnlLine[] {
-  const t = r.totals, s = r.stock;
+  const t = r.totals, s = r.stock, e = r.expenses || {}, k = pnlTotals(r);
   const out: PnlLine[] = [
     { label: 'Ventes cuisine', amount: t.cui },
     { label: 'Ventes bar', amount: t.bar },
@@ -84,10 +103,15 @@ export function pnl(r: Report): PnlLine[] {
     { label: 'Chiffre d’affaires HT', amount: t.ht, total: true },
     { label: 'Coût des boissons (sorties de stock bar)', amount: s.cogsBar, sign: -1 },
     { label: 'Coût cuisine (sorties de stock cuisine)', amount: s.cogsCui, sign: -1 },
+    { label: 'Achats cuisine (dépenses)', amount: k.achats, sign: -1 },
     { label: 'Pertes de stock (casse, périmés, repas, offerts)', amount: s.losses, sign: -1 },
   ];
   if (s.gaps) out.push({ label: 'Écarts d’inventaire et de transfert', amount: Math.abs(s.gaps), sign: s.gaps > 0 ? -1 : 1 });
-  out.push({ label: 'Marge brute', amount: r.gross, total: true });
+  out.push({ label: 'Marge brute', amount: k.gross, total: true });
+  for (const c of [...CHARGES.filter(c => c !== 'salaires'), ...Object.keys(e).filter(x => !EXP_CATS.some(c => c[0] === x)), 'salaires']) {
+    if (c === 'salaires' || e[c]) out.push({ label: c === 'salaires' ? 'Salaires & avances' : expCatName(c), amount: e[c] || 0, sign: -1 });
+  }
+  out.push({ label: 'Résultat', amount: k.result, total: true });
   return out;
 }
 
