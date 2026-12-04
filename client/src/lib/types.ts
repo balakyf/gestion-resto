@@ -99,7 +99,7 @@ export interface Staff {
   pin?: string;
 }
 
-export interface PaidLine { id?: string; dest?: Dest; name: string; qty: number; detail: string; unit: number }
+export interface PaidLine { uid?: string; id?: string; dest?: Dest; name: string; qty: number; detail: string; unit: number }
 export interface Paid {
   id: string;
   src: string;

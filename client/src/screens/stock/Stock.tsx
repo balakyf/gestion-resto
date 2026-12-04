@@ -1,12 +1,12 @@
 // Stock: articles per place, every movement, transfers from the store to the bar and kitchen, and the nightly count.
 // The same screen is a page of the back-office and the storekeeper's own screen (/stock).
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { getStore } from '../../lib/store';
 import { dateFr, fmt, hm, money, normalize, plural } from '../../lib/format';
 import { toast } from '../../lib/toast';
 import {
   BUYS, GLASS_UNITS, LOCS, MT, STOCK_CATS, UNITS, WHY, catName, emptyEntry, entryKind, entryValue, isLow, locName, lowAnywhere, num, packText, qtyText, r3, totalQty, unitPl,
-  stockPost, useMoves, useStock, type Article, type Entry, type Loc, type Transfer,
+  newRid, stockPost, useMoves, useStock, type Article, type Entry, type Loc, type Transfer,
 } from '../../lib/stock';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
 import './stock.css';
@@ -213,9 +213,14 @@ const TRS: Record<Transfer['status'], [string, string]> = { requested: ['À envo
 
 function Transfers({ onNew }: { onNew: () => void }) {
   const data = useStock().data!;
-  const [edit, setEdit] = useState<Record<string, number>>({});
+  const [edit, setEdit] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
+  const rids = useRef<Record<string, string>>({});
   const art = (id: string) => data.arts.find(a => a.id === id);
+  const typed = (k: string) => (edit[k] !== undefined && edit[k].trim() !== '' ? r3(Math.max(0, num(edit[k]))) : null);
+  /** what leaves the store: what was typed, else what was asked, as far as the store has it */
+  const sentOf = (t: Transfer, aid: string, ask: number) => typed(t.id + 's' + aid) ?? Math.max(0, Math.min(ask, art(aid)?.qty.mag || 0));
+  const recvOf = (t: Transfer, aid: string, sent: number) => Math.min(sent, typed(t.id + 'r' + aid) ?? sent);
   if (!data.transfers.length) return (
     <div className="card"><Empty icon="move_up" title="Aucun transfert" action={<Btn variant="primary" size="md" icon="add" onClick={onNew}>Préparer un transfert</Btn>}>
       Les boissons et ingrédients passent du magasin au bar ou à la cuisine par un transfert : le magasin l’envoie, puis le bar ou la cuisine confirme ce qu’il a reçu. Les écarts sont enregistrés.
@@ -223,12 +228,14 @@ function Transfers({ onNew }: { onNew: () => void }) {
   );
   const run = async (t: Transfer, what: 'send' | 'receive' | 'cancel') => {
     setBusy(t.id + what);
-    const key = what === 'send' ? 's' : 'r';
+    // every line goes with the quantity on screen, typed or not
     const vals: Record<string, number> = {};
-    for (const l of t.lines) { const v = edit[t.id + key + l.art]; if (v !== undefined) vals[l.art] = v; }
-    const r = await stockPost('/transfers/' + encodeURIComponent(t.id) + '/' + what, what === 'send' ? { sent: vals } : what === 'receive' ? { recv: vals } : {});
+    for (const l of t.lines) vals[l.art] = what === 'send' ? sentOf(t, l.art, l.ask) : recvOf(t, l.art, l.sent || 0);
+    const k = t.id + ':' + what, rid = (rids.current[k] ||= newRid());
+    const r = await stockPost('/transfers/' + encodeURIComponent(t.id) + '/' + what, what === 'send' ? { sent: vals } : what === 'receive' ? { recv: vals } : {}, rid);
     setBusy('');
     if (!r.ok) return toast(r.error, true);
+    delete rids.current[k];
     toast(what === 'send' ? t.id + ' envoyé · ' + (t.to === 'bar' ? 'le bar' : 'la cuisine') + ' doit confirmer la réception'
       : what === 'receive' ? t.id + ' reçu' + (r.data.gaps ? ' · ' + plural(r.data.gaps, 'écart enregistré', 'écarts enregistrés') : ' · tout est arrivé') : t.id + ' annulé');
   };
@@ -246,20 +253,20 @@ function Transfers({ onNew }: { onNew: () => void }) {
             <div className="stk-row th tr"><span>Article</span><span className="num">Demandé</span><span className="num">Envoyé</span><span className="num">Reçu</span></div>
             {t.lines.map(l => {
               const a = art(l.art) || { name: l.art, unit: 'btl', buy: null, use: null, qty: { mag: 0, bar: 0, cui: 0 } } as unknown as Article;
-              const step = a.buy && a.buy.n > 1 && l.ask >= a.buy.n ? a.buy.n : 1;
-              const sv = t.status === 'requested' ? edit[t.id + 's' + l.art] ?? Math.max(0, Math.min(l.ask, a.qty.mag || 0)) : l.sent ?? 0;
-              const rv = t.status === 'sent' ? edit[t.id + 'r' + l.art] ?? (l.sent || 0) : l.recv;
+              const sv = t.status === 'requested' ? sentOf(t, l.art, l.ask) : l.sent ?? 0;
+              const rv = t.status === 'sent' ? recvOf(t, l.art, l.sent || 0) : l.recv;
               if (t.status === 'requested' && sv < l.ask) short += 1;
-              const set = (k: string, v: number) => setEdit(e => ({ ...e, [t.id + k + l.art]: r3(Math.max(0, v)) }));
+              const k = (x: string) => t.id + x + l.art;
+              const set = (x: string, v: string) => setEdit(e => ({ ...e, [k(x)]: v }));
               return (
                 <div key={l.art} className="stk-row tr">
                   <span className="stk-name"><b className="ellipsis">{a.name}</b><span className="faint small">Magasin {qtyText(a, a.qty.mag || 0)} · {locName(t.to)} {qtyText(a, a.qty[t.to] || 0)}</span></span>
                   <span className="num tnum">{qtyText(a, l.ask)}</span>
                   <span className="num">{t.status === 'requested'
-                    ? <Mini value={qtyText(a, sv)} onMinus={() => set('s', sv - step)} onPlus={() => set('s', sv + step)} minus={sv <= 0} />
+                    ? <Mini a={a} value={edit[k('s')] ?? String(sv).replace('.', ',')} onChange={v => set('s', v)} hint={qtyText(a, sv)} />
                     : <span className="tnum">{qtyText(a, sv)}</span>}</span>
                   <span className="num">{t.status === 'sent'
-                    ? <Mini value={qtyText(a, rv!)} onMinus={() => set('r', rv! - 1)} onPlus={() => set('r', Math.min(l.sent || 0, rv! + 1))} minus={rv! <= 0} plus={rv! >= (l.sent || 0)} warn={rv! < (l.sent || 0)} />
+                    ? <Mini a={a} value={edit[k('r')] ?? String(rv).replace('.', ',')} onChange={v => set('r', v)} hint={qtyText(a, rv!)} max={l.sent || 0} warn={rv! < (l.sent || 0)} />
                     : <span className={cx('tnum', rv != null && rv < (l.sent || 0) && 'bad-ink')}>{rv == null ? '—' : qtyText(a, rv)}</span>}</span>
                 </div>
               );
@@ -281,12 +288,19 @@ function Transfers({ onNew }: { onNew: () => void }) {
   );
 }
 
-function Mini({ value, onMinus, onPlus, minus, plus, warn }: { value: string; onMinus: () => void; onPlus: () => void; minus?: boolean; plus?: boolean; warn?: boolean }) {
+/** a quantity in stock units: typed (decimals allowed), or stepped by one unit */
+function Mini({ a, value, onChange, hint, max, warn }: { a: Article; value: string; onChange: (v: string) => void; hint: string; max?: number; warn?: boolean }) {
+  const v = num(value), clamp = (x: number) => String(r3(Math.max(0, max === undefined ? x : Math.min(max, x)))).replace('.', ',');
   return (
-    <span className={cx('stk-mini', warn && 'warn')}>
-      <button type="button" onClick={onMinus} disabled={minus} aria-label="Moins"><Icon name="remove" /></button>
-      <span className="tnum">{value}</span>
-      <button type="button" onClick={onPlus} disabled={plus} aria-label="Plus"><Icon name="add" /></button>
+    <span className="stk-mini-wrap">
+      <span className={cx('stk-mini', warn && 'warn')}>
+        <button type="button" onClick={() => onChange(clamp(v - 1))} disabled={v <= 0} aria-label="Moins"><Icon name="remove" /></button>
+        <input className="tnum" inputMode="decimal" value={value} aria-label={'Quantité en ' + unitPl(a.unit, 2)}
+          onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, ''))} onBlur={() => onChange(clamp(v))} />
+        <span className="stk-mini-u">{a.unit}</span>
+        <button type="button" onClick={() => onChange(clamp(v + 1))} disabled={max !== undefined && v >= max} aria-label="Plus"><Icon name="add" /></button>
+      </span>
+      <span className="faint small">{hint}</span>
     </span>
   );
 }
@@ -298,6 +312,7 @@ function Count() {
   const [all, setAll] = useState(false);
   const [ent, setEnt] = useState<Record<string, Entry>>({});
   const [busy, setBusy] = useState(false);
+  const rids = useRef<Partial<Record<Loc, string>>>({});
   const allowed = canAdjust();
   const arts = data.arts.filter(a => a.active && (all || (a.qty[loc] || 0) !== 0 || (a.min[loc] || 0) > 0))
     .sort((x, y) => STOCK_CATS.findIndex(c => c[0] === x.cat) - STOCK_CATS.findIndex(c => c[0] === y.cat) || x.name.localeCompare(y.name, 'fr'));
@@ -316,9 +331,10 @@ function Count() {
     setBusy(true);
     const counted: Record<string, number> = {};
     for (const r of rows) counted[r.a.id] = r.c!;
-    const r = await stockPost('/counts', { loc, counted });
+    const r = await stockPost('/counts', { loc, counted }, (rids.current[loc] ||= newRid()));
     setBusy(false);
     if (!r.ok) return toast(r.error, true);
+    delete rids.current[loc];
     setEnt(e => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith(loc + ':'))));
     toast(r.data.id + ' validé · ' + plural(r.data.gaps, 'écart', 'écarts') + ' · ' + money(r.data.value));
   };
@@ -389,6 +405,7 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const rid = useRef(newRid());
   const { moves } = useMoves({ art: id || '', limit: 8 }, !id);
   const sups = useMemo(() => [...new Set(data.arts.map(a => a.sup).filter(Boolean))].sort(), [data.arts]);
   const canGlass = GLASS_UNITS.includes(unit);
@@ -405,7 +422,7 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
     const body: Record<string, unknown> = { id: id || undefined, name: name.trim(), cat, sup: sup.trim(), unit, buy: draft.buy, use: draft.use, cost: Math.round(c), track, min: { mag: num(min.mag), bar: num(min.bar), cui: num(min.cui) } };
     if (!id) body.init = Object.fromEntries(LOCS.map(([l]) => [l, entryValue(draft, init[l]) || 0]));
     setBusy(true);
-    const r = await stockPost('/articles', body);
+    const r = await stockPost('/articles', body, rid.current + ':save');
     setBusy(false);
     if (!r.ok) return setErr(r.error);
     toast(id ? name.trim() + ' mis à jour' : name.trim() + ' ajouté au stock · à relier à la carte dans Carte & prix');
@@ -414,7 +431,7 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
   const archive = async () => {
     if (!id) return;
     setBusy(true);
-    const r = await stockPost('/articles/' + encodeURIComponent(id) + '/archive');
+    const r = await stockPost('/articles/' + encodeURIComponent(id) + '/archive', {}, rid.current + ':archive');
     setBusy(false);
     if (!r.ok) return setErr(r.error);
     toast(name + ' retiré de la liste'); onClose();
@@ -505,13 +522,14 @@ function MoveSheet({ dir: dir0, onClose }: { dir: 'in' | 'out'; onClose: () => v
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const rid = useRef(newRid());
   const a = data.arts.find(x => x.id === artId);
   const save = async () => {
     if (!a) return setErr('Choisissez l’article.');
     const q = entryValue(a, e);
     if (!q || q <= 0) return setErr('Indiquez la quantité.');
     setBusy(true);
-    const r = await stockPost('/moves', { dir, why, loc, art: a.id, qty: q, note: note.trim() });
+    const r = await stockPost('/moves', { dir, why, loc, art: a.id, qty: q, note: note.trim() }, rid.current);
     setBusy(false);
     if (!r.ok) return setErr(r.error);
     toast((dir === 'out' ? 'Sortie enregistrée · ' : 'Entrée enregistrée · ') + WHY[dir].find(w => w[0] === why)![1] + ' · ' + (dir === 'out' ? '−' : '+') + qtyText(a, q) + ' ' + a.name);
@@ -539,6 +557,7 @@ function TransferSheet({ onClose, onDone }: { onClose: () => void; onDone: () =>
   const [lines, setLines] = useState<{ art: string; qty: number }[]>([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const rid = useRef(newRid());
   const art = (id: string) => data.arts.find(x => x.id === id);
   const a = art(artId);
   const add = () => {
@@ -550,7 +569,7 @@ function TransferSheet({ onClose, onDone }: { onClose: () => void; onDone: () =>
   const save = async () => {
     if (!lines.length) return setErr('Ajoutez au moins un article.');
     setBusy(true);
-    const r = await stockPost('/transfers', { to, lines });
+    const r = await stockPost('/transfers', { to, lines }, rid.current);
     setBusy(false);
     if (!r.ok) return setErr(r.error);
     toast(r.data.id + ' prêt à envoyer');

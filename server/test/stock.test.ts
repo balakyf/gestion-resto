@@ -93,6 +93,14 @@ describe('stock', () => {
     expect(gap).toMatchObject({ art: pils, qty: -1 });
   });
 
+  it('a retry with the same request id is recorded once', async () => {
+    const id = await mkArt({ name: 'Flag 65 cl' });
+    const rec = () => app.inject({ method: 'POST', url: '/api/stock/moves', headers: { cookie: keeper, 'x-request-id': 'rq-1' }, payload: { dir: 'in', why: 'reception', loc: 'mag', art: id, qty: 24 } });
+    expect((await rec()).statusCode).toBe(200);
+    expect((await rec()).statusCode).toBe(200);
+    expect((await art(id)).qty.mag).toBe(24);
+  });
+
   it('a transfer not yet sent can be cancelled', async () => {
     const pils = await mkArt({ name: 'Pils 65 cl', init: { mag: 48 } });
     await call(keeper, '/api/stock/transfers', { to: 'cui', lines: [{ art: pils, qty: 2 }] });
@@ -117,6 +125,8 @@ describe('stock', () => {
     expect(recipeOf(it, 'Demi · Attiéké · + Œuf')).toEqual([['p', 0.5]]);
     expect(recipeOf(it, 'Moyen 50 cl')).toEqual([['a', 1]]);
     expect(recipeOf({ recipe: null } as any, 'x')).toEqual([]);
+    // a choice label may itself contain the separator
+    expect(recipeOf({ recipe: { base: [], v: { 'Grand · 50 cl': [['g', 1]], Grand: [['x', 1]] } } } as any, 'Grand · 50 cl · Glacé')).toEqual([['g', 1]]);
   });
 
   describe('sales', () => {
@@ -183,6 +193,23 @@ describe('stock', () => {
       expect((await art(poulet)).qty.cui).toBe(7.75);
       const mv = (await call(manager, '/api/stock/moves?art=' + poulet + '&group=vente')).json().moves;
       expect(mv[0].ref).toBe('Ticket 1 · Table E1');
+    });
+
+    it('a cancelled ticket put back to pay keeps its line ids, so nothing leaves twice', async () => {
+      expect((await post(app, cashier, cs({ shift: { closed: false, float: 0 } }, { shift: null }))).statusCode).toBe(200);
+      let s = await state(app, cashier);
+      const b = { id: 'E1-pay', src: 'E1', w: 'kossi', status: 'paid', recv: 100000, doc: 'ticket', lines: [] };
+      expect((await post(app, cashier, cs({ 'paid:E1-pay': b }, { 'paid:E1-pay': null, 'order:E1': s.revs['order:E1'] }, { del: ['order:E1'] }))).statusCode).toBe(200);
+      expect((await art(poulet)).qty.cui).toBe(7.75);
+      s = await state(app, manager);
+      const paid = s.data.paid.find((x: any) => x.id === 'E1-pay');
+      expect(paid.lines[0].uid).toBe('p1');
+      // what the cashier screen sends: the ticket cancelled and its bill back as E1-R1, every line served
+      const back = order(paid.lines.map((l: any, i: number) => line({ uid: l.uid || 'E1-R1-' + i, id: l.id, name: l.name, qty: l.qty, detail: l.detail, unit: l.unit, dest: l.dest, status: 'served' })));
+      const r = await post(app, manager, cs({ 'paid:E1-pay': { ...paid, status: 'cancelled', cancelReason: 'Erreur' }, 'order:E1-R1': back }, { 'paid:E1-pay': s.revs['paid:E1-pay'], 'order:E1-R1': null }));
+      expect(r.statusCode, r.body).toBe(200);
+      expect((await art(poulet)).qty.cui).toBe(7.75);
+      expect((await art(pils65)).qty.bar).toBe(27);
     });
 
     it('a glass of spirit takes centilitres from the bottle', async () => {

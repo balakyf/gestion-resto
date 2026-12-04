@@ -37,7 +37,7 @@ button.stk-row:hover { background: var(--soft-3); }
 .stk-row .num { text-align: right; justify-self: end; }
 .stk-row.art { grid-template-columns: minmax(220px, 2fr) minmax(110px, 1fr) repeat(3, minmax(96px, 1fr)) 80px 110px; }
 .stk-row.mv { grid-template-columns: 112px 136px minmax(160px, 1.6fr) 80px 130px 100px 90px minmax(120px, 1.4fr); }
-.stk-row.tr { grid-template-columns: minmax(200px, 2fr) 130px 190px 190px; }
+.stk-row.tr { grid-template-columns: minmax(200px, 2fr) 130px 210px 210px; }
 .stk-row.cnt { grid-template-columns: minmax(200px, 1.6fr) 140px minmax(220px, 1.4fr) 130px 110px; }
 .stk-row.cnt.done { background: var(--soft-3); }
 .stk-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -62,7 +62,10 @@ button.stk-row:hover { background: var(--soft-3); }
 .stk-mini button:hover:not(:disabled) { background: var(--soft); }
 .stk-mini button:disabled { opacity: .3; cursor: default; }
 .stk-mini button .ic { font-size: 18px; }
-.stk-mini > span { min-width: 92px; text-align: center; font-weight: 600; font-size: 13.5px; }
+.stk-mini input { width: 64px; height: 30px; border: 0; background: transparent; text-align: right; font-weight: 600; font-size: 14px; padding: 0 2px; outline: none; color: inherit; }
+.stk-mini input:focus { background: var(--soft-3); border-radius: 6px; }
+.stk-mini-u { font-size: 12.5px; color: var(--muted); padding: 0 4px 0 2px; min-width: 28px; }
+.stk-mini-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 
 /* count */
 .stk-count { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }

@@ -6,17 +6,17 @@ import { Btn, Icon, TextInput } from '../../ui/ui';
 import type { Dest } from '../../lib/types';
 
 export type RecipeRow = { art: string; q: string };
-/** rows for the base recipe ('base') or for each choice of the size group (its index) */
+/** rows for the base recipe ('base') or for each choice of the size group (under the choice's key) */
 export type RecipeDraft = Record<string, RecipeRow[]>;
 
 const toNum = (s: string) => { const v = parseFloat(String(s || '').replace(',', '.')); return Number.isFinite(v) ? v : 0; };
 export const rowsToIngs = (rows: RecipeRow[] | undefined): Ing[] => (rows || []).filter(r => r.art && toNum(r.q) > 0).map(r => [r.art, Math.round(toNum(r.q) * 1000) / 1000]);
 export const ingsToRows = (ings: Ing[] | undefined): RecipeRow[] => (ings || []).map(([art, q]) => ({ art, q: String(q).replace('.', ',') }));
 
-export function RecipeEditor({ variants, prices, base, value, onChange, dest }: { variants: string[] | null; prices: number[]; base: number; value: RecipeDraft; onChange: (v: RecipeDraft) => void; dest: Dest }) {
+export function RecipeEditor({ variants, base, value, onChange, dest }: { variants: { key: string; label: string; price: number }[] | null; base: number; value: RecipeDraft; onChange: (v: RecipeDraft) => void; dest: Dest }) {
   const { data } = useStock();
   const arts = data?.arts || [];
-  const blocks: [string, string, number][] = variants ? variants.map((l, i) => [String(i), l || 'Choix ' + (i + 1), prices[i] || 0]) : [['base', 'Pour une vente', base]];
+  const blocks: [string, string, number][] = variants ? variants.map((v, i) => [v.key, v.label || 'Choix ' + (i + 1), v.price || 0]) : [['base', 'Pour une vente', base]];
   const where = dest === 'bar' ? 'du bar' : 'de la cuisine';
   const set = (k: string, rows: RecipeRow[]) => onChange({ ...value, [k]: rows });
 

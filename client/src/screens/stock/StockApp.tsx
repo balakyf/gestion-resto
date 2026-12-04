@@ -19,7 +19,7 @@ export default function StockApp() {
   const me = getStore().me!;
   const { data } = useStock();
   const b = stockBadges(data);
-  const [tab, setTab] = useState<StockTab>(() => { const p = new URLSearchParams(location.search).get('page') as StockTab | null; return p && TITLES[p] ? p : 'arts'; });
+  const [tab, setTab] = useState<StockTab>(() => { const p = new URLSearchParams(location.search).get('page') as StockTab | null; return p && STOCK_TABS.some(t => t[0] === p) ? p : 'arts'; });
   const go = (t: StockTab) => {
     setTab(t);
     const u = new URL(location.href);

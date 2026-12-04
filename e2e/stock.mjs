@@ -2,10 +2,7 @@
 // SHOTS=<folder> saves screenshots.
 import { chromium, resetDb, cli, startServer, stopServer, screen, signIn, check, finish, sleep, apiAs, waitFor, tabletLogin, BASE } from './lib.mjs';
 
-resetDb();
-cli('seed-demo.ts');
-await startServer();
-const browser = await chromium.launch();
+let browser = null;
 const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }); };
 
 async function addItem(page, cat, item, choices = [], plus = 0) {
@@ -20,6 +17,10 @@ async function addItem(page, cat, item, choices = [], plus = 0) {
 }
 
 try {
+  resetDb();
+  cli('seed-demo.ts');
+  await startServer();
+  browser = await chromium.launch();
   const mgrApi = await apiAs(browser, 'selom.a');
   const barApi = await apiAs(browser, 'edem.a');
   const stock = async () => (await mgrApi.ctx.request.get(BASE + '/api/stock')).json();
@@ -59,8 +60,7 @@ try {
   await shot(mgr, 'stock-low');
 
   await mgr.getByRole('tab', { name: /Mouvements/ }).click();
-  await mgr.waitForSelector('text=Vente', { timeout: 5000 });
-  check(await mgr.isVisible('text=Table E1'), 'the sale shows in the movements with its table');
+  check(await mgr.waitForSelector('.stk-row.mv >> text=Table E1', { timeout: 5000 }).then(() => true, () => false), 'the sale shows in the movements with its table');
   await shot(mgr, 'stock-moves');
 
   // a transfer from the store to the bar, then received with one bottle missing
@@ -126,7 +126,6 @@ try {
   console.error(e);
   check(false, 'run completed: ' + e.message);
 } finally {
-  await browser.close();
-  await stopServer();
+  try { if (browser) await browser.close(); } finally { await stopServer(); }
 }
 finish();

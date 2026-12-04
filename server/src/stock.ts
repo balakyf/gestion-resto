@@ -38,6 +38,12 @@ function rowToArt(r: any): Article {
   return { ...r.record, id: r.id, active: r.active, qty: { mag: Number(r.qty_mag), bar: Number(r.qty_bar), cui: Number(r.qty_cui) } };
 }
 
+/** locks articles in id order, as sales do, so two transactions never wait on each other */
+async function lockAll(c: Client, ids: string[]): Promise<void> {
+  const u = [...new Set(ids.map(String))].sort();
+  if (u.length) await c.query('SELECT id FROM stock_articles WHERE id = ANY($1) ORDER BY id FOR UPDATE', [u]);
+}
+
 async function lockArt(c: Client, id: string): Promise<Article | null> {
   const r = await c.query('SELECT * FROM stock_articles WHERE id = $1 FOR UPDATE', [id]);
   return r.rows[0] ? rowToArt(r.rows[0]) : null;
@@ -67,8 +73,11 @@ const ings = (x: unknown): Ing[] => (Array.isArray(x) ? x : []).filter((e): e is
 export function recipeOf(item: { recipe?: Recipe | null } | undefined, detail: string): Ing[] {
   const r = item?.recipe;
   if (!r || typeof r !== 'object') return [];
-  const parts = String(detail || '').split(' · ').map(s => s.trim());
-  if (r.v && typeof r.v === 'object') for (const p of parts) if (Object.prototype.hasOwnProperty.call(r.v, p)) { const x = ings(r.v[p]); if (x.length) return x; }
+  // the detail joins the chosen labels with ' · '; a label may itself hold ' · ', so match whole labels, longest first
+  const d = ' · ' + String(detail || '').split(' · ').map(s => s.trim()).join(' · ') + ' · ';
+  if (r.v && typeof r.v === 'object') {
+    for (const k of Object.keys(r.v).sort((a, b) => b.length - a.length)) if (k && d.includes(' · ' + k.trim() + ' · ')) { const x = ings(r.v[k]); if (x.length) return x; }
+  }
   return ings(r.base);
 }
 
@@ -221,7 +230,9 @@ const saveTransfer = (c: Client, t: any) => c.query('UPDATE stock_transfers SET 
 async function createTransfer(c: Client, u: User, b: any) {
   const to: Loc = b?.to === 'bar' || b?.to === 'cui' ? b.to : bad('Choisissez la destination.');
   const lines: { art: string; ask: number }[] = [];
-  for (const l of Array.isArray(b.lines) ? b.lines.slice(0, 80) : []) {
+  const raw = Array.isArray(b.lines) ? b.lines.slice(0, 80) : [];
+  await lockAll(c, raw.map((l: any) => String(l?.art || '')));
+  for (const l of raw) {
     const q = num(l?.qty ?? l?.ask);
     if (!qtyOk(q) || q <= 0) bad('Quantité invalide.');
     const a = await lockArt(c, String(l.art || ''));
@@ -242,6 +253,7 @@ async function sendTransfer(c: Client, u: User, id: string, b: any) {
   const t = await lockTransfer(c, id);
   if (t.status !== 'requested') throw new HttpError(409, 'Ce transfert a déjà été envoyé');
   const sent = b?.sent && typeof b.sent === 'object' ? b.sent : {};
+  await lockAll(c, t.lines.map((l: any) => l.art));
   for (const l of t.lines) {
     const a = await lockArt(c, l.art);
     const q = l.art in sent ? num(sent[l.art]) : l.ask;
@@ -258,6 +270,7 @@ async function receiveTransfer(c: Client, u: User, id: string, b: any) {
   const t = await lockTransfer(c, id);
   if (t.status !== 'sent') throw new HttpError(409, t.status === 'received' ? 'Ce transfert a déjà été reçu' : 'Ce transfert n’a pas encore été envoyé');
   const recv = b?.recv && typeof b.recv === 'object' ? b.recv : {};
+  await lockAll(c, t.lines.map((l: any) => l.art));
   let gaps = 0;
   for (const l of t.lines) {
     const a = await lockArt(c, l.art);
@@ -315,10 +328,23 @@ export function stockRoutes(app: FastifyInstance): void {
     if (!canSee(req.user!)) reply.code(403).send({ error: 'Action non autorisée pour ce compte' });
   };
   const write = (url: string, fn: Handler) => app.post(url, { preHandler: guard }, async (req, reply) => {
+    // a retry after a lost answer carries the same request id: it gets the first answer and changes nothing
+    const rid = String((req.headers['x-request-id'] as string) || '').slice(0, 80);
     try {
-      const out = await tx(c => fn(c, req.user!, req));
-      stockChanged();
-      return { ok: true, ...(out && typeof out === 'object' ? out : {}) };
+      let again = false;
+      const resp = await tx(async c => {
+        if (rid) {
+          await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['stock:' + rid]);
+          const prev = await c.query('SELECT response FROM applied_changesets WHERE id = $1', ['stock:' + rid]);
+          if (prev.rows[0]) { again = true; return prev.rows[0].response; }
+        }
+        const out = await fn(c, req.user!, req);
+        const r = { ok: true, ...(out && typeof out === 'object' ? out : {}) };
+        if (rid) await c.query('INSERT INTO applied_changesets(id, response) VALUES ($1,$2)', ['stock:' + rid, JSON.stringify(r)]);
+        return r;
+      });
+      if (!again) stockChanged();
+      return resp;
     } catch (e) {
       if (e instanceof HttpError) return reply.code(e.status).send({ error: e.message, ...e.extra });
       throw e;

@@ -105,17 +105,18 @@ export function reloadStock(): Promise<void> {
   loading = (async () => {
     const r = await api('GET', '/api/stock');
     if (r.status === 200 && r.data) set({ data: r.data as StockData, error: '', version: snap.version + 1 });
-    else if (!snap.data) set({ error: r.status === 403 ? 'Ce compte n’a pas accès au stock.' : 'Stock injoignable, vérifiez le réseau.' });
+    // access taken away while the page is open: quantities and costs leave the screen
+    else if (r.status === 403) set({ data: null, error: 'Ce compte n’a pas accès au stock.' });
+    else if (!snap.data) set({ error: 'Stock injoignable, vérifiez le réseau.' });
   })().finally(() => { loading = null; if (again) { again = false; void reloadStock(); } });
   return loading;
 }
 
 function subscribe(f: () => void): () => void {
   subs.add(f);
-  if (!unLive) {
-    unLive = onLive(() => { clearTimeout(timer); timer = setTimeout(() => void reloadStock(), 250); });
-    void reloadStock();
-  }
+  if (!unLive) unLive = onLive(() => { clearTimeout(timer); timer = setTimeout(() => void reloadStock(), 250); });
+  // first screen, or a screen opened again after a failed load
+  if (!snap.data && !loading) void reloadStock();
   return () => { subs.delete(f); };
 }
 const get = () => snap;
@@ -125,11 +126,19 @@ export function useStock(): Snap {
   return useSyncExternalStore(subscribe, get);
 }
 
-/** POST to the stock API; reloads the stock when it worked */
-export async function stockPost(path: string, body: unknown = {}): Promise<{ ok: true; data: any } | { ok: false; error: string }> {
-  const r = await api('POST', '/api/stock' + path, body);
-  if (r.status === 200) { await reloadStock(); return { ok: true, data: r.data }; }
-  return { ok: false, error: r.status === 0 ? 'Pas de réseau : rien n’a été enregistré, réessayez.' : (r.data && r.data.error) || 'Erreur du serveur' };
+export const newRid = (): string => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+
+/** POST to the stock API; reloads the stock when it worked. `rid` names the action: sent again after a lost
+ *  answer, the server recognises it and records nothing twice. */
+export async function stockPost(path: string, body: unknown, rid: string): Promise<{ ok: true; data: any } | { ok: false; error: string }> {
+  let status = 0, data: any = null;
+  try {
+    const r = await fetch('/api/stock' + path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-request-id': rid }, body: JSON.stringify(body ?? {}) });
+    status = r.status;
+    try { data = await r.json(); } catch { /* empty */ }
+  } catch { /* network */ }
+  if (status === 200) { await reloadStock(); return { ok: true, data }; }
+  return { ok: false, error: status === 0 ? 'Pas de réponse du serveur : vérifiez le réseau et réessayez, ce ne sera pas enregistré deux fois.' : (data && data.error) || 'Erreur du serveur' };
 }
 
 /** movements matching a filter, reloaded whenever the stock changes */
