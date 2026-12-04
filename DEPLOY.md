@@ -73,6 +73,7 @@ Each service: the cashier opens the till with the float ("Ouvrir la caisse"), an
 `deploy/backup.sh` saves the database to `deploy/backups/` and keeps 14 days. Run it every night at 4 AM:
 
 ```sh
+mkdir -p /root/gestion-resto/deploy/backups   # the log below is written there from the first night
 crontab -e
 # add this line (adapt the path):
 0 4 * * * /root/gestion-resto/deploy/backup.sh >> /root/gestion-resto/deploy/backups/backup.log 2>&1

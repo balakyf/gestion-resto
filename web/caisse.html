@@ -567,10 +567,12 @@ class Component extends DCLogic {
     const r = await window.AVBus.call('POST', '/api/auth/verify', { user, password: sd.pass, perm: 'remise' }).catch(() => null);
     if (!r || r.status !== 200) return err((r && r.data && r.data.error) || 'Serveur injoignable, réessayez.');
     if (!r.data || !r.data.ok) return err('Identifiant ou mot de passe incorrect, ou ce compte ne peut pas accorder de remise.');
-    const by = r.data.name, amount = Math.round(this.sub(b) * sd.pct / 100), label = sd.pct === 100 ? 'offert' : sd.pct + ' %';
-    window.AVBus.update(sh => { const o = sh.orders[b.id]; if (!o) return; o.discount = { label, amount, reason: sd.reason, by }; return { kind: 'discount', tid: b.src, text: 'Remise ' + label + ' · ' + b.src + ' · −' + this.fmt(amount) + ' F · ' + sd.reason + ' · accordée par ' + by }; }, { auth: { user, password: sd.pass } });
+    const by = r.data.name, pct = sd.pct, label = pct === 100 ? 'offert' : pct + ' %';
+    let amount = Math.round(this.sub(b) * pct / 100);
+    // the amount is taken from the bill as it is when the discount leaves, not as it was on screen
+    window.AVBus.update(sh => { const o = sh.orders[b.id]; if (!o) return; amount = Math.round(this.sub(this.billOf(b.id, o)) * pct / 100); o.discount = { label, amount, reason: sd.reason, by }; return { kind: 'discount', tid: b.src, text: 'Remise ' + label + ' · ' + b.src + ' · −' + this.fmt(amount) + ' F · ' + sd.reason + ' · accordée par ' + by }; },
+      { auth: { user, password: sd.pass }, onDone: () => this.showToast('Remise accordée par ' + by + ' · −' + this.fmt(amount) + ' F') });
     this.setState({ sheet: null, sd: null, recv: '' });
-    this.showToast('Remise accordée par ' + by + ' · −' + this.fmt(amount) + ' F');
   }
   cancelTicket() {
     const sd = this.state.sd || {}, me = window.AVBus.me(), mgr = (me.access || []).includes('admin');

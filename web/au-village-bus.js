@@ -119,13 +119,17 @@ window.AVBus = (function () {
   const OUT = 'av-outbox-v1';
   let queue = [];
   const uid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  // the device's outbox may also hold another person's unsent actions (shared tablet): they are kept for them
+  let others = [];
   function persist() {
-    try { localStorage.setItem(OUT, JSON.stringify(queue.map(q => ({ id: q.id, ch: q.ch, base: q.base, events: q.events, user: q.user })))); } catch (e) { /* storage full or blocked */ }
+    try { localStorage.setItem(OUT, JSON.stringify(others.concat(queue.map(q => ({ id: q.id, ch: q.ch, base: q.base, events: q.events, user: q.user }))))); } catch (e) { /* storage full or blocked */ }
   }
   function restore() {
     let saved = [];
     try { saved = JSON.parse(localStorage.getItem(OUT) || '[]'); } catch (e) { saved = []; }
+    if (!Array.isArray(saved)) saved = [];
     queue = saved.filter(q => me && q.user === me.id);
+    others = saved.filter(q => !me || q.user !== me.id);
   }
   function enqueue(ch, events, fn, auth) {
     const base = {};
@@ -164,6 +168,10 @@ window.AVBus = (function () {
     sending = false;
     if (!r || r.status >= 500) { setOnline(false); clearTimeout(retryT); retryT = setTimeout(pump, 3000); return; }
     if (r.status === 401) { toast('Session expirée, reconnectez-vous', true); setTimeout(() => location.reload(), 1500); return; }
+    if (r.status === 200 && (!data || typeof data.revs !== 'object' || !data.revs)) {
+      // not the server's answer (a proxy page, a cut connection): keep the action and try again
+      setOnline(false); clearTimeout(retryT); retryT = setTimeout(pump, 3000); return;
+    }
     if (r.status === 200) {
       if (ws && ws.readyState === 1) setOnline(true);
       queue.shift(); persist();
@@ -179,9 +187,11 @@ window.AVBus = (function () {
       rebuild(); notify(); pump();
       return;
     }
-    // refused: start again from the server's truth
+    // refused: start again from the server's truth; nothing else leaves until this action is settled
     queue.shift(); persist();
+    sending = true;
     await refetch();
+    sending = false;
     if (r.status === 409 && q.fn && q.tries < 3) {
       queue.unshift(Object.assign({}, q, { id: uid(), frozen: false, tries: q.tries + 1 }));
       persist(); rebuild(); notify(); pump(); return;
@@ -226,7 +236,8 @@ window.AVBus = (function () {
     sock.onmessage = e => {
       lastMsg = Date.now();
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (m.type === 'hello') { wsDelay = 1000; setOnline(true); if (everOpen) refetch(); everOpen = true; pump(); return; }
+      // the page's snapshot is older than this connection: reload it so nothing sent in between is missed
+      if (m.type === 'hello') { wsDelay = 1000; setOnline(true); refetch(); everOpen = true; pump(); return; }
       if (m.type !== 'changes') return;
       if (refetching) { held.push(m); return; }
       if (applyLive(m)) { rebuild(); notify(); }

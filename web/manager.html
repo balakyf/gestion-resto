@@ -774,12 +774,14 @@ class Component extends DCLogic {
       return this.showToast('Compte de ' + name + ' mis à jour');
     }
     const id = 'm' + Date.now().toString(36);
-    const s2 = window.AVBus.update(sh => { sh.staff = (sh.staff || AV.team.map(m => Object.assign({}, m))).concat([Object.assign({ id, status: 'active', pw: sd.pw, pin: sd.pin }, rec)]); return { kind: 'staff', text: 'Compte créé · ' + name + ' (' + sd.role + ')', who: this.meShort() }; });
+    const s2 = window.AVBus.update(sh => { sh.staff = (sh.staff || AV.team.map(m => Object.assign({}, m))).concat([Object.assign({ id, status: 'active', pw: sd.pw, pin: sd.pin }, rec)]); return { kind: 'staff', text: 'Compte créé · ' + name + ' (' + sd.role + ')', who: this.meShort() }; },
+      { onError: msg => this.setState(st => (st.sd && st.sd.id === id ? { sd: Object.assign({}, sd, { done: false, err: 'Compte non créé : ' + msg }) } : null)) });
     this.setState({ shared: s2, sd: Object.assign({}, sd, { id, user, done: true, doneText: 'Compte créé pour ' + name }) });
   }
   resetPw() {
     const sd = this.state.sd, pw = this.genPw(), pin = this.genPin();
-    const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) { m.pw = pw; m.pin = pin; } return { kind: 'staff', text: 'Mot de passe réinitialisé · ' + sd.name, who: this.meShort() }; });
+    const s2 = window.AVBus.update(sh => { const m = (sh.staff || []).find(x => x.id === sd.id); if (m) { m.pw = pw; m.pin = pin; } return { kind: 'staff', text: 'Mot de passe réinitialisé · ' + sd.name, who: this.meShort() }; },
+      { onError: msg => this.setState(st => (st.sd && st.sd.pw === pw ? { sd: Object.assign({}, st.sd, { done: false, pw: '', pin: '', err: 'Codes non changés : ' + msg }) } : null)) });
     this.setState({ shared: s2, sd: Object.assign({}, sd, { pw, pin, done: true, doneText: 'Nouveaux codes pour ' + sd.name }) });
   }
   toggleSuspend() {
