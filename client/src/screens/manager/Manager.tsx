@@ -7,17 +7,18 @@ import { Avatar, Icon, cx } from '../../ui/ui';
 import { Dashboard, approvalsOf } from './Dashboard';
 import { Orders } from './Orders';
 import { Carte } from './Carte';
-import { Staff } from './Staff';
+import { Team } from './Team';
+import { Clients } from './Clients';
 import { Salle } from './Salle';
 import { Etab } from './Etab';
 import { Stock, stockBadges } from '../stock/Stock';
 import { useStock } from '../../lib/stock';
 import './manager.css';
 
-export type Page = 'dash' | 'orders' | 'carte' | 'stock' | 'staff' | 'salle' | 'etab';
+export type Page = 'dash' | 'orders' | 'carte' | 'stock' | 'staff' | 'clients' | 'salle' | 'etab';
 const PAGES: [Page, string, string][] = [
   ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['carte', 'restaurant_menu', 'Carte & prix'], ['stock', 'inventory_2', 'Stock'],
-  ['staff', 'badge', 'Équipe & comptes'], ['salle', 'table_restaurant', 'Salle'], ['etab', 'storefront', 'Établissement'],
+  ['staff', 'badge', 'Équipe'], ['clients', 'groups', 'Clients'], ['salle', 'table_restaurant', 'Salle'], ['etab', 'storefront', 'Établissement'],
 ];
 const OTHER: [string, string, string][] = [['/caisse', 'point_of_sale', 'Caisse'], ['/stock', 'inventory', 'Écran stock'], ['/cuisine', 'skillet', 'Écran cuisine'], ['/bar', 'local_bar', 'Écran bar'], ['/tablette', 'tablet', 'Tablette serveur']];
 
@@ -54,7 +55,8 @@ export default function Manager() {
     orders: ['Commandes en cours', 'Toutes les commandes ouvertes · modifications envoyées en direct'],
     carte: ['Carte & prix', 'Plats, boissons, options, photos et fiches techniques · visible tout de suite sur les tablettes'],
     stock: ['Stock', 'Magasin, bar et cuisine · chaque entrée et sortie est un mouvement daté et signé'],
-    staff: ['Équipe & comptes', 'Comptes du personnel, écrans autorisés et droits'],
+    staff: ['Équipe', 'Comptes, planning, pointages, paie et performance des serveurs'],
+    clients: ['Clients', 'Fichier clients et messages SMS ou WhatsApp'],
     salle: ['Salle', 'Zones et tables du plan de salle · visibles tout de suite sur les tablettes'],
     etab: ['Établissement', 'Nom, adresse et identifiants imprimés sur les tickets'],
   };
@@ -95,7 +97,8 @@ export default function Manager() {
           {page === 'orders' && <Orders sel={orderSel} onSel={setOrderSel} />}
           {page === 'carte' && <Carte />}
           {page === 'stock' && <Stock />}
-          {page === 'staff' && <Staff />}
+          {page === 'staff' && <Team />}
+          {page === 'clients' && <Clients />}
           {page === 'salle' && <Salle />}
           {page === 'etab' && <Etab />}
         </div>

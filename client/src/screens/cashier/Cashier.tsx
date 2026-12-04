@@ -2,6 +2,7 @@
 // cancellations signed by the manager, till opening and closing with a count by note and coin.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStore, logout } from '../../lib/store';
+import { ClockInButton } from './ClockIn';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { ago, fmt, hm, money, plural } from '../../lib/format';
@@ -118,6 +119,7 @@ export default function Cashier() {
           <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
         </div>
         <div className="grow" />
+        <ClockInButton />
         <Btn variant={open ? 'outline' : 'primary'} size="md" icon={open ? 'lock_clock' : 'lock_open'} className="cash-shift-btn"
           onClick={() => setSheet(open ? { k: 'close' } : { k: 'open' })}><span className="lbl">{open ? 'Clôturer la caisse' : 'Ouvrir la caisse'}</span></Btn>
         <div className="cash-me">

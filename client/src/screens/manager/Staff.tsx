@@ -125,7 +125,7 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
         <div className="codes">
           <div><span>Identifiant</span><span className="mono">{done.user}</span></div>
           <div><span>Mot de passe provisoire</span><span className="mono">{done.pw}</span></div>
-          <div><span>Code PIN</span><span className="mono">{done.pin}</span></div>
+          <div><span>Code PIN de pointage</span><span className="mono">{done.pin}</span></div>
         </div>
         <p className="muted small"><Icon name="info" size={16} /> Notez ces codes et remettez-les à {done.name.split(' ')[0]} : ils ne s’afficheront plus. {newId ? 'Le compte est utilisable tout de suite.' : 'Les anciens codes ne marchent plus et ses écrans ouverts sont déconnectés.'}</p>
       </Sheet>

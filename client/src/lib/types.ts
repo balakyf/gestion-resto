@@ -160,6 +160,23 @@ export interface SoldOut { out: boolean; at: number; by: string; station: Dest; 
 
 export interface LogEvent { at: number; who?: string; kind: string; text: string; tid?: string }
 
+/** a customer of the directory (client:<id>): kept by the back-office and the till */
+export interface Client {
+  id: string;
+  name: string;
+  /** digits only, without +228 */
+  tel: string;
+  /** reachable on WhatsApp */
+  wa: boolean;
+  /** agreed to receive messages */
+  optin: boolean;
+  tags: string[];
+  /** MM-DD */
+  birthday: string;
+  note: string;
+  since?: number;
+}
+
 export interface State {
   orders: Record<string, Order>;
   inbox: Alert[];
@@ -172,6 +189,8 @@ export interface State {
   paid: Paid[];
   shift: Shift | null;
   log: LogEvent[];
+  /** customers: only the back-office and the till receive them */
+  clients: Client[];
 }
 
 export interface User { id: string; user: string; name: string; short: string; ini: string; role: string; access: string[]; perms: string[] }
@@ -180,5 +199,5 @@ export interface Snapshot { me: User; revs: Record<string, number>; data: Partia
 
 export const emptyState = (): State => ({
   orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] },
-  settings: {}, staff: [], paid: [], shift: null, log: [],
+  settings: {}, staff: [], paid: [], shift: null, log: [], clients: [],
 });
