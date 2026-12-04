@@ -1,9 +1,11 @@
 import { pool, migrate } from '../src/db.js';
 import { resetThrottle } from '../src/throttle.js';
+import { resetQrLimits } from '../src/qr.js';
 
 export async function resetDb(): Promise<void> {
   await migrate();
   resetThrottle();
+  resetQrLimits();
   await pool.query(`TRUNCATE staff, sessions, entities, payments, shifts, activity_log, applied_changesets, stock_articles, stock_moves, stock_transfers, stock_counts, stock_sold RESTART IDENTITY CASCADE`);
   await pool.query(`ALTER SEQUENCE stock_tr_seq RESTART WITH 1`);
   await pool.query(`ALTER SEQUENCE stock_inv_seq RESTART WITH 1`);
