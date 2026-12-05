@@ -116,7 +116,7 @@ export default function QrMenu() {
 
   if (err && !menu) return (
     <div className="qr-page"><div className="qr-error">
-      <span className="qr-mark big">AV</span>
+      <img className="qr-mark big logo" src="/logo.jpg" alt="Au Village" />
       <h1>Menu indisponible</h1>
       <p>{err}</p>
       <button type="button" className="qr-btn dark" onClick={() => void load()}><Icon name="refresh" />Réessayer</button>
@@ -132,7 +132,7 @@ export default function QrMenu() {
       {screen === 'home' && (
         <div className="qr-home">
           <div className="qr-hero">
-            <div className="qr-brand"><span className="qr-mark">AV</span><span>{menu.name}</span></div>
+            <div className="qr-brand"><img className="qr-mark logo" src="/logo.jpg" alt="Au Village" /><span>{menu.name}</span></div>
             <span className="qr-table"><Icon name="table_restaurant" size={18} />{tableLine}</span>
             <h1>Bienvenue !</h1>
             <p>Consultez la carte et commandez depuis votre téléphone.</p>

@@ -22,7 +22,7 @@ export function Salle() {
   const pickView = (v: 'list' | 'plan') => { setView(v); sessionStorage.setItem('av-salle-view', v); };
   const fl = st.floor || { zones: [], tables: [] };
   const zones = fl.zones || [], tables = fl.tables || [];
-  const newTable = (z?: string) => { if (!zones.length) return toast('Créez d’abord une zone', true); setTable({ id: null, zone: z }); };
+  const newTable = (z?: string) => setTable({ id: null, zone: z });
 
   return (
     <div className="salle">
@@ -31,11 +31,10 @@ export function Salle() {
         <div className="row-gap">
           <Btn variant="outline" size="md" icon="qr_code_2" onClick={() => setQr(true)} disabled={!tables.length}>QR codes</Btn>
           {zones.length > 0 && <Seg value={view} onChange={pickView} options={[['list', 'Liste'], ['plan', 'Plan de salle']]} />}
-          <Btn variant="outline" size="md" icon="add" onClick={() => setZone({ id: null })}>Nouvelle zone</Btn>
           <Btn variant="primary" size="md" icon="add" onClick={() => newTable()}>Nouvelle table</Btn>
         </div>
       </div>
-      {!zones.length && <div className="card"><Empty icon="table_restaurant" title="Aucune zone pour l’instant" action={<Btn variant="primary" size="md" icon="add" onClick={() => setZone({ id: null })}>Créer une zone</Btn>}>Commencez par une zone, par exemple « Salle », « Terrasse » ou « Lounge », puis ajoutez-y vos tables.</Empty></div>}
+      {!zones.length && <div className="card"><Empty icon="table_restaurant" title="Aucune zone pour l’instant" action={<Btn variant="primary" size="md" icon="add" onClick={() => newTable()}>Ajouter une table</Btn>}>Commencez par une zone, par exemple « Salle », « Terrasse » ou « Lounge », puis ajoutez-y vos tables.</Empty></div>}
       {view === 'plan' && zones.length > 0 && <FloorEditor onOpen={id => setTable({ id })} onAdd={z => newTable(z)} onRename={z => setZone({ id: z })} />}
       {view === 'list' && zones.map(z => {
         const ts = tables.filter(t => t.zone === z.id), seats = ts.reduce((a, t) => a + (Number(t.seats) || 0), 0);
@@ -197,13 +196,14 @@ function TableSheet({ id, zone, onClose }: { id: string | null; zone?: string; o
     if (!/^[A-Z0-9]{1,6}$/.test(name)) return setErr('Nom de la table : lettres et chiffres, 6 caractères au plus (ex. T11).');
     if (!id && fl.tables.some(x => x.id === name)) return setErr('Une table porte déjà ce nom.');
     if (!(n >= 1 && n <= 40)) return setErr('Indiquez le nombre de places (1 à 40).');
-    const zn = fl.zones.find(x => x.id === z);
-    if (!zn) return setErr('Choisissez la zone.');
+    // tables no longer need a zone: they all go in one default zone, created when missing
+    const zz = fl.zones.some(x => x.id === z) ? z : (fl.zones[0]?.id || 'salle');
     saveFloor(f => {
+      if (!f.zones.some(y => y.id === zz)) f.zones.push({ id: zz, name: 'Salle' });
       const x = f.tables.find(y => y.id === name);
-      if (x) { if (x.zone !== z) { delete x.x; delete x.y; } Object.assign(x, { zone: z, seats: n, shape }); }
-      else f.tables.push({ id: name, zone: z, seats: n, shape });
-    }, (id ? 'Table modifiée · ' : 'Table ajoutée · ') + name + ' · ' + zn.name + ' · ' + n + ' places');
+      if (x) { if (x.zone !== z) { delete x.x; delete x.y; } Object.assign(x, { zone: zz, seats: n, shape }); }
+      else f.tables.push({ id: name, zone: zz, seats: n, shape });
+    }, (id ? 'Table modifiée · ' : 'Table ajoutée · ') + name + ' · ' + n + ' places');
     lastZone = z;
     toast('Table ' + name + (id ? ' mise à jour' : ' ajoutée en ' + zn.name) + ' · tablettes à jour');
     onClose();
@@ -227,7 +227,7 @@ function TableSheet({ id, zone, onClose }: { id: string | null; zone?: string; o
         <Field label="Nom" hint={id ? 'Ne change pas' : undefined}><TextInput value={tid} readOnly={!!id} autoFocus={!id} placeholder="ex. T11" onChange={e => { setTid(e.target.value.toUpperCase()); setErr(''); }} /></Field>
         <Field label="Places"><TextInput value={seats} inputMode="numeric" placeholder="Places" onChange={e => { setSeats(e.target.value.replace(/\D/g, '')); setErr(''); }} /></Field>
       </div>
-      <Field label="Zone"><div className="chips">{fl.zones.map(x => <Chip key={x.id} size="sm" on={z === x.id} onClick={() => { setZ(x.id); setErr(''); }}>{x.name}</Chip>)}</div></Field>
+      {fl.zones.length > 1 && <Field label="Zone"><div className="chips">{fl.zones.map(x => <Chip key={x.id} size="sm" on={z === x.id} onClick={() => { setZ(x.id); setErr(''); }}>{x.name}</Chip>)}</div></Field>}
       <Field label="Forme sur le plan">
         <div className="chips">{SHAPE_NAMES.map(([k, l]) => <Chip key={k} size="sm" on={shape === k} onClick={() => setShape(k)}><span className={cx('shape-ic', k)} />{l}</Chip>)}</div>
       </Field>

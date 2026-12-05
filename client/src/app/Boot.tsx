@@ -83,7 +83,7 @@ function Gate({ children }: { children: ReactNode }) {
   return (
     <div className="gate" id="av-login">
       <div className="gate-card">
-        <div className="brand"><span className="brand-mark">AV</span>Au Village</div>
+        <div className="brand"><img className="brand-mark logo" src="/logo.jpg" alt="Au Village" />Au Village</div>
         {children}
       </div>
     </div>
