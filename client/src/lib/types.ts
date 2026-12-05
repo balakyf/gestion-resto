@@ -133,6 +133,24 @@ export interface Paid {
   cancelledAt?: number;
 }
 
+/** cash taken out of the drawer or put in while the till is open */
+export interface CashMove {
+  id: string;
+  shiftId?: number;
+  kind: 'in' | 'out';
+  reason: string;
+  label: string;
+  amount: number;
+  who?: string;
+  approvedBy?: string;
+  at?: number;
+  status: 'ok' | 'cancelled';
+  cancelReason?: string;
+  cancelledBy?: string;
+  cancelledAt?: number | null;
+  expenseId?: string;
+}
+
 export interface CountedDenom { value: number; kind: string; n: number }
 export interface Shift {
   id?: number;
@@ -146,6 +164,10 @@ export interface Shift {
   countedDetail?: CountedDenom[];
   expected?: number;
   gap?: number;
+  /** set at closing: what the expected amount is made of */
+  cashSales?: number;
+  movesIn?: number;
+  movesOut?: number;
 }
 
 export interface Alert {
@@ -178,6 +200,7 @@ export interface State {
   settings: Settings;
   staff: Staff[];
   paid: Paid[];
+  moves: CashMove[];
   shift: Shift | null;
   log: LogEvent[];
 }
@@ -188,5 +211,5 @@ export interface Snapshot { me: User; revs: Record<string, number>; data: Partia
 
 export const emptyState = (): State => ({
   orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] },
-  settings: {}, staff: [], paid: [], shift: null, log: [],
+  settings: {}, staff: [], paid: [], moves: [], shift: null, log: [],
 });

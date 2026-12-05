@@ -139,3 +139,28 @@ describe('floor plan', () => {
     expect(b.x).not.toBe(a.x);
   });
 });
+
+describe('cash moves', () => {
+  it('only the moves of the current till count, cancelled ones never', async () => {
+    const { tillMoves, movesSum } = await import('../screens/cashier/bills');
+    const st = emptyState();
+    st.shift = { id: 2, float: 10000, closed: false };
+    st.moves = [
+      { id: 'a', shiftId: 1, kind: 'out', reason: 'marche', label: '', amount: 9000, status: 'ok', at: 1 },
+      { id: 'b', shiftId: 2, kind: 'out', reason: 'banque', label: '', amount: 5000, status: 'ok', at: 3 },
+      { id: 'c', shiftId: 2, kind: 'in', reason: 'monnaie', label: '', amount: 2000, status: 'ok', at: 2 },
+      { id: 'd', shiftId: 2, kind: 'out', reason: 'marche', label: '', amount: 700, status: 'cancelled', at: 4 },
+      { id: 'e', kind: 'in', reason: 'retour', label: '', amount: 300, status: 'ok', at: 5 },
+    ];
+    const ms = tillMoves(st);
+    expect(ms.map(m => m.id)).toEqual(['c', 'b', 'd', 'e']);
+    expect(movesSum(ms)).toEqual({ in: 2300, out: 5000 });
+  });
+  it('a move travels as its own record', () => {
+    const st = emptyState();
+    setKey(st, 'move:x', { id: 'x', kind: 'in', reason: 'monnaie', label: '', amount: 1, status: 'ok' });
+    expect(Object.keys(entities(st))).toContain('move:x');
+    setKey(st, 'move:x', undefined);
+    expect(st.moves).toEqual([]);
+  });
+});

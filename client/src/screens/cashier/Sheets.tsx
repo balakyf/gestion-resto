@@ -173,8 +173,8 @@ export function OpenSheet({ onClose, onOpened }: { onClose: () => void; onOpened
   );
 }
 
-export function CloseSheet({ shift, expected, pending, onClose, onClosed, onZ }: {
-  shift: Shift; expected: number; pending: Bill[]; onClose: () => void; onClosed: (counted: number, exp: number) => void; onZ: (z: Shift) => void;
+export function CloseSheet({ shift, expected, cashIn, movesIn, movesOut, pending, onClose, onClosed, onZ }: {
+  shift: Shift; expected: number; cashIn: number; movesIn: number; movesOut: number; pending: Bill[]; onClose: () => void; onClosed: (counted: number, exp: number) => void; onZ: (z: Shift) => void;
 }) {
   const store = getStore();
   const [counts, setCounts] = useState<number[]>(() => DENOMS.map(() => 0));
@@ -216,7 +216,9 @@ export function CloseSheet({ shift, expected, pending, onClose, onClosed, onZ }:
         </div>
         <div className="cash-count-sum">
           <div className="kv"><span>Fond de caisse</span><span className="tnum">{money(shift.float)}</span></div>
-          <div className="kv"><span>Encaissements espèces</span><span className="tnum">{money(expected - shift.float)}</span></div>
+          <div className="kv"><span>Encaissements espèces</span><span className="tnum">{money(cashIn)}</span></div>
+          {movesIn > 0 && <div className="kv"><span>Apports</span><span className="tnum">+{money(movesIn)}</span></div>}
+          {movesOut > 0 && <div className="kv"><span>Retraits</span><span className="tnum">−{money(movesOut)}</span></div>}
           <div className="kv b"><span>Attendu</span><span className="tnum">{money(expected)}</span></div>
           <div className="kv b"><span>Compté</span><span className="tnum">{money(counted)}</span></div>
           <div className={cx('cash-gap', gap === 0 ? 'ok' : 'bad')}>

@@ -67,12 +67,13 @@ export function entities(d: State): Record<string, unknown> {
   if (d.shift) out.shift = d.shift;
   for (const x of d.staff || []) if (x && x.id) out['staff:' + x.id] = x;
   for (const x of d.paid || []) if (x && x.id) out['paid:' + x.id] = x;
+  for (const x of d.moves || []) if (x && x.id) out['move:' + x.id] = x;
   return out;
 }
 
 export function setKey(d: State, key: string, v: any): void {
   const i = key.indexOf(':'), kind = i < 0 ? key : key.slice(0, i), id = i < 0 ? '' : key.slice(i + 1);
-  const arr = (field: 'inbox' | 'staff' | 'paid', match: (x: any) => boolean) => {
+  const arr = (field: 'inbox' | 'staff' | 'paid' | 'moves', match: (x: any) => boolean) => {
     const a = (d[field] || (d[field] = [])) as any[], j = a.findIndex(match);
     if (v === undefined) { if (j >= 0) a.splice(j, 1); } else if (j >= 0) a[j] = v; else a.push(v);
   };
@@ -81,6 +82,7 @@ export function setKey(d: State, key: string, v: any): void {
   else if (kind === 'alert') arr('inbox', x => String(x.id) === id);
   else if (kind === 'staff') { if (v) { delete v.pw; delete v.pin; } arr('staff', x => x.id === id); } // codes are never kept on screen
   else if (kind === 'paid') arr('paid', x => x.id === id);
+  else if (kind === 'move') arr('moves', x => x.id === id);
   else if (kind === 'carte') { d.carte = deepFreeze(v || { cats: [], items: [] }); d.carteRev = (d.carteRev || 0) + 1; }
   else if (kind === 'floor') d.floor = v || { zones: [], tables: [] };
   else if (kind === 'settings') d.settings = v || {};

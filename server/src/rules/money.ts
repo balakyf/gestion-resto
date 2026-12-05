@@ -4,6 +4,7 @@ import { currentShiftId } from '../changes.js';
 import type { Client } from '../db.js';
 import { deductLines, stockChanged } from '../stock.js';
 import { orderRef } from './order.js';
+import { tillSums } from '../cash.js';
 
 type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; variant?: unknown; unit: number; status?: string };
 
@@ -23,14 +24,14 @@ async function shiftRow(c: Client, id?: number) {
 
 export const shiftValue = (s: any) => s && ({
   id: s.id, openedAt: new Date(s.opened_at).getTime(), openedBy: s.opened_by, float: s.float, closed: !!s.closed_at,
-  ...(s.closed_at ? { closedAt: new Date(s.closed_at).getTime(), closedBy: s.closed_by, counted: s.counted_total, countedDetail: s.counted, expected: s.expected, gap: s.gap } : {}),
+  ...(s.closed_at ? { closedAt: new Date(s.closed_at).getTime(), closedBy: s.closed_by, counted: s.counted_total, countedDetail: s.counted, expected: s.expected, gap: s.gap,
+    ...(s.cash_sales != null ? { cashSales: s.cash_sales, movesIn: s.moves_in, movesOut: s.moves_out } : {}) } : {}),
 });
 export const shiftRev = (s: any) => s.id * 1000 + s.rev;
 
+/** float + cash payments + cash put in − cash taken out */
 export async function expectedCash(c: Client, shiftId: number): Promise<number> {
-  const s = await shiftRow(c, shiftId);
-  const r = await c.query(`SELECT COALESCE(SUM(cash),0)::int AS cash FROM payments WHERE shift_id = $1 AND status = 'paid'`, [shiftId]);
-  return s.float + r.rows[0].cash;
+  return (await tillSums(c, shiftId)).expected;
 }
 
 export const shiftRule: Rule = {
@@ -51,9 +52,9 @@ export const shiftRule: Rule = {
       ctx.assigned.shift = shiftValue(r.rows[0]);
       return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
     }
-    const id = before!.value.id, counted = Math.round(Number(v.counted)), expected = await expectedCash(c, id);
-    const r = await c.query(`UPDATE shifts SET closed_at = now(), closed_by = $2, counted = $3, counted_total = $4, expected = $5, gap = $6, rev = rev + 1 WHERE id = $1 RETURNING *`,
-      [id, ctx.user.short, JSON.stringify(v.countedDetail ?? null), counted, expected, counted - expected]);
+    const id = before!.value.id, counted = Math.round(Number(v.counted)), t = await tillSums(c, id), expected = t.expected;
+    const r = await c.query(`UPDATE shifts SET closed_at = now(), closed_by = $2, counted = $3, counted_total = $4, expected = $5, gap = $6, cash_sales = $7, moves_in = $8, moves_out = $9, rev = rev + 1 WHERE id = $1 RETURNING *`,
+      [id, ctx.user.short, JSON.stringify(v.countedDetail ?? null), counted, expected, counted - expected, t.cashSales, t.movesIn, t.movesOut]);
     ctx.assigned.shift = shiftValue(r.rows[0]);
     return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
   },
