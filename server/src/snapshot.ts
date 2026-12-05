@@ -33,7 +33,8 @@ export async function buildSnapshot(user: User) {
     const pay = await pool.query('SELECT id, record, status, rev FROM payments WHERE shift_id = $1 ORDER BY ticket_no', [sid]);
     for (const row of pay.rows) { data.paid.push({ ...row.record, status: row.status }); revs['paid:' + row.id] = row.rev; }
     for (const row of await movesOf(pool, sid)) { data.moves.push(moveValue(row)); revs['move:' + row.id] = row.rev; }
-    for (const t of await tabPaysOf(pool, sid)) { data.tabpays.push(t); revs['tabpay:' + t.id] = 1; }
+    // who settled what on their tab: the till and the back-office only
+    if (user.access.includes('admin') || user.access.includes('caisse')) for (const t of await tabPaysOf(pool, sid)) { data.tabpays.push(t); revs['tabpay:' + t.id] = 1; }
   }
   const log = await pool.query(`SELECT extract(epoch from at)*1000 AS at, who, kind, text, tid FROM activity_log WHERE ${sid ? 'shift_id = $1 OR at > now() - interval \'18 hours\'' : 'at > now() - interval \'18 hours\''} ORDER BY id DESC LIMIT 300`, sid ? [sid] : []);
   data.log = log.rows.reverse().map(x => ({ at: Number(x.at), who: x.who, kind: x.kind, text: x.text, ...(x.tid ? { tid: x.tid } : {}) }));

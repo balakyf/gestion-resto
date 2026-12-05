@@ -19,10 +19,13 @@ export function tabsChanged(): void { for (const f of tabListeners) { try { f();
 const bad = (m: string): never => { throw new HttpError(400, m); };
 const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F';
 
-/** a reference typed by the cashier (mobile money transaction id, card receipt number) */
+export const MOMO_OPS = ['Mixx by Yas', 'Moov Money'];
+
+/** a reference typed by the cashier (mobile money transaction id, card receipt number), and the mobile money operator */
 export function cleanRef(method: string, ref: unknown, op: unknown): { ref: string; op: string } {
-  const r = String(ref ?? '').trim().slice(0, 60), o = String(op ?? '').trim().slice(0, 40);
+  const r = String(ref ?? '').trim().slice(0, 60), o = String(op ?? '').trim();
   if (method === 'momo' && !r) bad('Indiquez la référence de la transaction mobile money');
+  if (method === 'momo' && !MOMO_OPS.includes(o)) bad('Choisissez l’opérateur mobile money');
   return { ref: r, op: method === 'momo' ? o : '' };
 }
 
@@ -34,12 +37,12 @@ export async function tabBalance(c: Pick<Client, 'query'>, tab: string): Promise
   return r.rows[0].b;
 }
 
-/** who a tab belongs to: a client of the directory or an active member of staff */
-export async function tabOwner(c: Pick<Client, 'query'>, tab: string): Promise<{ id: string; name: string; kind: 'client' | 'staff' } | null> {
+/** who a tab belongs to: a client of the directory or a member of staff (active, unless settling what they owe) */
+export async function tabOwner(c: Pick<Client, 'query'>, tab: string, anyStatus = false): Promise<{ id: string; name: string; kind: 'client' | 'staff' } | null> {
   if (tab.startsWith('staff:')) {
     const r = await c.query('SELECT record, status FROM staff WHERE id = $1', [tab.slice(6)]);
     const s = r.rows[0];
-    return s && s.status === 'active' ? { id: tab, name: String(s.record?.name || ''), kind: 'staff' } : null;
+    return s && (anyStatus || s.status === 'active') ? { id: tab, name: String(s.record?.name || ''), kind: 'staff' } : null;
   }
   if (tab.startsWith('client:')) {
     const r = await c.query('SELECT value FROM entities WHERE key = $1', [tab]);
@@ -75,7 +78,7 @@ export const tabPayRule: Rule = {
     const { ref, op } = cleanRef(method, after.ref, after.op);
     const tab = String(after.tab || '');
     await lockTab(ctx.c, tab);
-    const owner = await tabOwner(ctx.c, tab);
+    const owner = await tabOwner(ctx.c, tab, true);
     if (!owner) bad('Ardoise introuvable');
     const shiftId = await currentShiftId(ctx.c, true);
     if (!shiftId) bad('Ouvrez la caisse avant d’encaisser');
@@ -84,6 +87,10 @@ export const tabPayRule: Rule = {
     return { id: key.slice(7), tab, name: owner!.name, amount, method, ref, ...(op ? { op } : {}), who: ctx.user.short, shiftId, balance: bal - amount };
   },
   async save(ctx, key, v) {
+    // two settlements of one tab in the same change: the second is checked against what the first left
+    const left = await tabBalance(ctx.c, v.tab);
+    if (v.amount > left) bad(left > 0 ? 'L’ardoise de ' + v.name + ' n’est que de ' + fmt(left) : 'L’ardoise de ' + v.name + ' est déjà soldée');
+    v.balance = left - v.amount;
     const row = await addTabEntry(ctx.c, { tab: v.tab, kind: 'payment', amount: v.amount, shiftId: v.shiftId, method: v.method, ref: [v.op, v.ref].filter(Boolean).join(' · ') || null, who: ctx.user.short, staffId: ctx.user.id, note: v.name, uid: key.slice(7) });
     const value = tabPayValue(row);
     ctx.assigned[key] = { ...value, balance: v.balance };
@@ -91,6 +98,20 @@ export const tabPayRule: Rule = {
     return { value, rev: 1 };
   },
 };
+
+/** what a till sold by payment method and the tabs settled on it, kept with the till when it closes (Z report) */
+export async function tillSales(c: Pick<Client, 'query'>, shiftId: number) {
+  const p = await c.query(`SELECT COALESCE(record->>'method', 'cash') AS m, status, COUNT(*)::int AS n, COALESCE(SUM(total),0)::int AS t FROM payments WHERE shift_id = $1 GROUP BY 1, 2`, [shiftId]);
+  const t = await c.query(`SELECT COALESCE(method, 'cash') AS m, COALESCE(SUM(amount),0)::int AS t FROM tab_entries WHERE shift_id = $1 AND kind = 'payment' GROUP BY 1`, [shiftId]);
+  const s = { cash: 0, momo: 0, card: 0, tab: 0, tabCash: 0, tabMomo: 0, tabCard: 0, nPaid: 0, nCancelled: 0 };
+  for (const r of p.rows) {
+    if (r.status === 'cancelled') { s.nCancelled += r.n; continue; }
+    s.nPaid += r.n;
+    if (r.m in s && ['cash', 'momo', 'card', 'tab'].includes(r.m)) (s as any)[r.m] += r.t;
+  }
+  for (const r of t.rows) { if (r.m === 'momo') s.tabMomo += r.t; else if (r.m === 'card') s.tabCard += r.t; else s.tabCash += r.t; }
+  return s;
+}
 
 /** the debts settled on a till, for its expected cash and its report */
 export async function tabPaysOf(c: Pick<Client, 'query'>, shiftId: number) {

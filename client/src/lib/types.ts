@@ -146,6 +146,8 @@ export interface Paid {
   onTab?: TabOwner;
   /** the client of the directory this ticket is for */
   client?: string;
+  /** sent with mobile money, card and tab: the total the cashier confirmed with the customer */
+  amount?: number;
 }
 
 export type PayMethod = 'cash' | 'momo' | 'card';
@@ -190,6 +192,8 @@ export interface Shift {
   movesIn?: number;
   movesOut?: number;
   tabCash?: number;
+  /** set at closing by the server: the shift's takings per method, read from the payments */
+  sales?: { cash: number; momo: number; card: number; tab: number; tabCash: number; tabMomo: number; tabCard: number; nPaid: number; nCancelled: number };
 }
 
 export interface Alert {

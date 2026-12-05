@@ -91,6 +91,8 @@ export default function Cashier() {
       delete d.orders[b.id];
       d.paid = (d.paid || []).concat([{
         id: pid, src: b.src, zone: b.zone, w: b.w || null, g: b.g, at: b.at, mode: b.mode, lines: nb.lines, discount: nb.discount, status: 'paid',
+        // non-cash: the amount the customer was charged, so the server refuses it if the bill changed meanwhile
+        ...(method !== 'cash' ? { amount: tot } : {}),
         paidAt: Date.now(), recv: method === 'cash' ? got : t, total: t, change: method === 'cash' ? got - t : 0, doc, invName: doc === 'invoice' ? invName.trim() : '', invNif: doc === 'invoice' ? invNif.trim() : '',
         method, ...(method !== 'cash' ? { ref: r } : {}), ...(method === 'momo' ? { op } : {}), ...(client ? { client } : {}),
       }]);
@@ -105,7 +107,7 @@ export default function Cashier() {
   /** the bill goes on a client's or staff member's tab: a sale with nothing received now */
   const putOnTab = (b: Bill, who: TabOwner) => {
     if (!open) return toast('Ouvrez la caisse avant d’encaisser', true);
-    const pid = b.id + '-' + Date.now().toString(36);
+    const pid = b.id + '-' + Date.now().toString(36), shown = totalOf(b);
     store.update(d => {
       const o = d.orders[b.id];
       if (!o || !o.bill) return;
@@ -113,7 +115,7 @@ export default function Cashier() {
       delete d.orders[b.id];
       d.paid = (d.paid || []).concat([{
         id: pid, src: b.src, zone: b.zone, w: b.w || null, g: b.g, at: b.at, mode: b.mode, lines: nb.lines, discount: nb.discount, status: 'paid',
-        paidAt: Date.now(), recv: 0, total: t, change: 0, doc: 'ticket', method: 'tab', onTab: who, ...(who.kind === 'client' ? { client: who.id.slice(7) } : {}),
+        amount: shown, paidAt: Date.now(), recv: 0, total: t, change: 0, doc: 'ticket', method: 'tab', onTab: who, ...(who.kind === 'client' ? { client: who.id.slice(7) } : {}),
       }]);
       return { kind: 'tab', tid: b.src, text: 'Ardoise · ' + who.name + ' · ' + billLabel(b.src) + ' · ' + money(t) };
     }, {

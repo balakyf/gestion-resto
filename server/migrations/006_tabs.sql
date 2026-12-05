@@ -19,3 +19,5 @@ CREATE TABLE IF NOT EXISTS tab_entries (
 CREATE INDEX IF NOT EXISTS tab_entries_tab ON tab_entries(tab_id);
 CREATE INDEX IF NOT EXISTS tab_entries_shift ON tab_entries(shift_id);
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tab_cash int;
+-- sales by payment method and ticket counts, kept with the till when it closes (Z report)
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS sales jsonb;

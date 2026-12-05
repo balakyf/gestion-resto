@@ -19,12 +19,16 @@ const KIND_LABEL: Record<Entry['kind'], string> = { charge: 'Consommation', paym
 const METHOD: Record<string, string> = { cash: 'espèces', momo: 'mobile money', card: 'carte', payroll: 'paie' };
 
 /** every client of the directory and every active member of staff, with what they owe */
-function useAccounts() {
+/** forBill: only accounts a bill may go on (active staff); otherwise also suspended staff who still owe or are owed */
+function useAccounts(forBill: boolean) {
   const st = useAppState();
-  const { data, error, reload } = useApi<{ tabs: Balance[] }>('/api/tabs', ['tabs']);
+  // payroll deductions come through the 'people' signal
+  const { data, error, reload } = useApi<{ tabs: Balance[] }>('/api/tabs', ['tabs', 'people']);
   const bal = useMemo(() => new Map((data?.tabs || []).map(t => [t.id, t])), [data]);
   const clients = useMemo(() => (st.clients || []).map(c => ({ id: 'client:' + c.id, name: c.name, info: c.tel ? telText(c.tel) : 'Client', kind: 'client' as const, b: bal.get('client:' + c.id) })), [st.clients, bal]);
-  const staff = useMemo(() => (st.staff || []).filter(p => p.status !== 'suspended').map(p => ({ id: 'staff:' + p.id, name: p.name, info: (p.role || 'Personnel') + ' · retenue sur la paie', kind: 'staff' as const, b: bal.get('staff:' + p.id) })), [st.staff, bal]);
+  const staff = useMemo(() => (st.staff || [])
+    .filter(p => p.status !== 'suspended' || (!forBill && !!bal.get('staff:' + p.id)?.balance))
+    .map(p => ({ id: 'staff:' + p.id, name: p.name, info: (p.role || 'Personnel') + (p.status === 'suspended' ? ' · suspendu' : ' · retenue sur la paie'), kind: 'staff' as const, b: bal.get('staff:' + p.id) })), [st.staff, bal, forBill]);
   return { clients, staff, loaded: !!data, error, reload };
 }
 
@@ -33,7 +37,7 @@ const sortByDebt = <T extends { name: string; b?: Balance }>(a: T, b: T) => (b.b
 export function TabsSheet({ bill, onClose, onPick, onOpen, onNewClient }: {
   bill?: Bill | null; onClose: () => void; onPick: (o: TabOwner) => void; onOpen: (id: string) => void; onNewClient: () => void;
 }) {
-  const { clients, staff, loaded, error } = useAccounts();
+  const { clients, staff, loaded, error } = useAccounts(!!bill);
   const [kind, setKind] = useState<'client' | 'staff'>('client');
   const [q, setQ] = useState('');
   const list = (kind === 'client' ? clients : staff).filter(a => !q.trim() || normalize(a.name + ' ' + a.info).includes(normalize(q.trim())));
@@ -83,7 +87,7 @@ export function printTabPay(t: TabPay, st: Settings, balance: number | null): vo
 
 export function TabSheet({ id, open, onClose, onBack }: { id: string; open: boolean; onClose: () => void; onBack: () => void }) {
   const st = useAppState(), store = getStore(), me = store.me!;
-  const { data, error } = useApi<{ id: string; balance: number; entries: Entry[] }>('/api/tabs/' + encodeURIComponent(id), ['tabs']);
+  const { data, error } = useApi<{ id: string; balance: number; entries: Entry[] }>('/api/tabs/' + encodeURIComponent(id), ['tabs', 'people']);
   const owner = id.startsWith('staff:') ? (st.staff || []).find(p => 'staff:' + p.id === id) : (st.clients || []).find(c => 'client:' + c.id === id);
   const name = owner?.name || '';
   const bal = data?.balance ?? 0;

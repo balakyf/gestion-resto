@@ -36,6 +36,8 @@ describe('mobile money, card and ardoises', () => {
 
   it('mobile money needs a reference, takes the exact amount and is not cash in the drawer', async () => {
     expect((await pay({ method: 'momo' })).r.json().error).toBe('Indiquez la référence de la transaction mobile money');
+    expect((await pay({ method: 'momo', ref: 'TX0' })).r.json().error).toBe('Choisissez l’opérateur mobile money');
+    expect((await pay({ method: 'momo', ref: 'TX0', op: 'Autre' })).r.json().error).toBe('Choisissez l’opérateur mobile money');
     const { r, b } = await pay({ method: 'momo', ref: ' TX-88421 ', op: 'Mixx by Yas', recv: 999999 });
     expect(r.statusCode).toBe(200);
     expect(r.json().assigned['paid:' + b.id]).toMatchObject({ method: 'momo', recv: 7500, change: 0 });
@@ -43,7 +45,7 @@ describe('mobile money, card and ardoises', () => {
     expect(s.data.paid[0]).toMatchObject({ method: 'momo', ref: 'TX-88421', op: 'Mixx by Yas', total: 7500 });
     const c = await pay({ method: 'card', client: 'lawson' }, 'E2');
     expect((await pool.query(`SELECT record->>'client' AS c FROM payments WHERE id = $1`, [c.b.id])).rows[0].c).toBe('lawson');
-    expect((await close(20000)).json().assigned.shift).toMatchObject({ expected: 20000, cashSales: 0, gap: 0 });
+    expect((await close(20000)).json().assigned.shift).toMatchObject({ expected: 20000, cashSales: 0, gap: 0, sales: { cash: 0, momo: 7500, card: 7500, tab: 0, nPaid: 2, nCancelled: 0 } });
   });
 
   it('a card payment can go without a reference', async () => {
@@ -76,7 +78,7 @@ describe('mobile money, card and ardoises', () => {
     expect(part.r.statusCode).toBe(200);
     expect(part.r.json().assigned['tabpay:' + part.id]).toMatchObject({ amount: 5000, method: 'cash', balance: 2500, name: 'M. Lawson' });
     expect((await settle({ tab: 'client:lawson', amount: 2500, method: 'momo' })).r.json().error).toBe('Indiquez la référence de la transaction mobile money');
-    expect((await settle({ tab: 'client:lawson', amount: 2500, method: 'momo', ref: 'TX1' })).r.statusCode).toBe(200);
+    expect((await settle({ tab: 'client:lawson', amount: 2500, method: 'momo', ref: 'TX1', op: 'Moov Money' })).r.statusCode).toBe(200);
     expect((await settle({ tab: 'client:lawson', amount: 1 })).r.json().error).toBe('L’ardoise de M. Lawson est déjà soldée');
     const s = await state(app, cashier);
     expect(s.data.tabpays.map((t: any) => [t.amount, t.method])).toEqual([[5000, 'cash'], [2500, 'momo']]);
@@ -101,5 +103,35 @@ describe('mobile money, card and ardoises', () => {
     const r = await post(app, manager, cs({ [key]: { ...s.data.paid[0], status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: s.revs[key] }));
     expect(r.statusCode).toBe(200);
     expect((await tabs())[0].balance).toBe(0);
+  });
+
+  it('a non-cash payment is refused when the bill changed after the cashier confirmed the amount', async () => {
+    const changed = await pay({ method: 'card', amount: 7000 });
+    expect(changed.r.json().error).toBe('L’addition a changé : elle est maintenant de 7 500 F. Vérifiez avec le client et encaissez à nouveau');
+    const ok = await pay({ method: 'tab', onTab: { id: 'client:lawson' }, amount: 7500 }, 'E2');
+    expect(ok.r.statusCode).toBe(200);
+    expect((await pool.query('SELECT record FROM payments')).rows[0].record.amount).toBeUndefined();
+  });
+
+  it('a suspended staff member can still settle their tab', async () => {
+    await pay({ method: 'tab', onTab: { id: 'staff:kossi' } });
+    await pool.query(`UPDATE staff SET status = 'suspended' WHERE id = 'kossi'`);
+    const r = await settle({ tab: 'staff:kossi', amount: 7500 });
+    expect(r.r.statusCode).toBe(200);
+    expect(r.r.json().assigned['tabpay:' + r.id]).toMatchObject({ balance: 0 });
+  });
+
+  it('two settlements in one send cannot pay more than is owed', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    const r = await post(app, cashier, cs({ 'tabpay:x1': { method: 'cash', tab: 'client:lawson', amount: 5000 }, 'tabpay:x2': { method: 'cash', tab: 'client:lawson', amount: 5000 } }, { 'tabpay:x1': null, 'tabpay:x2': null }));
+    expect(r.statusCode).toBe(400);
+    expect((await tabs())[0].balance).toBe(7500);
+  });
+
+  it('a waiter receives no tab settlements', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    await settle({ tab: 'client:lawson', amount: 1000 });
+    const waiter = await login(app, 'kossi');
+    expect((await state(app, waiter)).data.tabpays).toEqual([]);
   });
 });

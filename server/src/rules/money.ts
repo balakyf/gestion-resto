@@ -5,7 +5,7 @@ import type { Client } from '../db.js';
 import { deductLines, stockChanged } from '../stock.js';
 import { orderRef } from './order.js';
 import { tillSums } from '../cash.js';
-import { PAY_METHODS, addTabEntry, cleanRef, lockTab, tabOwner, tabsChanged } from '../tabs.js';
+import { PAY_METHODS, addTabEntry, cleanRef, lockTab, tabOwner, tabsChanged, tillSales } from '../tabs.js';
 
 type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; variant?: unknown; unit: number; status?: string };
 
@@ -26,7 +26,7 @@ async function shiftRow(c: Client, id?: number) {
 export const shiftValue = (s: any) => s && ({
   id: s.id, openedAt: new Date(s.opened_at).getTime(), openedBy: s.opened_by, float: s.float, closed: !!s.closed_at,
   ...(s.closed_at ? { closedAt: new Date(s.closed_at).getTime(), closedBy: s.closed_by, counted: s.counted_total, countedDetail: s.counted, expected: s.expected, gap: s.gap,
-    ...(s.cash_sales != null ? { cashSales: s.cash_sales, movesIn: s.moves_in, movesOut: s.moves_out, tabCash: s.tab_cash ?? 0 } : {}) } : {}),
+    ...(s.cash_sales != null ? { cashSales: s.cash_sales, movesIn: s.moves_in, movesOut: s.moves_out, tabCash: s.tab_cash ?? 0 } : {}), ...(s.sales ? { sales: s.sales } : {}) } : {}),
 });
 export const shiftRev = (s: any) => s.id * 1000 + s.rev;
 
@@ -54,8 +54,8 @@ export const shiftRule: Rule = {
       return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
     }
     const id = before!.value.id, counted = Math.round(Number(v.counted)), t = await tillSums(c, id), expected = t.expected;
-    const r = await c.query(`UPDATE shifts SET closed_at = now(), closed_by = $2, counted = $3, counted_total = $4, expected = $5, gap = $6, cash_sales = $7, moves_in = $8, moves_out = $9, tab_cash = $10, rev = rev + 1 WHERE id = $1 RETURNING *`,
-      [id, ctx.user.short, JSON.stringify(v.countedDetail ?? null), counted, expected, counted - expected, t.cashSales, t.movesIn, t.movesOut, t.tabCash]);
+    const r = await c.query(`UPDATE shifts SET closed_at = now(), closed_by = $2, counted = $3, counted_total = $4, expected = $5, gap = $6, cash_sales = $7, moves_in = $8, moves_out = $9, tab_cash = $10, sales = $11, rev = rev + 1 WHERE id = $1 RETURNING *`,
+      [id, ctx.user.short, JSON.stringify(v.countedDetail ?? null), counted, expected, counted - expected, t.cashSales, t.movesIn, t.movesOut, t.tabCash, JSON.stringify(await tillSales(c, id))]);
     ctx.assigned.shift = shiftValue(r.rows[0]);
     return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
   },
@@ -93,8 +93,12 @@ export const paidRule: Rule = {
     // or on a client's or staff member's tab (nothing received now)
     const method = after.method === undefined ? (after.onTab ? 'tab' : 'cash') : after.method;
     if (method !== 'tab' && !(PAY_METHODS as readonly string[]).includes(method)) throw new HttpError(400, 'Mode de paiement invalide');
+    // mobile money, card or tab: the amount the cashier confirmed must still be the bill's total
+    if (method !== 'cash' && after.amount !== undefined && Math.round(Number(after.amount)) !== total) {
+      throw new HttpError(400, 'L’addition a changé : elle est maintenant de ' + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F. Vérifiez avec le client et encaissez à nouveau');
+    }
     const client = typeof after.client === 'string' && after.client.trim() ? after.client.trim().slice(0, 80) : null;
-    const base = { ...after, id: key.slice(5), lines, discount: order.value.discount || null, total, shiftId, cashier: ctx.user.short, status: 'paid', method, ...(client ? { client } : { client: undefined }) };
+    const base = { ...after, id: key.slice(5), lines, discount: order.value.discount || null, total, shiftId, cashier: ctx.user.short, status: 'paid', method, amount: undefined, ...(client ? { client } : { client: undefined }) };
     if (method === 'tab') {
       const tab = String((after.onTab && typeof after.onTab === 'object' ? after.onTab.id : after.onTab) || '');
       await lockTab(ctx.c, tab);

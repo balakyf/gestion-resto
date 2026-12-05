@@ -3,7 +3,7 @@ import { billTotal, unitFor, vatOf } from './money';
 import { Store, diff, entities, setKey } from './store';
 import { fmt, money } from './format';
 import { layout } from './refs';
-import { receipt } from './print';
+import { receipt, zFigures } from './print';
 import { emptyState, type Line, type Order } from './types';
 import { tickets } from '../screens/kitchen/Kitchen';
 import { allBills, totalOf } from '../screens/cashier/bills';
@@ -176,5 +176,16 @@ describe('cash moves', () => {
     expect(Object.keys(entities(st))).toContain('move:x');
     setKey(st, 'move:x', undefined);
     expect(st.moves).toEqual([]);
+  });
+});
+
+describe('Z report figures', () => {
+  const local = { cash: 1000, momo: 0, card: 0, tab: 0, tabCash: 0, tabMomo: 0, tabCard: 0 };
+  it('uses the totals the server stored at closing when there are some', () => {
+    const sales = { cash: 5000, momo: 7500, card: 2000, tab: 3000, tabCash: 0, tabMomo: 1000, tabCard: 0, nPaid: 4, nCancelled: 1 };
+    expect(zFigures({ float: 0, closed: true, sales }, 2, 0, local)).toEqual({ sums: sales, nPaid: 4, nCancelled: 1 });
+  });
+  it('falls back to what the screen had loaded for an older till', () => {
+    expect(zFigures({ float: 0, closed: true }, 2, 0, local)).toEqual({ sums: local, nPaid: 2, nCancelled: 0 });
   });
 });

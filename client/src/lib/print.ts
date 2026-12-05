@@ -75,7 +75,13 @@ const MOVE_LABEL: Record<string, string> = { marche: 'Marché', banque: 'Banque'
 
 export interface ZSums { cash: number; momo: number; card: number; tab: number; tabCash: number; tabMomo: number; tabCard: number }
 
-export function printZ(z: Shift, st: Settings, nPaid: number, nCancelled: number, moves: CashMove[] = [], sums?: ZSums): void {
+/** the Z report's figures: the server's, stored at closing, win over what this screen had loaded */
+export function zFigures(z: Shift, nPaid: number, nCancelled: number, localSums?: ZSums): { sums?: ZSums; nPaid: number; nCancelled: number } {
+  return z.sales ? { sums: z.sales, nPaid: z.sales.nPaid, nCancelled: z.sales.nCancelled } : { sums: localSums, nPaid, nCancelled };
+}
+
+export function printZ(z: Shift, st: Settings, localPaid: number, localCancelled: number, moves: CashMove[] = [], localSums?: ZSums): void {
+  const { sums, nPaid, nCancelled } = zFigures(z, localPaid, localCancelled, localSums);
   const F = (n: number) => fmt(n) + ' F', d = new Date(z.closedAt || Date.now()), gap = z.gap || 0;
   let h = '<div class="c big">' + esc((st.name || 'Au Village').toUpperCase()) + '</div><div class="c b">CLÔTURE DE CAISSE</div><hr>';
   h += row('Ouverte', (z.openedAt ? hm(z.openedAt) : '') + ' · ' + (z.openedBy || '')) + row('Clôturée', d.toLocaleDateString('fr-FR') + ' ' + hm(d) + ' · ' + (z.closedBy || '')) + '<hr>';

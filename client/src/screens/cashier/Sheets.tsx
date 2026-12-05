@@ -230,9 +230,11 @@ export function CloseSheet({ shift, expected, sums, movesIn, movesOut, pending, 
           {(sums.momo + sums.card + sums.tab + sums.tabMomo + sums.tabCard) > 0 && (
             <div className="cash-out-drawer">
               <span className="faint">Hors tiroir</span>
-              {sums.momo + sums.tabMomo > 0 && <div className="kv"><span>Mobile money</span><span className="tnum">{money(sums.momo + sums.tabMomo)}</span></div>}
-              {sums.card + sums.tabCard > 0 && <div className="kv"><span>Carte</span><span className="tnum">{money(sums.card + sums.tabCard)}</span></div>}
-              {sums.tab > 0 && <div className="kv"><span>Mis sur ardoise</span><span className="tnum">{money(sums.tab)}</span></div>}
+              {sums.momo > 0 && <div className="kv"><span>Ventes mobile money</span><span className="tnum">{money(sums.momo)}</span></div>}
+              {sums.card > 0 && <div className="kv"><span>Ventes carte</span><span className="tnum">{money(sums.card)}</span></div>}
+              {sums.tab > 0 && <div className="kv"><span>Ventes sur ardoise</span><span className="tnum">{money(sums.tab)}</span></div>}
+              {sums.tabMomo > 0 && <div className="kv"><span>Ardoises réglées (mobile money)</span><span className="tnum">{money(sums.tabMomo)}</span></div>}
+              {sums.tabCard > 0 && <div className="kv"><span>Ardoises réglées (carte)</span><span className="tnum">{money(sums.tabCard)}</span></div>}
             </div>
           )}
           {pending.length > 0 && (
