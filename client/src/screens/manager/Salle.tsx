@@ -1,12 +1,13 @@
 // Floor plan: zones and their tables, as the waiters' tablets show them.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAppState, useRefs } from '../../lib/hooks';
 import { slug } from '../../lib/format';
 import { toast } from '../../lib/toast';
-import { SHAPES } from '../../lib/refs';
+import { SHAPES, layout, type PlacedTable } from '../../lib/refs';
+import { useSize } from '../../lib/useSize';
 import type { Shape } from '../../lib/types';
 import { QrCodesSheet } from './QrCodes';
-import { Btn, Chip, Empty, ErrorLine, Field, Icon, Sheet, TextInput, cx } from '../../ui/ui';
+import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
 import { saveFloor } from './actions';
 
 const SHAPE_NAMES: [Shape, string][] = [['square', 'Carrée'], ['round', 'Ronde'], ['rect', 'Rectangle'], ['big', 'Grande']];
@@ -17,6 +18,8 @@ export function Salle() {
   const [zone, setZone] = useState<{ id: string | null } | null>(null);
   const [table, setTable] = useState<{ id: string | null; zone?: string } | null>(null);
   const [qr, setQr] = useState(false);
+  const [view, setView] = useState<'list' | 'plan'>(() => (sessionStorage.getItem('av-salle-view') === 'plan' ? 'plan' : 'list'));
+  const pickView = (v: 'list' | 'plan') => { setView(v); sessionStorage.setItem('av-salle-view', v); };
   const fl = st.floor || { zones: [], tables: [] };
   const zones = fl.zones || [], tables = fl.tables || [];
   const newTable = (z?: string) => { if (!zones.length) return toast('Créez d’abord une zone', true); setTable({ id: null, zone: z }); };
@@ -27,12 +30,14 @@ export function Salle() {
         <span className="muted">{zones.length} zone{zones.length > 1 ? 's' : ''} · {tables.length} table{tables.length > 1 ? 's' : ''} · {tables.reduce((a, t) => a + (Number(t.seats) || 0), 0)} places</span>
         <div className="row-gap">
           <Btn variant="outline" size="md" icon="qr_code_2" onClick={() => setQr(true)} disabled={!tables.length}>QR codes</Btn>
+          {zones.length > 0 && <Seg value={view} onChange={pickView} options={[['list', 'Liste'], ['plan', 'Plan de salle']]} />}
           <Btn variant="outline" size="md" icon="add" onClick={() => setZone({ id: null })}>Nouvelle zone</Btn>
           <Btn variant="primary" size="md" icon="add" onClick={() => newTable()}>Nouvelle table</Btn>
         </div>
       </div>
       {!zones.length && <div className="card"><Empty icon="table_restaurant" title="Aucune zone pour l’instant" action={<Btn variant="primary" size="md" icon="add" onClick={() => setZone({ id: null })}>Créer une zone</Btn>}>Commencez par une zone, par exemple « Salle », « Terrasse » ou « Lounge », puis ajoutez-y vos tables.</Empty></div>}
-      {zones.map(z => {
+      {view === 'plan' && zones.length > 0 && <FloorEditor onOpen={id => setTable({ id })} onAdd={z => newTable(z)} onRename={z => setZone({ id: z })} />}
+      {view === 'list' && zones.map(z => {
         const ts = tables.filter(t => t.zone === z.id), seats = ts.reduce((a, t) => a + (Number(t.seats) || 0), 0);
         return (
           <section key={z.id} className="card salle-zone">
@@ -67,6 +72,110 @@ export function Salle() {
       {qr && <QrCodesSheet name={st.settings?.name || 'Au Village'} onClose={() => setQr(false)} />}
       {table && <TableSheet id={table.id} zone={table.zone} onClose={() => setTable(null)} />}
     </div>
+  );
+}
+
+const GRID = 8;
+const snap = (n: number) => Math.max(0, Math.round(n / GRID) * GRID);
+
+/** Plan de salle: the tables of a zone where the tablets draw them; drag one to move it, tap it to edit it. */
+function FloorEditor({ onOpen, onAdd, onRename }: { onOpen: (id: string) => void; onAdd: (zone: string) => void; onRename: (zone: string) => void }) {
+  const st = useAppState();
+  const fl = st.floor || { zones: [], tables: [] };
+  const [zid, setZid] = useState(() => fl.zones[0]?.id || '');
+  const z = fl.zones.find(x => x.id === zid) || fl.zones[0];
+  const placed = layout(fl).tables.filter(t => t.zone === z?.id);
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
+  const start = useRef<{ id: string; px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+  const [ref, size] = useSize<HTMLDivElement>();
+  const PAD = 120;
+  const cw = Math.max(900, ...placed.map(t => t.x + t.w)) + PAD, ch = Math.max(520, ...placed.map(t => t.y + t.h)) + PAD;
+  const scale = size.w ? Math.min(1, (size.w - 2) / cw) : 1;
+  if (!z) return null;
+
+  const pos = (t: PlacedTable) => (drag && drag.id === t.id ? drag : t);
+  const down = (e: React.PointerEvent, t: PlacedTable) => {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    start.current = { id: t.id, px: e.clientX, py: e.clientY, x: t.x, y: t.y, moved: false };
+  };
+  const move = (e: React.PointerEvent) => {
+    const s0 = start.current;
+    if (!s0) return;
+    const dx = (e.clientX - s0.px) / scale, dy = (e.clientY - s0.py) / scale;
+    if (!s0.moved && Math.hypot(dx, dy) < 6) return;
+    s0.moved = true;
+    setDrag({ id: s0.id, x: snap(s0.x + dx), y: snap(s0.y + dy) });
+  };
+  const up = () => {
+    const s0 = start.current;
+    start.current = null;
+    if (!s0) return;
+    if (!s0.moved || !drag) { setDrag(null); onOpen(s0.id); return; }
+    const d = drag;
+    // the first move in a zone also fixes where the others are drawn, so none of them jumps
+    const here = Object.fromEntries(placed.map(t => [t.id, { x: t.x, y: t.y }]));
+    saveFloor(f => {
+      let changed = false;
+      for (const t of f.tables) {
+        if (t.zone !== z.id) continue;
+        const p = t.id === d.id ? { x: d.x, y: d.y } : !Number.isFinite(t.x) || !Number.isFinite(t.y) ? here[t.id] : null;
+        if (p && (t.x !== p.x || t.y !== p.y)) { t.x = p.x; t.y = p.y; changed = true; }
+      }
+      if (!changed) return false;
+    }, 'Table ' + d.id + ' déplacée sur le plan · ' + z.name);
+    setDrag(null);
+  };
+  const key = (e: React.KeyboardEvent, t: PlacedTable) => {
+    const step = e.shiftKey ? GRID * 4 : GRID;
+    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    const here = Object.fromEntries(placed.map(x => [x.id, { x: x.x, y: x.y }]));
+    saveFloor(f => {
+      for (const x of f.tables) {
+        if (x.zone !== z.id) continue;
+        if (x.id === t.id) { x.x = Math.max(0, t.x + dx); x.y = Math.max(0, t.y + dy); }
+        else if (!Number.isFinite(x.x) || !Number.isFinite(x.y)) { x.x = here[x.id].x; x.y = here[x.id].y; }
+      }
+    }, 'Table ' + t.id + ' déplacée sur le plan · ' + z.name);
+  };
+  const tidy = () => {
+    saveFloor(f => { for (const t of f.tables) if (t.zone === z.id) { delete t.x; delete t.y; } }, 'Plan rangé en grille · ' + z.name);
+    toast('Tables de ' + z.name + ' rangées en grille');
+  };
+
+  return (
+    <section className="card salle-plan">
+      <div className="card-head">
+        {fl.zones.length > 1 ? <Seg value={z.id} onChange={setZid} options={fl.zones.map(x => [x.id, x.name] as [string, string])} /> : <h3>{z.name}</h3>}
+        <div className="row-gap">
+          <Btn variant="ghost" size="sm" icon="edit" onClick={() => onRename(z.id)}>Renommer</Btn>
+          <Btn variant="ghost" size="sm" icon="grid_view" onClick={tidy} disabled={!placed.length}>Ranger en grille</Btn>
+          <Btn variant="soft" size="sm" icon="add" onClick={() => onAdd(z.id)}>Table</Btn>
+        </div>
+      </div>
+      <p className="salle-plan-hint faint small"><Icon name="pan_tool" size={16} /> Faites glisser une table pour la placer (ou flèches du clavier), touchez-la pour la modifier. Les tablettes affichent le plan tel quel.</p>
+      <div className="floor salle-floor" ref={ref}>
+        {placed.length ? (
+          <div className="floor-inner" style={{ width: cw * scale, height: ch * scale }}>
+            <div style={{ width: cw, height: ch, transform: `scale(${scale})`, transformOrigin: '0 0', position: 'relative' }}>
+              {placed.map(t => {
+                const p = pos(t), o = st.orders[t.id];
+                return (
+                  <button key={t.id} type="button" className={cx('tbl', 'edit', (t.shape === 'round' || t.shape === 'big') && 'round', o && 'other', drag?.id === t.id && 'dragging')}
+                    style={{ left: p.x, top: p.y, width: t.w, height: t.h }} aria-label={'Table ' + t.id + ', ' + t.seats + ' places : glisser pour déplacer'}
+                    onPointerDown={e => down(e, t)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDrag(null); }} onKeyDown={e => key(e, t)}>
+                    <span className="tbl-id">{t.id}</span>
+                    <span className="tbl-sub tnum">{t.seats} places</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : <Empty icon="table_restaurant" action={<Btn variant="soft" size="sm" icon="add" onClick={() => onAdd(z.id)}>Ajouter une table</Btn>}>Aucune table dans cette zone.</Empty>}
+      </div>
+    </section>
   );
 }
 

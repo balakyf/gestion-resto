@@ -6,7 +6,7 @@ export async function resetDb(): Promise<void> {
   await migrate();
   resetThrottle();
   resetQrLimits();
-  await pool.query(`TRUNCATE staff, sessions, entities, payments, shifts, activity_log, applied_changesets, stock_articles, stock_moves, stock_transfers, stock_counts, stock_sold, cash_moves RESTART IDENTITY CASCADE`);
+  await pool.query(`TRUNCATE staff, sessions, entities, payments, shifts, activity_log, applied_changesets, stock_articles, stock_moves, stock_transfers, stock_counts, stock_sold, cash_moves, expenses, expense_photos RESTART IDENTITY CASCADE`);
   await pool.query(`ALTER SEQUENCE stock_tr_seq RESTART WITH 1`);
   await pool.query(`ALTER SEQUENCE stock_inv_seq RESTART WITH 1`);
   await pool.query(`ALTER SEQUENCE ticket_seq RESTART WITH 1`);

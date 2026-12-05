@@ -10,14 +10,17 @@ import { Carte } from './Carte';
 import { Staff } from './Staff';
 import { Salle } from './Salle';
 import { Etab } from './Etab';
+import { Reports } from './Reports';
+import { Expenses } from './Expenses';
+import { Journal } from './Journal';
 import { Stock, stockBadges } from '../stock/Stock';
 import { useStock } from '../../lib/stock';
 import './manager.css';
 
-export type Page = 'dash' | 'orders' | 'carte' | 'stock' | 'staff' | 'salle' | 'etab';
+export type Page = 'dash' | 'orders' | 'reports' | 'expenses' | 'carte' | 'stock' | 'staff' | 'salle' | 'journal' | 'etab';
 const PAGES: [Page, string, string][] = [
-  ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['carte', 'restaurant_menu', 'Carte & prix'], ['stock', 'inventory_2', 'Stock'],
-  ['staff', 'badge', 'Équipe & comptes'], ['salle', 'table_restaurant', 'Salle'], ['etab', 'storefront', 'Établissement'],
+  ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['reports', 'monitoring', 'Ventes & rapports'], ['expenses', 'payments', 'Dépenses'], ['carte', 'restaurant_menu', 'Carte & prix'], ['stock', 'inventory_2', 'Stock'],
+  ['staff', 'badge', 'Équipe & comptes'], ['salle', 'table_restaurant', 'Salle'], ['journal', 'history', 'Journal d’activité'], ['etab', 'storefront', 'Établissement'],
 ];
 const OTHER: [string, string, string][] = [['/caisse', 'point_of_sale', 'Caisse'], ['/stock', 'inventory', 'Écran stock'], ['/cuisine', 'skillet', 'Écran cuisine'], ['/bar', 'local_bar', 'Écran bar'], ['/tablette', 'tablet', 'Tablette serveur']];
 
@@ -52,10 +55,13 @@ export default function Manager() {
   const titles: Record<Page, [string, string]> = {
     dash: ['Tableau de bord', shiftSub],
     orders: ['Commandes en cours', 'Toutes les commandes ouvertes · modifications envoyées en direct'],
+    reports: ['Ventes & rapports', 'Chiffre d’affaires, ventes par catégorie, marges et résultat · export Excel et PDF'],
+    expenses: ['Dépenses', 'Sorties de caisse et paiements par banque, avec la photo du reçu'],
     carte: ['Carte & prix', 'Plats, boissons, options, photos et fiches techniques · visible tout de suite sur les tablettes'],
     stock: ['Stock', 'Magasin, bar et cuisine · chaque entrée et sortie est un mouvement daté et signé'],
     staff: ['Équipe & comptes', 'Comptes du personnel, écrans autorisés et droits'],
     salle: ['Salle', 'Zones et tables du plan de salle · visibles tout de suite sur les tablettes'],
+    journal: ['Journal d’activité', 'Qui a fait quoi et quand, sur tous les écrans'],
     etab: ['Établissement', 'Nom, adresse et identifiants imprimés sur les tickets'],
   };
 
@@ -93,10 +99,13 @@ export default function Manager() {
         <div className={cx('mgr-page', 'p-' + page)}>
           {page === 'dash' && <Dashboard onOpenOrder={tid => go('orders', tid)} />}
           {page === 'orders' && <Orders sel={orderSel} onSel={setOrderSel} />}
+          {page === 'reports' && <Reports />}
+          {page === 'expenses' && <Expenses />}
           {page === 'carte' && <Carte />}
           {page === 'stock' && <Stock />}
           {page === 'staff' && <Staff />}
           {page === 'salle' && <Salle />}
+          {page === 'journal' && <Journal />}
           {page === 'etab' && <Etab />}
         </div>
       </main>

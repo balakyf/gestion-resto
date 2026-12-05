@@ -7,6 +7,9 @@ import { liveRoutes } from './live.js';
 import { webRoutes } from './web.js';
 import { stockRoutes } from './stock.js';
 import { qrRoutes } from './qr.js';
+import { reportRoutes } from './reports.js';
+import { expenseRoutes } from './expenses.js';
+import { journalRoutes } from './journal.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   // the menu travels as one record with its photos (about 30 KB each), hence the 20 MB limit
@@ -21,6 +24,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   snapshotRoutes(app);
   stockRoutes(app);
   qrRoutes(app);
+  reportRoutes(app);
+  expenseRoutes(app);
+  journalRoutes(app);
   await liveRoutes(app);
   await webRoutes(app);
   app.get('/api/health', async () => ({ ok: true }));
