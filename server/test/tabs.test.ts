@@ -134,4 +134,21 @@ describe('mobile money, card and ardoises', () => {
     const waiter = await login(app, 'kossi');
     expect((await state(app, waiter)).data.tabpays).toEqual([]);
   });
+
+  it('a cancellation waits for a closing in progress', async () => {
+    const { b } = await pay({ recv: 7500 });
+    const s = await state(app, cashier);
+    const key = 'paid:' + b.id;
+    const hold = await pool.connect();
+    try {
+      await hold.query('BEGIN');
+      await hold.query('SELECT id FROM shifts WHERE closed_at IS NULL FOR UPDATE'); // what a closing holds
+      let done = false;
+      const cancel = post(app, manager, cs({ [key]: { ...s.data.paid[0], status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: s.revs[key] })).then(r => { done = true; return r; });
+      await new Promise(r => setTimeout(r, 400));
+      expect(done).toBe(false);
+      await hold.query('COMMIT');
+      expect((await cancel).statusCode).toBe(200);
+    } finally { hold.release(); }
+  });
 });

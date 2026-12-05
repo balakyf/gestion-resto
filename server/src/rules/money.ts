@@ -77,6 +77,8 @@ export const paidRule: Rule = {
       const { status, cancelReason } = after;
       if (status !== 'cancelled' || before.value.status === 'cancelled') throw new HttpError(403, 'Un ticket encaissé ne se modifie pas, il s’annule');
       if (!String(cancelReason || '').trim()) throw new HttpError(400, 'Indiquez le motif de l’annulation');
+      // waits for a closing in progress (it locks the shift), so the Z report never counts a ticket half-cancelled
+      if (before.value.shiftId) await ctx.c.query('SELECT id FROM shifts WHERE id = $1 FOR SHARE', [before.value.shiftId]);
       if (before.value.method === 'tab' && before.value.onTab?.id) await lockTab(ctx.c, before.value.onTab.id);
       return { ...before.value, status: 'cancelled', cancelReason: String(cancelReason).trim(), cancelledBy: mgr.short, cancelledAt: Date.now() };
     }
