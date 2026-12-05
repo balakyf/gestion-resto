@@ -44,7 +44,7 @@ export function Clients() {
   const { data } = useApi<{ stats: Record<string, Stat> }>('/api/customers/stats', ['clients']);
   const stats = data?.stats || {};
   // what each client owes on their tab (ardoise), kept by the till
-  const { data: tabs, error: tabsError } = useApi<{ tabs: { id: string; balance: number }[] }>('/api/tabs', ['tabs', 'people']);
+  const { data: tabs, error: tabsError, reload: reloadTabs } = useApi<{ tabs: { id: string; balance: number }[] }>('/api/tabs', ['tabs', 'people']);
   const owed = useMemo(() => new Map((tabs?.tabs || []).map(t => [t.id, t.balance])), [tabs]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<{ id: string | null } | null>(null);
@@ -59,6 +59,7 @@ export function Clients() {
         <div className="ppl-bar">
           <span className="muted">{plural(clients.length, 'client', 'clients')} · {clients.filter(c => c.optin).length} acceptent les messages</span>
           <div className="grow" />
+          {tabsError && <Btn variant="outline" size="md" icon="refresh" onClick={reloadTabs} title={tabsError}>{tabs ? 'Ardoises non à jour · réessayer' : 'Ardoises indisponibles · réessayer'}</Btn>}
           <Btn variant="primary" size="md" icon="person_add" onClick={() => setOpen({ id: null })}>Nouveau client</Btn>
         </div>
         <div className="card stk-table">
