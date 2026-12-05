@@ -19,7 +19,7 @@ const KIND_LABEL: Record<Entry['kind'], string> = { charge: 'Consommation', paym
 const METHOD: Record<string, string> = { cash: 'espèces', momo: 'mobile money', card: 'carte', payroll: 'paie' };
 
 /** every client of the directory and every active member of staff, with what they owe */
-/** forBill: only accounts a bill may go on (active staff); otherwise also suspended staff who still owe or are owed */
+/** forBill: only accounts a bill may go on (active staff); otherwise also suspended staff with a tab history */
 function useAccounts(forBill: boolean) {
   const st = useAppState();
   // payroll deductions come through the 'people' signal
@@ -27,7 +27,7 @@ function useAccounts(forBill: boolean) {
   const bal = useMemo(() => new Map((data?.tabs || []).map(t => [t.id, t])), [data]);
   const clients = useMemo(() => (st.clients || []).map(c => ({ id: 'client:' + c.id, name: c.name, info: c.tel ? telText(c.tel) : 'Client', kind: 'client' as const, b: bal.get('client:' + c.id) })), [st.clients, bal]);
   const staff = useMemo(() => (st.staff || [])
-    .filter(p => p.status !== 'suspended' || (!forBill && !!bal.get('staff:' + p.id)?.balance))
+    .filter(p => p.status !== 'suspended' || (!forBill && bal.has('staff:' + p.id)))
     .map(p => ({ id: 'staff:' + p.id, name: p.name, info: (p.role || 'Personnel') + (p.status === 'suspended' ? ' · suspendu' : ' · retenue sur la paie'), kind: 'staff' as const, b: bal.get('staff:' + p.id) })), [st.staff, bal, forBill]);
   return { clients, staff, loaded: !!data, error, reload };
 }
