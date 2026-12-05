@@ -21,6 +21,8 @@ export type Article = {
   id: string; name: string; cat: string; sup: string; unit: string;
   buy: { unit: string; n: number } | null; use: { unit: 'cl'; n: number } | null;
   cost: number; min: Record<Loc, number>; track: 'v' | 'i'; active: boolean; qty: Record<Loc, number>;
+  /** deposit (consigne) on each crate or pack, F */
+  dep?: { n: number } | null;
 };
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -40,11 +42,11 @@ function rowToArt(r: any): Article {
 
 /** locks articles one by one in the order sales use (JavaScript's sort, whatever the database collation),
  *  so two transactions never wait on each other */
-async function lockAll(c: Client, ids: string[]): Promise<void> {
+export async function lockAll(c: Client, ids: string[]): Promise<void> {
   for (const id of [...new Set(ids.map(String))].sort()) await c.query('SELECT 1 FROM stock_articles WHERE id = $1 FOR UPDATE', [id]);
 }
 
-async function lockArt(c: Client, id: string): Promise<Article | null> {
+export async function lockArt(c: Client, id: string): Promise<Article | null> {
   const r = await c.query('SELECT * FROM stock_articles WHERE id = $1 FOR UPDATE', [id]);
   return r.rows[0] ? rowToArt(r.rows[0]) : null;
 }
@@ -222,7 +224,14 @@ function cleanArticle(b: any) {
   for (const l of LOCS) { const v = num(b.min?.[l] ?? 0); min[l] = Number.isFinite(v) && v >= 0 ? r3(v) : bad('Seuil minimum invalide.'); }
   const track = b.track === 'i' ? 'i' : 'v';
   const sup = String(b.sup || '').trim().slice(0, 60);
-  return { name, cat, sup, unit, buy, use, cost, min, track };
+  // a crate or pack bought with a deposit (consigne): its amount per crate
+  let dep: { n: number } | null = null;
+  if (b.dep && buy) {
+    const n = Math.round(num(b.dep.n));
+    if (!Number.isFinite(n) || n <= 0 || n > 1e6) bad('Indiquez le montant de la consigne par ' + buy.unit + '.');
+    dep = { n };
+  }
+  return { name, cat, sup, unit, buy, use, cost, min, track, dep };
 }
 
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 18);

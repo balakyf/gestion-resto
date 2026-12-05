@@ -202,6 +202,23 @@ export interface Resa {
 
 export interface LogEvent { at: number; who?: string; kind: string; text: string; tid?: string }
 
+/** a customer of the directory (client:<id>): kept by the back-office and the till */
+export interface Client {
+  id: string;
+  name: string;
+  /** digits only, without +228 */
+  tel: string;
+  /** reachable on WhatsApp */
+  wa: boolean;
+  /** agreed to receive messages */
+  optin: boolean;
+  tags: string[];
+  /** MM-DD */
+  birthday: string;
+  note: string;
+  since?: number;
+}
+
 export interface State {
   orders: Record<string, Order>;
   inbox: Alert[];
@@ -217,6 +234,8 @@ export interface State {
   log: LogEvent[];
   /** reservations from yesterday on, by id */
   resa: Record<string, Resa>;
+  /** customers: only the back-office and the till receive them */
+  clients: Client[];
 }
 
 export interface User { id: string; user: string; name: string; short: string; ini: string; role: string; access: string[]; perms: string[] }
@@ -225,5 +244,5 @@ export interface Snapshot { me: User; revs: Record<string, number>; data: Partia
 
 export const emptyState = (): State => ({
   orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] },
-  settings: {}, staff: [], paid: [], moves: [], shift: null, log: [], resa: {},
+  settings: {}, staff: [], paid: [], moves: [], shift: null, log: [], resa: {}, clients: [],
 });

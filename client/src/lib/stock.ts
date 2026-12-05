@@ -18,6 +18,8 @@ export interface Article {
   track: 'v' | 'i';
   active: boolean;
   qty: Record<Loc, number>;
+  /** deposit (consigne) per crate or pack, F */
+  dep?: { n: number } | null;
 }
 export interface Move { id: string; at: number; type: string; art: string; loc: Loc; qty: number; cost: number; by: string; ref: string }
 export interface TransferLine { art: string; ask: number; sent?: number; recv?: number }
@@ -114,7 +116,7 @@ export function reloadStock(): Promise<void> {
 
 function subscribe(f: () => void): () => void {
   subs.add(f);
-  if (!unLive) unLive = onLive(() => { clearTimeout(timer); timer = setTimeout(() => void reloadStock(), 250); });
+  if (!unLive) unLive = onLive(t => { if (t !== 'stock' && t !== 'hello') return; clearTimeout(timer); timer = setTimeout(() => void reloadStock(), 250); });
   // first screen, or a screen opened again after a failed load
   if (!snap.data && !loading) void reloadStock();
   return () => { subs.delete(f); };

@@ -16,17 +16,22 @@ export function broadcast(msg: unknown): void {
 /** staff records are trimmed for screens that are not the back-office */
 function changesFor(a: Applied, user: User) {
   const set: Applied['set'] = {};
-  for (const [k, v] of Object.entries(a.set)) set[k] = k.startsWith('staff:') && v ? { ...v, value: forViewer(v.value as StaffRecord, user) } : v;
-  return { type: 'changes', set, del: a.del };
+  // customers' names and numbers only go to the back-office and the till
+  const clients = user.access.includes('admin') || user.access.includes('caisse');
+  for (const [k, v] of Object.entries(a.set)) {
+    if (!clients && k.startsWith('client:')) continue;
+    set[k] = k.startsWith('staff:') && v ? { ...v, value: forViewer(v.value as StaffRecord, user) } : v;
+  }
+  return { type: 'changes', set, del: clients ? a.del : a.del.filter(k => !k.startsWith('client:')) };
 }
 
 onApplied((a: Applied) => {
-  const cache = new Map<boolean, string>();
+  const cache = new Map<string, string>();
   for (const [ws, c] of sockets) {
     if (ws.readyState !== 1) continue;
-    const admin = c.user.access.includes('admin');
-    if (!cache.has(admin)) cache.set(admin, JSON.stringify(changesFor(a, c.user)));
-    ws.send(cache.get(admin)!);
+    const kind = c.user.access.includes('admin') ? 'admin' : c.user.access.includes('caisse') ? 'caisse' : 'other';
+    if (!cache.has(kind)) cache.set(kind, JSON.stringify(changesFor(a, c.user)));
+    ws.send(cache.get(kind)!);
   }
 });
 

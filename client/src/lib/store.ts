@@ -69,12 +69,13 @@ export function entities(d: State): Record<string, unknown> {
   for (const x of d.staff || []) if (x && x.id) out['staff:' + x.id] = x;
   for (const x of d.paid || []) if (x && x.id) out['paid:' + x.id] = x;
   for (const x of d.moves || []) if (x && x.id) out['move:' + x.id] = x;
+  for (const x of d.clients || []) if (x && x.id) out['client:' + x.id] = x;
   return out;
 }
 
 export function setKey(d: State, key: string, v: any): void {
   const i = key.indexOf(':'), kind = i < 0 ? key : key.slice(0, i), id = i < 0 ? '' : key.slice(i + 1);
-  const arr = (field: 'inbox' | 'staff' | 'paid' | 'moves', match: (x: any) => boolean) => {
+  const arr = (field: 'inbox' | 'staff' | 'paid' | 'moves' | 'clients', match: (x: any) => boolean) => {
     const a = (d[field] || (d[field] = [])) as any[], j = a.findIndex(match);
     if (v === undefined) { if (j >= 0) a.splice(j, 1); } else if (j >= 0) a[j] = v; else a.push(v);
   };
@@ -85,6 +86,7 @@ export function setKey(d: State, key: string, v: any): void {
   else if (kind === 'staff') { if (v) { delete v.pw; delete v.pin; } arr('staff', x => x.id === id); } // codes are never kept on screen
   else if (kind === 'paid') arr('paid', x => x.id === id);
   else if (kind === 'move') arr('moves', x => x.id === id);
+  else if (kind === 'client') arr('clients', x => x.id === id);
   else if (kind === 'carte') { d.carte = deepFreeze(v || { cats: [], items: [] }); d.carteRev = (d.carteRev || 0) + 1; }
   else if (kind === 'floor') d.floor = v || { zones: [], tables: [] };
   else if (kind === 'settings') d.settings = v || {};
@@ -388,7 +390,7 @@ export class Store {
       let m: any; try { m = JSON.parse(e.data); } catch { return; }
       // the page's snapshot is older than this connection: reload it so nothing sent in between is missed
       if (m.type === 'hello') { this.wsDelay = 1000; this.setOnline(true); void this.refetch(); void this.pump(); liveSubs.forEach(f => f('hello')); return; }
-      if (m.type === 'stock') { liveSubs.forEach(f => f('stock')); return; }
+      if (LIVE_TYPES.includes(m.type)) { liveSubs.forEach(f => f(m.type)); return; }
       if (m.type !== 'changes') return;
       if (this.refetching) { this.held.push(m); return; }
       if (this.applyLive(m)) { this.rebuild(); this.notify(); }
@@ -429,8 +431,11 @@ export class Store {
 
 // ---------- other live messages ----------
 /** data kept outside the shared state (the stock) reloads on these: 'stock' when it changed, 'hello' after a reconnection */
-const liveSubs = new Set<(type: 'stock' | 'hello') => void>();
-export const onLive = (fn: (type: 'stock' | 'hello') => void): (() => void) => { liveSubs.add(fn); return () => { liveSubs.delete(fn); }; };
+export type LiveType = 'stock' | 'hello' | 'people' | 'suppliers' | 'clients';
+/** 'people': planning, clock, payroll · 'suppliers': orders, debts, deposits · 'clients': campaigns */
+const LIVE_TYPES: string[] = ['stock', 'people', 'suppliers', 'clients'];
+const liveSubs = new Set<(type: LiveType) => void>();
+export const onLive = (fn: (type: LiveType) => void): (() => void) => { liveSubs.add(fn); return () => { liveSubs.delete(fn); }; };
 
 // ---------- the one store of this page ----------
 let current: Store | null = null;

@@ -9,10 +9,11 @@ import {
   newRid, stockPost, useMoves, useStock, type Article, type Entry, type Loc, type Transfer,
 } from '../../lib/stock';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
+import { SUPPLY_TABS, SupplyPage, supplyActions, useSuppliers } from './Supply';
 import './stock.css';
 
-export type StockTab = 'arts' | 'moves' | 'transfers' | 'count';
-export const STOCK_TABS: [StockTab, string, string][] = [['arts', 'inventory_2', 'Articles'], ['moves', 'swap_vert', 'Mouvements'], ['transfers', 'move_up', 'Transferts'], ['count', 'fact_check', 'Inventaire']];
+export type StockTab = 'arts' | 'moves' | 'transfers' | 'count' | 'po' | 'sup' | 'dep';
+export const STOCK_TABS: [StockTab, string, string][] = [['arts', 'inventory_2', 'Articles'], ['moves', 'swap_vert', 'Mouvements'], ['transfers', 'move_up', 'Transferts'], ['count', 'fact_check', 'Inventaire'], ...SUPPLY_TABS];
 
 const me = () => getStore().me!;
 const canAdjust = () => { const u = me(); return u.access.includes('admin') || (u.access.includes('stock') && u.perms.includes('stockAdj')); };
@@ -45,6 +46,7 @@ export function Stock({ tab: ctl, onTab, tabs = true }: { tab?: StockTab; onTab?
     </>,
     transfers: <Btn variant="primary" size="md" icon="add" onClick={() => setSheet({ k: 'tr' })}>Nouveau transfert</Btn>,
     count: null,
+    ...supplyActions(),
   };
   return (
     <div className="stk">
@@ -67,6 +69,7 @@ export function Stock({ tab: ctl, onTab, tabs = true }: { tab?: StockTab; onTab?
       {tab === 'moves' && <Moves />}
       {tab === 'transfers' && <Transfers onNew={() => setSheet({ k: 'tr' })} />}
       {tab === 'count' && <Count />}
+      {(tab === 'po' || tab === 'sup' || tab === 'dep') && <SupplyPage tab={tab} />}
       {sheet?.k === 'art' && <ArticleSheet id={sheet.id} onClose={() => setSheet(null)} />}
       {sheet?.k === 'move' && <MoveSheet dir={sheet.dir} onClose={() => setSheet(null)} />}
       {sheet?.k === 'tr' && <TransferSheet onClose={() => setSheet(null)} onDone={() => { setSheet(null); setTab('transfers'); }} />}
@@ -401,13 +404,15 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
   const [cost, setCost] = useState(a0 ? String(a0.cost) : '');
   const [min, setMin] = useState<Record<Loc, string>>({ mag: S(a0?.min.mag), bar: S(a0?.min.bar), cui: S(a0?.min.cui) });
   const [track, setTrack] = useState<'v' | 'i'>(a0?.track || 'v');
+  const [dep, setDep] = useState(a0?.dep ? String(a0.dep.n) : '');
   const [init, setInit] = useState<Record<Loc, Entry>>({ mag: emptyEntry, bar: emptyEntry, cui: emptyEntry });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const rid = useRef(newRid());
   const { moves } = useMoves({ art: id || '', limit: 8 }, !id);
-  const sups = useMemo(() => [...new Set(data.arts.map(a => a.sup).filter(Boolean))].sort(), [data.arts]);
+  const known = useSuppliers();
+  const sups = useMemo(() => [...new Set(data.arts.map(a => a.sup).concat((known?.suppliers || []).filter(x => x.active).map(x => x.name)).filter(Boolean))].sort(), [data.arts, known]);
   const canGlass = GLASS_UNITS.includes(unit);
   const draft = { unit, buy: buyU ? { unit: buyU, n: Math.max(1, Math.round(num(buyN))) } : null, use: glass && canGlass ? { unit: 'cl' as const, n: num(cl) || 70 } : null };
   const up = unitPl(unit, 2);
@@ -419,7 +424,7 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
     if (!name.trim()) return setErr('Indiquez le nom de l’article.');
     if (buyU && num(buyN) < 1) return setErr('Indiquez combien de ' + up + ' contient un ' + buyU + '.');
     if (!c) return setErr('Indiquez le coût d’achat.');
-    const body: Record<string, unknown> = { id: id || undefined, name: name.trim(), cat, sup: sup.trim(), unit, buy: draft.buy, use: draft.use, cost: Math.round(c), track, min: { mag: num(min.mag), bar: num(min.bar), cui: num(min.cui) } };
+    const body: Record<string, unknown> = { id: id || undefined, name: name.trim(), cat, sup: sup.trim(), unit, buy: draft.buy, use: draft.use, cost: Math.round(c), track, min: { mag: num(min.mag), bar: num(min.bar), cui: num(min.cui) }, dep: draft.buy && num(dep) > 0 ? { n: Math.round(num(dep)) } : null };
     if (!id) body.init = Object.fromEntries(LOCS.map(([l]) => [l, entryValue(draft, init[l]) || 0]));
     setBusy(true);
     const r = await stockPost('/articles', body, rid.current + ':save');
@@ -466,6 +471,13 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
           <span className="muted">1 {buyU} contient</span>
           <div className="input-suffix stk-n"><TextInput size="sm" inputMode="numeric" value={buyN} onChange={e => { setBuyN(e.target.value.replace(/\D/g, '')); clear(); }} /><span>{up}</span></div>
           {buyU === 'casier' && <div className="chips">{[['12', '65 cl'], ['20', '50 cl'], ['24', '33 cl']].map(([n, l]) => <Chip key={n} size="sm" on={buyN === n} onClick={() => setBuyN(n)}>{n} · {l}</Chip>)}</div>}
+        </div>
+      )}
+      {buyU && (
+        <div className="stk-inline">
+          <span className="muted">Consigne par {buyU}</span>
+          <div className="input-suffix stk-n"><TextInput size="sm" inputMode="numeric" value={dep} onChange={e => setDep(e.target.value.replace(/\D/g, ''))} placeholder="aucune" /><span>F</span></div>
+          <span className="faint small">Les {buyU}s consignés sont suivis dans Consignes : dus au fournisseur, rendus vides.</span>
         </div>
       )}
       {canGlass && (
