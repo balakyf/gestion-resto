@@ -57,7 +57,8 @@
 
 /* customers */
 .cl-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); gap: 16px; align-items: start; }
-.stk-row.cl { grid-template-columns: minmax(170px, 1.4fr) 130px 70px 110px 120px; }
+.stk-row.cl { grid-template-columns: minmax(170px, 1.4fr) 130px 70px 110px 120px 100px; }
+.stk-row.cl .owed { color: var(--bill-ink); font-weight: 600; }
 .cl-wa { width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: #FFFFFF; display: inline-grid; place-items: center; font-size: 9px; font-weight: 700; margin-left: 6px; vertical-align: 1px; }
 .cl-camp { position: sticky; top: 112px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .cl-camp h3 { font-size: 16px; }

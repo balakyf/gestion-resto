@@ -27,13 +27,15 @@ export const moveValue = (r: any) => ({
 });
 
 /** what the drawer of a till should hold, and where it comes from */
-export async function tillSums(c: Client, shiftId: number): Promise<{ float: number; cashSales: number; movesIn: number; movesOut: number; expected: number }> {
+export async function tillSums(c: Client, shiftId: number): Promise<{ float: number; cashSales: number; tabCash: number; movesIn: number; movesOut: number; expected: number }> {
   const s = (await c.query('SELECT float FROM shifts WHERE id = $1', [shiftId])).rows[0];
   const p = (await c.query(`SELECT COALESCE(SUM(cash),0)::int AS cash FROM payments WHERE shift_id = $1 AND status = 'paid'`, [shiftId])).rows[0];
   const m = (await c.query(`SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'in'),0)::int AS i, COALESCE(SUM(amount) FILTER (WHERE kind = 'out'),0)::int AS o
     FROM cash_moves WHERE shift_id = $1 AND status = 'ok'`, [shiftId])).rows[0];
+  // tabs settled in cash on this till
+  const t = (await c.query(`SELECT COALESCE(SUM(amount),0)::int AS cash FROM tab_entries WHERE shift_id = $1 AND kind = 'payment' AND method = 'cash'`, [shiftId])).rows[0];
   const float = s ? s.float : 0;
-  return { float, cashSales: p.cash, movesIn: m.i, movesOut: m.o, expected: float + p.cash + m.i - m.o };
+  return { float, cashSales: p.cash, tabCash: t.cash, movesIn: m.i, movesOut: m.o, expected: float + p.cash + t.cash + m.i - m.o };
 }
 
 type MoveInput = { id?: string; kind: unknown; reason: unknown; label?: unknown; amount: unknown; expenseId?: string | null };

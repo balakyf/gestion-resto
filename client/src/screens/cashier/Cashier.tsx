@@ -1,6 +1,6 @@
 // Cashier: bills waiting by waiter, cash payment with change, ticket or VAT invoice, discounts and
 // cancellations signed by the manager, till opening and closing with a count by note and coin.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore, logout } from '../../lib/store';
 import { ClockInButton } from './ClockIn';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
@@ -8,10 +8,13 @@ import { toast } from '../../lib/toast';
 import { ago, fmt, hm, money, plural } from '../../lib/format';
 import { vatOf } from '../../lib/money';
 import { billLabel, printReceipt, printZ, receipt, subTotal } from '../../lib/print';
-import { allBills, billOf, movesSum, tillMoves, totalOf, type Bill, type CashSheet } from './bills';
-import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
+import { allBills, billOf, methodOf, movesSum, tillMoves, tillSums, tillTabPays, totalOf, type Bill, type CashSheet } from './bills';
+import { Avatar, Btn, Chip, Clock, Empty, Icon, Seg, TextInput, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
 import { MoveCancelSheet, MovesSheet } from './Moves';
+import { ClientPickSheet, MOMO_OPS, TabSheet, TabsSheet } from './Tabs';
+import { ClientSheet } from '../manager/Clients';
+import type { PayMethod, TabOwner } from '../../lib/types';
 import './cashier.css';
 import { PrintSheet, useTicketCtx } from '../kitchen/Tools';
 import { autoPrintOn, useAutoPrint } from '../../lib/ticketPrint';
@@ -31,6 +34,13 @@ export default function Cashier() {
   const [doc, setDoc] = useState<'ticket' | 'invoice'>('ticket');
   const [invName, setInvName] = useState('');
   const [invNif, setInvNif] = useState('');
+  const [method, setMethod] = useState<PayMethod>('cash');
+  const [ref, setRef] = useState('');
+  const [op, setOp] = useState(MOMO_OPS[0]);
+  /** the directory client this bill is for (optional) */
+  const [client, setClient] = useState<string | null>(null);
+  /** a client just created from the tabs: its sheet closes after it chose what comes next */
+  const clientSaved = useRef(false);
   const [sheet, setSheet] = useState<CashSheet | null>(null);
   // bons de secours: the cashier prints the tickets of a kitchen or bar screen that is down
   const [backup, setBackup] = useState(false);
@@ -43,7 +53,8 @@ export default function Cashier() {
   const paid = bills.filter(b => b.status !== 'pending').sort((a, b) => (b.paidAt || 0) - (a.paidAt || 0));
   const cur = bills.find(b => b.id === sel) || null;
   const shift = st.shift, open = !!(shift && !shift.closed);
-  const cashIn = paid.filter(b => b.status === 'paid').reduce((a, b) => a + totalOf(b), 0);
+  const sums = useMemo(() => tillSums(paid, tillTabPays(st)), [paid, st]);
+  const cashIn = sums.cash + sums.tabCash;
   const moves = useMemo(() => tillMoves(st), [st]);
   const mv = movesSum(moves);
   const expected = open ? shift!.float + cashIn + mv.in - mv.out : 0;
@@ -51,7 +62,7 @@ export default function Cashier() {
   const settings = st.settings || {};
   const person = refs.person;
 
-  const select = (id: string | null) => { setSel(id); setRecv(''); setDoc('ticket'); setInvName(''); setInvNif(''); };
+  const select = (id: string | null) => { setSel(id); setRecv(''); setDoc('ticket'); setInvName(''); setInvNif(''); setMethod('cash'); setRef(''); setClient(null); };
 
   const receiptOf = useCallback((b: Bill) => receipt({ ...b, total: totalOf(b) }, settings, person(b.w)?.short || '', me.short), [settings, person, me.short]);
   const printBill = (id: string, copy = false) => {
@@ -66,9 +77,10 @@ export default function Cashier() {
   const pay = () => {
     const b = cur;
     if (!b || b.status !== 'pending') return;
-    const tot = totalOf(b), got = parseInt(recv || '0', 10) || 0;
+    const tot = totalOf(b), got = method === 'cash' ? parseInt(recv || '0', 10) || 0 : tot, r = ref.trim();
     if (!open) return toast('Ouvrez la caisse avant d’encaisser', true);
     if (got < tot) return toast('Montant reçu insuffisant', true);
+    if (method === 'momo' && !r) return toast('Indiquez la référence de la transaction mobile money', true);
     if (doc === 'invoice' && !invName.trim()) return toast('Indiquez le nom du client pour la facture', true);
     const pid = b.id + '-' + Date.now().toString(36), p = person(b.w);
     store.update(d => {
@@ -79,9 +91,12 @@ export default function Cashier() {
       delete d.orders[b.id];
       d.paid = (d.paid || []).concat([{
         id: pid, src: b.src, zone: b.zone, w: b.w || null, g: b.g, at: b.at, mode: b.mode, lines: nb.lines, discount: nb.discount, status: 'paid',
-        paidAt: Date.now(), recv: got, total: t, change: got - t, doc, invName: doc === 'invoice' ? invName.trim() : '', invNif: doc === 'invoice' ? invNif.trim() : '',
+        // non-cash: the amount the customer was charged, so the server refuses it if the bill changed meanwhile
+        ...(method !== 'cash' ? { amount: tot } : {}),
+        paidAt: Date.now(), recv: method === 'cash' ? got : t, total: t, change: method === 'cash' ? got - t : 0, doc, invName: doc === 'invoice' ? invName.trim() : '', invNif: doc === 'invoice' ? invNif.trim() : '',
+        method, ...(method !== 'cash' ? { ref: r } : {}), ...(method === 'momo' ? { op } : {}), ...(client ? { client } : {}),
       }]);
-      return { kind: 'pay', tid: b.src, text: 'Encaissé · ' + billLabel(b.src) + ' · ' + money(t) + (p ? ' · apporté par ' + p.short : '') };
+      return { kind: 'pay', tid: b.src, text: 'Encaissé · ' + billLabel(b.src) + ' · ' + money(t) + (method === 'momo' ? ' · mobile money' : method === 'card' ? ' · carte' : '') + (p ? ' · apporté par ' + p.short : '') };
     }, {
       onDone: () => setTimeout(() => printBill(pid), 30),
       onError: () => { setSheet(s => (s && s.k === 'receipt' && s.id === pid ? null : s)); setSel(b.id); },
@@ -89,9 +104,30 @@ export default function Cashier() {
     setSel(pid); setRecv(''); setSheet({ k: 'receipt', id: pid });
   };
 
+  /** the bill goes on a client's or staff member's tab: a sale with nothing received now */
+  const putOnTab = (b: Bill, who: TabOwner) => {
+    if (!open) return toast('Ouvrez la caisse avant d’encaisser', true);
+    const pid = b.id + '-' + Date.now().toString(36), shown = totalOf(b);
+    store.update(d => {
+      const o = d.orders[b.id];
+      if (!o || !o.bill) return;
+      const nb = billOf(b.id, o, refs.zoneOfTable), t = totalOf(nb);
+      delete d.orders[b.id];
+      d.paid = (d.paid || []).concat([{
+        id: pid, src: b.src, zone: b.zone, w: b.w || null, g: b.g, at: b.at, mode: b.mode, lines: nb.lines, discount: nb.discount, status: 'paid',
+        amount: shown, paidAt: Date.now(), recv: 0, total: t, change: 0, doc: 'ticket', method: 'tab', onTab: who, ...(who.kind === 'client' ? { client: who.id.slice(7) } : {}),
+      }]);
+      return { kind: 'tab', tid: b.src, text: 'Ardoise · ' + who.name + ' · ' + billLabel(b.src) + ' · ' + money(t) };
+    }, {
+      onDone: () => { toast(money(totalOf(b)) + ' mis sur l’ardoise de ' + who.name + (who.kind === 'staff' ? ' · retenue sur la paie si non réglé' : '')); setTimeout(() => printBill(pid), 30); },
+      onError: () => { setSheet(s => (s && s.k === 'receipt' && s.id === pid ? null : s)); setSel(b.id); },
+    });
+    setSel(pid); setRecv(''); setSheet({ k: 'receipt', id: pid });
+  };
+
   // a physical keyboard works too: digits, backspace, Enter to cash in
   useEffect(() => {
-    if (!cur || cur.status !== 'pending' || sheet) return;
+    if (!cur || cur.status !== 'pending' || sheet || method !== 'cash') return;
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -134,6 +170,7 @@ export default function Cashier() {
           title="Imprimer les bons de la cuisine ou du bar si leur écran est en panne">
           <span className="lbl">{printing.length ? 'Bons ' + printing.map(d => (d === 'bar' ? 'bar' : 'cuisine')).join(' + ') : 'Bons de secours'}</span>
         </Btn>
+        <Btn variant="outline" size="md" icon="menu_book" className="cash-shift-btn" onClick={() => setSheet({ k: 'tabs' })} title="Ardoises"><span className="lbl">Ardoises</span></Btn>
         {open && (
           <Btn variant="outline" size="md" icon="swap_vert" className="cash-shift-btn" onClick={() => setSheet({ k: 'moves' })}
             title="Retraits et apports"><span className="lbl">Retrait / apport</span></Btn>
@@ -180,9 +217,9 @@ export default function Cashier() {
                   <span className="time tnum">{b.paidAt ? hm(b.paidAt) : '—'}</span>
                   <span className="grow">
                     <b className="ellipsis">{billLabel(b.src)} · {p ? p.short : 'Comptoir'}</b>
-                    <span className="muted ellipsis">{b.ticket ? 'Ticket n° ' + b.ticket : 'Ticket en cours d’envoi'}{canc ? ' · annulé' : b.doc === 'invoice' ? ' · facture TVA' : ''}</span>
+                    <span className="muted ellipsis">{b.ticket ? 'Ticket n° ' + b.ticket : 'Ticket en cours d’envoi'}{canc ? ' · annulé' : methodOf(b) === 'tab' ? ' · ardoise ' + (b.onTab?.name || '') : methodOf(b) === 'momo' ? ' · mobile money' : methodOf(b) === 'card' ? ' · carte' : b.doc === 'invoice' ? ' · facture TVA' : ''}</span>
                   </span>
-                  <Icon name={canc ? 'block' : b.doc === 'invoice' ? 'description' : 'receipt'} className="faint" />
+                  <Icon name={canc ? 'block' : methodOf(b) === 'tab' ? 'menu_book' : methodOf(b) === 'momo' ? 'smartphone' : methodOf(b) === 'card' ? 'credit_card' : b.doc === 'invoice' ? 'description' : 'receipt'} className="faint" />
                   <span className="amt tnum">{money(totalOf(b))}</span>
                 </button>
               );
@@ -194,9 +231,12 @@ export default function Cashier() {
           <>
             <BillPanel b={cur} onBack={() => select(null)}
               onDiscount={() => setSheet({ k: 'discount' })}
+              onTab={() => setSheet({ k: 'tabs', forBill: cur.id })}
               onReprint={() => { setSheet({ k: 'receipt', id: cur.id, reprint: true }); printBill(cur.id, true); }}
               onCancel={() => setSheet({ k: 'cancel', id: cur.id })} />
             <PayPanel b={cur} recv={recv} doc={doc} invName={invName} invNif={invNif} open={open}
+              clientName={client ? (st.clients || []).find(c => c.id === client)?.name || '' : ''} onClient={() => setSheet({ k: 'pickClient' })}
+              method={method} payRef={ref} op={op} onMethod={m => { setMethod(m); setRef(''); }} onRef={setRef} onOp={setOp}
               onKey={key} onNote={addNote} onExact={() => setRecv(String(totalOf(cur)))}
               onDoc={setDoc} onInvName={setInvName} onInvNif={setInvNif} onPay={pay} />
           </>
@@ -223,9 +263,9 @@ export default function Cashier() {
       {backup && <PrintSheet stations={['cuisine', 'bar']} where="caisse" onClose={() => setBackup(false)} onChange={() => setPrinting((['cuisine', 'bar'] as Dest[]).filter(d => autoPrintOn(d, 'caisse')))} />}
       {sheet?.k === 'open' && <OpenSheet onClose={() => setSheet(null)} onOpened={() => { setSheet(null); select(null); setTab('pending'); }} />}
       {sheet?.k === 'close' && open && (
-        <CloseSheet shift={shift!} expected={expected} cashIn={cashIn} movesIn={mv.in} movesOut={mv.out} pending={pend.filter(b => b.w)} onClose={() => setSheet(null)}
+        <CloseSheet shift={shift!} expected={expected} sums={sums} movesIn={mv.in} movesOut={mv.out} pending={pend.filter(b => b.w)} onClose={() => setSheet(null)}
           onClosed={(counted, exp) => setSheet({ k: 'closed', counted, exp })}
-          onZ={z => printZ(z, settings, paid.filter(b => b.status === 'paid').length, paid.filter(b => b.status === 'cancelled').length, moves)} />
+          onZ={z => printZ(z, settings, paid.filter(b => b.status === 'paid').length, paid.filter(b => b.status === 'cancelled').length, moves, sums)} />
       )}
       {sheet?.k === 'moves' && open && (
         <MovesSheet moves={moves} expected={expected} settings={settings} initial={sheet.kind} onClose={() => setSheet(null)} onCancel={id => setSheet({ k: 'moveCancel', id })} />
@@ -234,12 +274,28 @@ export default function Cashier() {
         const m = moves.find(x => x.id === sheet.id);
         return m && m.status === 'ok' ? <MoveCancelSheet m={m} onClose={() => setSheet({ k: 'moves' })} /> : null;
       })()}
+      {sheet?.k === 'tabs' && (() => {
+        const fb = sheet.forBill ? bills.find(x => x.id === sheet.forBill && x.status === 'pending') : null;
+        if (sheet.forBill && !fb) return null;
+        return <TabsSheet bill={fb} onClose={() => setSheet(null)} onPick={who => { if (fb) putOnTab(fb, who); }}
+          onOpen={id => setSheet({ k: 'tab', id })} onNewClient={() => setSheet({ k: 'client', ...(fb ? { forBill: fb.id } : {}) })} />;
+      })()}
+      {sheet?.k === 'tab' && <TabSheet id={sheet.id} open={open} onClose={() => setSheet(null)} onBack={() => setSheet({ k: 'tabs' })} />}
+      {sheet?.k === 'pickClient' && <ClientPickSheet current={client} onClose={() => setSheet(null)} onPick={id => { setClient(id); setSheet(null); }} onNew={() => setSheet({ k: 'client', pick: true })} />}
+      {sheet?.k === 'client' && <ClientSheet id={null} onClose={() => { if (clientSaved.current) clientSaved.current = false; else setSheet(sheet.pick ? { k: 'pickClient' } : { k: 'tabs', ...(sheet.forBill ? { forBill: sheet.forBill } : {}) }); }}
+        onSaved={c => {
+          clientSaved.current = true;
+          if (sheet.pick) { setClient(c.id); setSheet(null); return; }
+          const fb = sheet.forBill ? bills.find(x => x.id === sheet.forBill && x.status === 'pending') : null;
+          if (fb) putOnTab(fb, { id: 'client:' + c.id, name: c.name, kind: 'client' });
+          else setSheet({ k: 'tabs' });
+        }} />}
       {sheet?.k === 'closed' && <ClosedSheet counted={sheet.counted} exp={sheet.exp} closedAt={shift?.closedAt} onClose={() => setSheet(null)} onReopen={() => setSheet({ k: 'open' })} />}
     </div>
   );
 }
 
-function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; onBack: () => void; onDiscount: () => void; onReprint: () => void; onCancel: () => void }) {
+function BillPanel({ b, onBack, onDiscount, onTab, onReprint, onCancel }: { b: Bill; onBack: () => void; onDiscount: () => void; onTab: () => void; onReprint: () => void; onCancel: () => void }) {
   const refs = useRefs();
   const tot = totalOf(b), p = refs.person(b.w), take = b.src.indexOf('A-') === 0 || b.src.indexOf('L-') === 0;
   const pend = b.status === 'pending', canc = b.status === 'cancelled';
@@ -274,6 +330,7 @@ function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; on
       </div>
       <div className="cash-bill-actions">
         {pend && !b.discount && <Btn variant="outline" size="md" icon="sell" onClick={onDiscount}>Remise · manager</Btn>}
+        {pend && <Btn variant="outline" size="md" icon="menu_book" onClick={onTab}>Mettre sur l’ardoise</Btn>}
         {!pend && <Btn variant="outline" size="md" icon="print" onClick={onReprint} disabled={!b.ticket}>Réimprimer</Btn>}
         {!pend && !canc && !!b.ticket && <Btn variant="danger-outline" size="md" icon="block" onClick={onCancel}>Annuler le ticket · manager</Btn>}
       </div>
@@ -284,11 +341,16 @@ function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; on
 function paidInfo(b: Bill): string {
   if (b.status === 'cancelled') return 'Annulé par ' + (b.cancelledBy || 'le manager') + ' · ' + (b.cancelReason || '') + ' · ticket n° ' + b.ticket;
   if (!b.ticket) return 'Envoi à la caisse en cours…';
+  const inv = b.doc === 'invoice' ? ' · facture TVA' + (b.invName ? ' au nom de ' + b.invName : '') : '';
+  if (methodOf(b) === 'tab') return 'Mis sur l’ardoise de ' + (b.onTab?.name || '') + ' · ticket n° ' + b.ticket;
+  if (methodOf(b) === 'momo') return 'Payé par mobile money' + (b.op ? ' · ' + b.op : '') + (b.ref ? ' · réf. ' + b.ref : '') + ' · ticket n° ' + b.ticket + inv;
+  if (methodOf(b) === 'card') return 'Payé par carte' + (b.ref ? ' · réf. ' + b.ref : '') + ' · ticket n° ' + b.ticket + inv;
   return 'Reçu ' + money(b.recv || 0) + ' · rendu ' + money(b.change || 0) + ' · ticket n° ' + b.ticket + (b.doc === 'invoice' ? ' · facture TVA' + (b.invName ? ' au nom de ' + b.invName : '') : '');
 }
 
-function PayPanel({ b, recv, doc, invName, invNif, open, onKey, onNote, onExact, onDoc, onInvName, onInvNif, onPay }: {
-  b: Bill; recv: string; doc: 'ticket' | 'invoice'; invName: string; invNif: string; open: boolean;
+function PayPanel({ b, recv, doc, invName, invNif, open, clientName, onClient, method, payRef, op, onMethod, onRef, onOp, onKey, onNote, onExact, onDoc, onInvName, onInvNif, onPay }: {
+  b: Bill; recv: string; doc: 'ticket' | 'invoice'; invName: string; invNif: string; open: boolean; clientName: string; onClient: () => void;
+  method: PayMethod; payRef: string; op: string; onMethod: (m: PayMethod) => void; onRef: (v: string) => void; onOp: (v: string) => void;
   onKey: (k: string) => void; onNote: (n: number) => void; onExact: () => void; onDoc: (d: 'ticket' | 'invoice') => void;
   onInvName: (v: string) => void; onInvNif: (v: string) => void; onPay: () => void;
 }) {
@@ -302,14 +364,28 @@ function PayPanel({ b, recv, doc, invName, invNif, open, onKey, onNote, onExact,
       </aside>
     );
   }
-  const tot = totalOf(b), got = parseInt(recv || '0', 10) || 0, ok = got >= tot, empty = !got;
+  const tot = totalOf(b), cash = method === 'cash', got = cash ? parseInt(recv || '0', 10) || 0 : tot;
+  const ok = cash ? got >= tot : method === 'card' || !!payRef.trim(), empty = cash && !got;
   return (
     <aside className="cash-pay">
-      <div className="cash-methods">
-        <span className="on"><Icon name="payments" />Espèces</span>
-        <span>Mobile money<small>bientôt</small></span>
-        <span>Carte<small>bientôt</small></span>
+      <div className="cash-methods" role="tablist">
+        {([['cash', 'payments', 'Espèces'], ['momo', 'smartphone', 'Mobile money'], ['card', 'credit_card', 'Carte']] as [PayMethod, string, string][]).map(([m, ic, l]) => (
+          <button key={m} type="button" role="tab" aria-selected={method === m} className={cx(method === m && 'on')} onClick={() => onMethod(m)}><Icon name={ic} />{l}</button>
+        ))}
       </div>
+      {!cash && (
+        <div className="cash-other">
+          <div className="cash-recv">
+            <div className="kv"><span className="muted">{method === 'momo' ? 'Montant du transfert' : 'Montant à débiter'}</span></div>
+            <div className="cash-recv-val"><span className="tnum">{fmt(tot)}<small>F</small></span></div>
+          </div>
+          {method === 'momo' && <div className="chips">{MOMO_OPS.map(o => <Chip key={o} size="sm" on={op === o} onClick={() => onOp(o)}>{o}</Chip>)}</div>}
+          <TextInput value={payRef} maxLength={60} onChange={e => onRef(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') onPay(); }}
+            placeholder={method === 'momo' ? 'Référence de la transaction' : 'N° du reçu carte (facultatif)'} />
+          <span className="faint small">{method === 'momo' ? 'Vérifiez sur le téléphone de la caisse que le transfert est bien reçu, puis recopiez sa référence.' : 'Validez le paiement sur le terminal de carte, puis encaissez ici.'}</span>
+        </div>
+      )}
+      {cash && <>
       <div className="cash-recv">
         <div className="kv"><span className="muted">Montant reçu</span><span className="muted tnum">À payer : {money(tot)}</span></div>
         <div className="cash-recv-val">
@@ -329,10 +405,14 @@ function PayPanel({ b, recv, doc, invName, invNif, open, onKey, onNote, onExact,
         <span>{empty || ok ? 'Monnaie à rendre' : 'Reste à payer'}</span>
         <b className="tnum">{empty ? '—' : money(Math.abs(got - tot))}</b>
       </div>
+      </>}
       <div className="seg block cash-doc">
         <button type="button" className={cx(doc === 'ticket' && 'on')} onClick={() => onDoc('ticket')}><Icon name="receipt" />Ticket de caisse</button>
         <button type="button" className={cx(doc === 'invoice' && 'on')} onClick={() => onDoc('invoice')}><Icon name="description" />Facture TVA</button>
       </div>
+      <button type="button" className={cx('cash-client', clientName && 'on')} onClick={onClient}>
+        <Icon name="person" /><span className="grow ellipsis">{clientName ? 'Client : ' + clientName : 'Client (facultatif)'}</span><Icon name="chevron_right" className="faint" />
+      </button>
       {doc === 'invoice' && (
         <div className="cash-inv">
           <input className="input sm" value={invName} onChange={e => onInvName(e.target.value)} placeholder="Nom ou raison sociale" />
@@ -341,7 +421,7 @@ function PayPanel({ b, recv, doc, invName, invNif, open, onKey, onNote, onExact,
       )}
       <div className="grow" />
       <button type="button" className={cx('cash-go', ok && 'ready')} onClick={onPay} title={open ? undefined : 'Ouvrez la caisse avant d’encaisser'}>
-        {ok ? 'Encaisser ' + money(tot) : 'Saisissez le montant reçu'}
+        {ok ? 'Encaisser ' + money(tot) + (method === 'momo' ? ' · mobile money' : method === 'card' ? ' · carte' : '') : cash ? 'Saisissez le montant reçu' : 'Saisissez la référence'}
       </button>
     </aside>
   );

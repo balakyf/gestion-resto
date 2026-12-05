@@ -4,6 +4,7 @@ import websocket from '@fastify/websocket';
 import { COOKIE, userFromToken, forViewer, type User, type StaffRecord } from './auth.js';
 import { onApplied, type Applied } from './changes.js';
 import { onStockChange } from './stock.js';
+import { onTabsChange } from './tabs.js';
 
 type Conn = { user: User; alive: boolean; token: string };
 const sockets = new Map<WebSocket, Conn>();
@@ -19,10 +20,10 @@ function changesFor(a: Applied, user: User) {
   // customers' names and numbers only go to the back-office and the till
   const clients = user.access.includes('admin') || user.access.includes('caisse');
   for (const [k, v] of Object.entries(a.set)) {
-    if (!clients && k.startsWith('client:')) continue;
+    if (!clients && (k.startsWith('client:') || k.startsWith('tabpay:'))) continue;
     set[k] = k.startsWith('staff:') && v ? { ...v, value: forViewer(v.value as StaffRecord, user) } : v;
   }
-  return { type: 'changes', set, del: clients ? a.del : a.del.filter(k => !k.startsWith('client:')) };
+  return { type: 'changes', set, del: clients ? a.del : a.del.filter(k => !k.startsWith('client:') && !k.startsWith('tabpay:')) };
 }
 
 onApplied((a: Applied) => {
@@ -37,6 +38,7 @@ onApplied((a: Applied) => {
 
 // stock screens reload what they show; other screens ignore the message
 onStockChange(() => broadcast({ type: 'stock' }));
+onTabsChange(() => broadcast({ type: 'tabs' }));
 
 export async function liveRoutes(app: FastifyInstance): Promise<void> {
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });

@@ -2,12 +2,24 @@
 import { fmt, hm } from './format';
 import { vatOf } from './money';
 import { toast } from './toast';
-import type { CashMove, Discount, Settings, Shift } from './types';
+import type { CashMove, Discount, Settings, Shift, TabOwner } from './types';
 
 export interface ReceiptBill {
   src: string; w: string | null; lines: { name: string; qty: number; detail: string; unit: number }[];
   discount: Discount | null; total: number; recv?: number; change?: number; paidAt?: number; ticket?: number;
   doc?: 'ticket' | 'invoice'; invName?: string; invNif?: string; cashier?: string; status: string;
+  method?: string; ref?: string; op?: string; onTab?: TabOwner;
+}
+
+export const METHOD_LABEL: Record<string, string> = { cash: 'Espèces', momo: 'Mobile money', card: 'Carte', tab: 'Ardoise' };
+
+/** the lines under the total that say how the bill was paid */
+export function payRows(b: Pick<ReceiptBill, 'method' | 'recv' | 'change' | 'ref' | 'op' | 'onTab' | 'total'>): [string, string][] {
+  const m = b.method || 'cash';
+  if (m === 'tab') return [['Sur l’ardoise de', b.onTab?.name || '—']];
+  if (m === 'momo') return [['Payé par mobile money' + (b.op ? ' · ' + b.op : ''), fmt(b.total)], ...(b.ref ? [['Réf. transaction', b.ref] as [string, string]] : [])];
+  if (m === 'card') return [['Payé par carte', fmt(b.total)], ...(b.ref ? [['Réf. carte', b.ref] as [string, string]] : [])];
+  return [['Espèces reçues', fmt(b.recv || 0)], ['Monnaie rendue', fmt(b.change || 0)]];
 }
 
 /** "Table E4", "À emporter A-003", "Livraison L-002" */
@@ -19,7 +31,7 @@ export const subTotal = (b: { lines: { qty: number; unit: number }[] }): number 
 export interface Receipt {
   name: string; addr: string; ids: string; footer: string; doc: string; no: string; date: string; table: string; who: string;
   inv: boolean; client: string; clientNif: string; lines: { text: string; detail: string; total: string }[];
-  sub: string; disc: string; discLabel: string; total: string; ht: string; vat: string; recv: string; change: string; cancelled: boolean;
+  sub: string; disc: string; discLabel: string; total: string; ht: string; vat: string; pay: [string, string][]; cancelled: boolean;
 }
 
 export function receipt(b: ReceiptBill, st: Settings, waiter: string, cashier: string): Receipt {
@@ -33,7 +45,7 @@ export function receipt(b: ReceiptBill, st: Settings, waiter: string, cashier: s
     client: 'Client : ' + (b.invName || '—'), clientNif: 'NIF client : ' + (b.invNif || '—'),
     lines: b.lines.map(l => ({ text: l.qty + ' ' + l.name, detail: l.detail || '', total: fmt(l.qty * l.unit) })),
     sub: fmt(subTotal(b)), disc: b.discount ? '−' + fmt(b.discount.amount) : '', discLabel: b.discount ? 'Remise ' + b.discount.label : '',
-    total: fmt(tot) + ' FCFA', ht: fmt(tot - vat), vat: fmt(vat), recv: fmt(b.recv || 0), change: fmt(b.change || 0), cancelled: b.status === 'cancelled',
+    total: fmt(tot) + ' FCFA', ht: fmt(tot - vat), vat: fmt(vat), pay: payRows({ ...b, total: tot }), cancelled: b.status === 'cancelled',
   };
 }
 
@@ -55,22 +67,41 @@ export function printReceipt(r: Receipt, copy = false): void {
   if (r.cancelled) h += '<div class="c b">ANNULÉ</div>';
   h += '<hr>' + r.lines.map(l => row(l.text, l.total) + (l.detail ? '<div class="d">' + esc(l.detail) + '</div>' : '')).join('') + '<hr>';
   h += row('Sous-total', r.sub) + (r.disc ? row(r.discLabel, r.disc) : '') + row('TOTAL TTC', r.total, 'b big') + row('Total HT', r.ht) + row('TVA 18 %', r.vat);
-  h += row('Espèces reçues', r.recv) + row('Monnaie rendue', r.change) + '<hr><div class="c">' + esc(r.footer) + '</div>';
+  h += r.pay.map(([a, b]) => row(a, b)).join('') + '<hr><div class="c">' + esc(r.footer) + '</div>';
   printHtml(h);
 }
 
 const MOVE_LABEL: Record<string, string> = { marche: 'Marché', banque: 'Banque', depense: 'Dépense', autre: 'Autre', monnaie: 'Monnaie', retour: 'Reste du marché' };
 
-export function printZ(z: Shift, st: Settings, nPaid: number, nCancelled: number, moves: CashMove[] = []): void {
+export interface ZSums { cash: number; momo: number; card: number; tab: number; tabCash: number; tabMomo: number; tabCard: number }
+
+/** the Z report's figures: the server's, stored at closing, win over what this screen had loaded */
+export function zFigures(z: Shift, nPaid: number, nCancelled: number, localSums?: ZSums): { sums?: ZSums; nPaid: number; nCancelled: number } {
+  return z.sales ? { sums: z.sales, nPaid: z.sales.nPaid, nCancelled: z.sales.nCancelled } : { sums: localSums, nPaid, nCancelled };
+}
+
+export function printZ(z: Shift, st: Settings, localPaid: number, localCancelled: number, moves: CashMove[] = [], localSums?: ZSums): void {
+  const { sums, nPaid, nCancelled } = zFigures(z, localPaid, localCancelled, localSums);
   const F = (n: number) => fmt(n) + ' F', d = new Date(z.closedAt || Date.now()), gap = z.gap || 0;
   let h = '<div class="c big">' + esc((st.name || 'Au Village').toUpperCase()) + '</div><div class="c b">CLÔTURE DE CAISSE</div><hr>';
   h += row('Ouverte', (z.openedAt ? hm(z.openedAt) : '') + ' · ' + (z.openedBy || '')) + row('Clôturée', d.toLocaleDateString('fr-FR') + ' ' + hm(d) + ' · ' + (z.closedBy || '')) + '<hr>';
   h += row('Tickets encaissés', String(nPaid)) + row('Tickets annulés', String(nCancelled)) + row('Fond de caisse', F(z.float));
   const ok = moves.filter(m => m.status === 'ok'), mIn = z.movesIn ?? ok.filter(m => m.kind === 'in').reduce((a, m) => a + m.amount, 0), mOut = z.movesOut ?? ok.filter(m => m.kind === 'out').reduce((a, m) => a + m.amount, 0);
-  h += row('Encaissements espèces', F(z.cashSales ?? (z.expected || 0) - z.float - mIn + mOut));
+  const tabCash = z.tabCash ?? sums?.tabCash ?? 0;
+  h += row('Encaissements espèces', F(z.cashSales ?? (z.expected || 0) - z.float - mIn + mOut - tabCash));
+  if (tabCash) h += row('Ardoises réglées (espèces)', F(tabCash));
   if (mIn) h += row('Apports', '+' + F(mIn));
   if (mOut) h += row('Retraits', '−' + F(mOut));
   h += row('Attendu', F(z.expected || 0), 'b') + row('Compté', F(z.counted || 0), 'b') + row('Écart', (gap > 0 ? '+' : gap < 0 ? '−' : '') + F(Math.abs(gap)), 'b big');
+  if (sums && sums.momo + sums.card + sums.tab + sums.tabMomo + sums.tabCard) {
+    h += '<hr><div class="b">Hors tiroir</div>';
+    if (sums.momo) h += row('Ventes mobile money', F(sums.momo));
+    if (sums.card) h += row('Ventes carte', F(sums.card));
+    if (sums.tab) h += row('Ventes sur ardoise', F(sums.tab));
+    if (sums.tabMomo) h += row('Ardoises réglées (mobile money)', F(sums.tabMomo));
+    if (sums.tabCard) h += row('Ardoises réglées (carte)', F(sums.tabCard));
+    h += row('Chiffre d’affaires', F(sums.cash + sums.momo + sums.card + sums.tab), 'b');
+  }
   if (ok.length) {
     h += '<hr><div class="b">Retraits et apports</div>' + ok.map(m => row(hm(m.at || 0) + ' ' + (MOVE_LABEL[m.reason] || m.reason) + (m.label ? ' · ' + m.label : '') + ' · ' + (m.who || ''), (m.kind === 'out' ? '−' : '+') + fmt(m.amount))).join('');
   }
