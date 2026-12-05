@@ -11,7 +11,7 @@ export const addSection = (s: Section) => { sections.push(s); };
 export async function buildSnapshot(user: User) {
   const revs: Record<string, number> = {};
   const data: Record<string, any> = { orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] }, settings: {}, staff: [], paid: [], moves: [], shift: null, log: [] };
-  const r = await pool.query(`SELECT key, value, rev FROM entities WHERE key NOT LIKE 'alert:%' OR updated_at > now() - interval '18 hours' ORDER BY updated_at, key`);
+  const r = await pool.query(`SELECT key, value, rev FROM entities WHERE (key NOT LIKE 'alert:%' OR updated_at > now() - interval '18 hours') AND key NOT LIKE 'resa:%' ORDER BY updated_at, key`);
   for (const { key, value, rev } of r.rows) {
     revs[key] = rev;
     const [kind, id] = key.includes(':') ? [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)] : [key, ''];

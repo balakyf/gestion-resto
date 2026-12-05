@@ -41,8 +41,82 @@ async function managerOf(ctx: Ctx): Promise<User | null> {
   return m && has(m, 'admin') ? m : null;
 }
 
+/** a part of a line split between two bills: « <uid of the line it came from>~<suffix> » */
+const parentOf = (uid: string): string | null => (uid.includes('~') ? uid.slice(0, uid.lastIndexOf('~')) : null);
+
+type Moves = { ok: Set<string>; error: HttpError | null };
+const movesCache = new WeakMap<Ctx, Promise<Moves>>();
+
+/**
+ * Lines that leave one bill for another in this changeset (split, transfer, merge). Taken together, the lines
+ * an item became must keep its item, price and status, and add up to its quantity; a waiter moves them only
+ * between tables they serve. `ok` lists the line ids so accounted for; `error` is why the move is refused.
+ */
+function movesOf(ctx: Ctx): Promise<Moves> {
+  let p = movesCache.get(ctx);
+  if (!p) { p = computeMoves(ctx); movesCache.set(ctx, p); }
+  return p;
+}
+
+async function computeMoves(ctx: Ctx): Promise<Moves> {
+  const keys = [...ctx.touched].filter(k => k.startsWith('order:'));
+  const prev = new Map<string, { l: Line; key: string }>(), next = new Map<string, { l: Line; key: string }>();
+  for (const k of keys) for (const l of (ctx.current[k]?.value?.lines || []) as Line[]) if (l && typeof l === 'object') prev.set(String(l.uid), { l, key: k });
+  const out: Moves = { ok: new Set(), error: null };
+  for (const k of keys) {
+    const v = ctx.next[k];
+    if (!v || v.deleted || !v.value || !Array.isArray(v.value.lines)) continue;
+    for (const l of v.value.lines as Line[]) {
+      if (!l || typeof l !== 'object') continue;
+      const uid = String(l.uid);
+      if (next.has(uid)) { out.error = new HttpError(400, 'Commande invalide : article en double'); return out; }
+      next.set(uid, { l, key: k });
+    }
+  }
+  const pieces = new Map<string, string[]>();
+  for (const uid of next.keys()) {
+    const parent = prev.has(uid) ? null : parentOf(uid);
+    if (parent && prev.has(parent)) pieces.set(parent, [...(pieces.get(parent) || []), uid]);
+  }
+  const mgr = has(ctx.user, 'admin') || ctx.user.perms.includes('modif');
+  const owner = (k: string, after: boolean) => (after ? ctx.next[k]?.value?.w : ctx.current[k]?.value?.w);
+  const refuse = () => { out.error = new HttpError(403, 'Action non autorisée pour ce compte'); return out; };
+  const sold: [string, string[]][] = [];
+  for (const [uid, { l: p, key }] of prev) {
+    if (p.status === 'draft') continue;
+    const same0 = next.get(uid), kids = pieces.get(uid) || [];
+    if (!kids.length && (!same0 || same0.key === key)) continue; // not moved: checked with its own order
+    const group = (same0 ? [same0] : []).concat(kids.map(k => next.get(k)!));
+    let qty = 0;
+    for (const g of group) {
+      if (g.l.status !== p.status || FIXED.some(f => f !== 'qty' && !same(p[f], g.l[f])) || !isInt(g.l.qty, 1)) return refuse();
+      qty += g.l.qty as number;
+      if (!mgr && g.key !== key && (owner(key, false) !== ctx.user.id || owner(g.key, true) !== ctx.user.id)) return refuse();
+    }
+    if (qty !== p.qty) return refuse();
+    out.ok.add(uid);
+    for (const k of kids) out.ok.add(k);
+    if (kids.length) sold.push([uid, kids]);
+  }
+  // a split line that already left the stock: its new parts have left it too
+  for (const [uid, kids] of sold) {
+    await ctx.c.query('INSERT INTO stock_sold(line) SELECT unnest($1::text[]) WHERE EXISTS (SELECT 1 FROM stock_sold WHERE line = $2) ON CONFLICT DO NOTHING', [kids, uid]);
+  }
+  return out;
+}
+
+/** a table goes to a colleague who works on the tablet */
+async function canServe(ctx: Ctx, id: unknown): Promise<boolean> {
+  if (typeof id !== 'string' || !id) return false;
+  const r = await ctx.c.query('SELECT record, status FROM staff WHERE id = $1', [id]);
+  const row = r.rows[0];
+  return !!row && row.status === 'active' && Array.isArray(row.record?.access) && row.record.access.includes('tablette');
+}
+
 async function checkLines(ctx: Ctx, before: any, after: any) {
   const u = ctx.user;
+  const moves = await movesOf(ctx);
+  if (moves.error) throw moves.error;
   const prev = new Map<string, Line>(((before?.lines || []) as Line[]).map(l => [String(l.uid), l]));
   const canCancel = has(u, 'cuisine', 'bar') || u.perms.includes('annul');
   let carte: Awaited<ReturnType<typeof loadCarte>> | null = null;
@@ -54,6 +128,7 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
     if (l.variant !== undefined && (typeof l.variant !== 'string' || l.variant.length > 200)) bad('Commande invalide');
     const uid = String(l.uid);
     seen.add(uid);
+    if (moves.ok.has(uid)) continue;
     const p = prev.get(uid);
     if (p && p.status !== 'draft') {
       if (FIXED.some(f => !same(p[f], l[f]))) forbid();
@@ -73,7 +148,7 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
     if ((l.dest === 'bar' ? 'bar' : 'cuisine') !== dest) bad('Article modifié : ' + it!.name);
     if (!pricesOf(it!).has(l.unit as number)) bad('Prix de ' + it!.name + ' différent de la carte');
   }
-  for (const [uid, p] of prev) if (!seen.has(uid) && p.status !== 'draft') forbid();
+  for (const [uid, p] of prev) if (!seen.has(uid) && p.status !== 'draft' && !moves.ok.has(uid)) forbid();
 }
 
 /** « Table E4 », « À emporter A-003 »: how stock movements name the order a sale came from */
@@ -102,8 +177,10 @@ async function checkOrder(ctx: Ctx, key: string, before: Current, after: any): P
   if (!has(u, 'tablette', 'cuisine', 'bar', 'caisse', 'admin')) forbid();
   if (after === undefined) {
     if (has(u, 'caisse', 'admin')) return;
-    const lines = (before?.value?.lines || []) as { status?: string }[];
-    if (has(u, 'tablette') && lines.every(l => l.status === 'draft')) return;
+    const lines = (before?.value?.lines || []) as Line[];
+    // a waiter closes a table that was never sent, or whose lines all went to another bill in this change
+    const moves = await movesOf(ctx);
+    if (has(u, 'tablette') && !moves.error && lines.every(l => l.status === 'draft' || moves.ok.has(String(l.uid)))) return;
     forbid();
   }
   if (!after || typeof after !== 'object' || !Array.isArray(after.lines)) throw new HttpError(400, 'Commande invalide');
@@ -121,10 +198,12 @@ async function checkOrder(ctx: Ctx, key: string, before: Current, after: any): P
   const uids = after.lines.map((l: Line) => String(l?.uid));
   if (new Set(uids).size !== uids.length) bad('Commande invalide : article en double');
   const old = before?.value;
+  await movesOf(ctx); // also for the manager: the stock must know about split lines
   const mgr = await managerOf(ctx);
   if (!mgr) {
     await checkLines(ctx, old, after);
-    if (old && old.w && !same(old.w, after.w) && !u.perms.includes('modif')) forbid();
+    // only someone allowed to change another waiter's table reassigns it, or the waiter handing over their own table
+    if (old && old.w && !same(old.w, after.w) && !u.perms.includes('modif') && !(old.w === u.id && await canServe(ctx, after.w))) forbid();
     if (old && !same(old.fee || 0, after.fee || 0)) forbid();
   }
   if (!same(old?.discount, after.discount) && after.discount) {

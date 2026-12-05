@@ -10,10 +10,11 @@ import { Plan } from './Plan';
 import { OrderScreen } from './OrderScreen';
 import { BillView } from './BillView';
 import { Profile } from './Profile';
+import { ResaScreen } from './Channels';
 import { dropIfEmpty, markSeen } from './actions';
 import './tablet.css';
 
-export type TabletScreen = { k: 'plan' } | { k: 'order'; tid: string } | { k: 'bill'; tid: string } | { k: 'profile' };
+export type TabletScreen = { k: 'plan'; seat?: string } | { k: 'resa' } | { k: 'order'; tid: string } | { k: 'bill'; tid: string; parts?: number } | { k: 'profile' };
 
 export default function Tablet() {
   const store = getStore();
@@ -80,9 +81,11 @@ function TabletApp({ me }: { me: string }) {
     for (const k of Object.keys(b.orders)) {
       const x = a.orders[k], y = b.orders[k];
       if (!x || !y) continue;
-      if (x.w === me && y.w && y.w !== me) msgs.push(title(k) + ' confiée à ' + who(y.w) + ' par le manager');
+      // a hand-over this waiter made is already confirmed on their screen
+      const passed = !!y.passAt && y.passAt !== x.passAt;
+      if (x.w === me && y.w && y.w !== me && !(passed && y.passBy === me)) msgs.push(title(k) + ' confiée à ' + who(y.w) + ' par le manager');
       if (y.w !== me) continue;
-      if (x.w && x.w !== me) { msgs.push(title(k) + ' vous est confiée par le manager'); continue; }
+      if (x.w && x.w !== me) { msgs.push(title(k) + ' vous est confiée par ' + (passed && y.passBy ? who(y.passBy) : 'le manager')); continue; }
       if (y.mgrAt && y.mgrAt !== x.mgrAt) msgs.push(title(k) + ' modifiée par le manager');
       const fresh = y.lines.filter(l => l.status === 'ready' && !x.lines.some(z => z.uid === l.uid && z.status === 'ready'));
       if (fresh.length) msgs.push(title(k) + ' · ' + (fresh.some(l => l.dest === 'bar') ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
@@ -90,7 +93,7 @@ function TabletApp({ me }: { me: string }) {
     // a table the manager moved: the new order says where it came from
     const mv: Record<string, string> = {};
     for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.movedFrom && Date.now() - (o.movedAt || 0) < 120000) mv[o.movedFrom] = t; }
-    for (const k of Object.keys(a.orders)) if (a.orders[k].w === me && !b.orders[k] && b.orders[mv[k]]) msgs.push(title(k, a.orders[k]) + ' déplacée en ' + mv[k] + ' par le manager');
+    for (const k of Object.keys(a.orders)) if (a.orders[k].w === me && !b.orders[k] && b.orders[mv[k]] && b.orders[mv[k]].movedBy !== me) msgs.push(title(k, a.orders[k]) + ' déplacée en ' + mv[k] + ' par le manager');
     // a takeaway created offline whose number another tablet took meanwhile: it got the next free number
     const renum: Record<string, string> = {};
     for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.renumFrom && o.w === me && Date.now() - (o.renumAt || 0) < 120000) renum[o.renumFrom] = t; }
@@ -112,9 +115,10 @@ function TabletApp({ me }: { me: string }) {
   const view: TabletScreen = (screen.k === 'order' || screen.k === 'bill') && !st.orders[screen.tid] ? { k: 'plan' } : screen;
   return (
     <div className="tab-app">
-      {view.k === 'plan' && <Plan {...common} />}
+      {view.k === 'plan' && <Plan {...common} seat={view.seat} />}
+      {view.k === 'resa' && <ResaScreen {...common} />}
       {view.k === 'order' && <OrderScreen {...common} tid={view.tid} />}
-      {view.k === 'bill' && <BillView {...common} tid={view.tid} />}
+      {view.k === 'bill' && <BillView {...common} tid={view.tid} parts={view.parts} />}
       {view.k === 'profile' && <Profile {...common} />}
     </div>
   );

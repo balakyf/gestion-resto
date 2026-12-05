@@ -9,8 +9,9 @@ import { orderTitle } from '../../lib/refs';
 import { Btn } from '../../ui/ui';
 import { askBill } from './actions';
 import type { TabletScreen } from './Tablet';
+import { partsOf } from './Split';
 
-export function BillView({ tid, go }: { me: string; tid: string; go: (s: TabletScreen) => void }) {
+export function BillView({ tid, go, parts }: { me: string; tid: string; parts?: number; go: (s: TabletScreen) => void }) {
   const st = useAppState(), refs = useRefs(), now = useNow(30000), store = getStore();
   const o = st.orders[tid];
   const p = refs.person(o.w), title = orderTitle(tid, o);
@@ -54,6 +55,12 @@ export function BillView({ tid, go }: { me: string; tid: string; go: (s: TabletS
             {o.discount && <div className="bv-line"><span className="bv-q" /><span className="grow"><span>Remise {o.discount.label}</span>{o.discount.reason && <small className="faint">{o.discount.reason}</small>}</span><span className="tnum">−{fmt(o.discount.amount)}</span></div>}
           </div>
           <div className="bv-total"><span>Total à payer</span><b className="tnum">{fmt(billTotal(o))} FCFA</b></div>
+          {parts && parts > 1 && (
+            <div className="bv-parts">
+              <span className="muted">Partagé en {parts} parts égales</span>
+              {partsOf(billTotal(o), parts).map((p, i) => <div key={i} className="kv"><span>Part {i + 1}</span><b className="tnum">{fmt(p)} F</b></div>)}
+            </div>
+          )}
           <p className="faint bv-foot">Paiement en espèces · Merci de votre visite</p>
         </article>
       </div>

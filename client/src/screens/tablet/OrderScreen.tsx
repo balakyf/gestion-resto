@@ -11,9 +11,10 @@ import { Btn, Icon, cx } from '../../ui/ui';
 import { addLine, bumpLine, makeLine, markServed, sendDrafts } from './actions';
 import { alertForMe, type TabletScreen } from './Tablet';
 import { BillSheet, CancelSheet, GuestsSheet, LineSheet, OptionsSheet } from './Sheets';
+import { SplitSheet } from './Split';
 
 type Props = { me: string; tid: string; go: (s: TabletScreen) => void };
-type Sheet = { k: 'options'; id: string } | { k: 'line'; uid: string } | { k: 'guests' } | { k: 'cancel'; uid: string } | { k: 'bill' } | null;
+type Sheet = { k: 'options'; id: string } | { k: 'line'; uid: string } | { k: 'guests' } | { k: 'cancel'; uid: string } | { k: 'bill' } | { k: 'split' } | null;
 
 const STATUS: Record<string, [string, string]> = {
   sent: ['Envoyé', 'dashed'], prep: ['En préparation', ''], ready: ['Prêt', 'ok'], served: ['Servi', 'plain'],
@@ -98,6 +99,7 @@ export function OrderScreen({ me, tid, go }: Props) {
         <div className="ord-title"><h1>{title}</h1><span className="muted ellipsis">{meta}</span></div>
         {!o.kind && <button type="button" className="guests-btn" onClick={() => setSheet({ k: 'guests' })}><Icon name="group" size={20} />{plural(o.g, 'couvert', 'couverts')}</button>}
         <div className="grow" />
+        <Btn variant="outline" icon="call_split" className="split-btn" onClick={() => setSheet({ k: 'split' })}>Séparer</Btn>
         <Btn variant="outline" icon="receipt_long" className="bill-btn" onClick={() => setSheet({ k: 'bill' })}>Addition</Btn>
       </header>
 
@@ -169,6 +171,7 @@ export function OrderScreen({ me, tid, go }: Props) {
       {sheet?.k === 'line' && <LineSheet tid={tid} uid={sheet.uid} onClose={() => setSheet(null)} />}
       {sheet?.k === 'guests' && <GuestsSheet tid={tid} mode="edit" me={me} onClose={() => setSheet(null)} onPicked={() => setSheet(null)} />}
       {sheet?.k === 'cancel' && <CancelSheet tid={tid} uid={sheet.uid} onClose={() => setSheet(null)} />}
+      {sheet?.k === 'split' && <SplitSheet tid={tid} me={me} go={go} onClose={() => setSheet(null)} />}
       {sheet?.k === 'bill' && <BillSheet tid={tid} onClose={() => setSheet(null)} onPrinted={() => { setSheet(null); go({ k: 'plan' }); }} onShow={() => { setSheet(null); go({ k: 'bill', tid }); }} />}
     </div>
   );

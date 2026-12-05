@@ -88,7 +88,7 @@ export function refsOf(s: State): Refs {
   const refs: Refs = {
     cats, items, allItems, byId, destOf: id => destByCat[id] || 'cuisine', zones: fl.zones, tables: fl.tables, team, waiters,
     person: id => (id ? team.find(p => p.id === id) || null : null),
-    zoneOfTable: tid => { const t = fl.tables.find(x => x.id === tid); const z = t && fl.zones.find(z => z.id === t.zone); return z ? z.name : ''; },
+    zoneOfTable: tid => { const t = fl.tables.find(x => x.id === tid) || fl.tables.find(x => x.id === tid.replace(/-[B-Z]$/, '')); const z = t && fl.zones.find(z => z.id === t.zone); return z ? z.name : ''; },
   };
   memo = { carte: s.carte, floorJ, staffJ, refs };
   return refs;

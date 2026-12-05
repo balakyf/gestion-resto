@@ -315,6 +315,29 @@ describe('stock', () => {
       expect((await art(pils65)).qty.bar).toBe(27);
     });
 
+    it('a line split between two bills leaves the stock once, whether it was ready before or after', async () => {
+      await edit(bar, 'E1', o => { o.lines[1].status = 'ready'; });
+      expect((await art(pils65)).qty.bar).toBe(27);
+      const s = await state(app, waiter);
+      const e1 = JSON.parse(JSON.stringify(s.data.orders.E1));
+      const [p1, b1] = [e1.lines[0], e1.lines[1]];
+      p1.qty = 1; b1.qty = 2;
+      const nb = order([{ ...p1, uid: 'p1~x' }, { ...b1, uid: 'b1~x', qty: 1 }]);
+      const r = await post(app, waiter, cs({ 'order:E1': e1, 'order:E1-B': nb }, { 'order:E1': s.revs['order:E1'], 'order:E1-B': null }));
+      expect(r.statusCode, r.body).toBe(200);
+      expect((await art(pils65)).qty.bar).toBe(27);
+      await edit(kitchen, 'E1-B', o => { o.lines[0].status = 'ready'; });
+      await edit(kitchen, 'E1', o => { o.lines[0].status = 'ready'; });
+      expect((await art(poulet)).qty.cui).toBe(8);
+      // paying the new bill takes nothing more
+      expect((await post(app, cashier, cs({ shift: { closed: false, float: 0 } }, { shift: null }))).statusCode).toBe(200);
+      const s2 = await state(app, cashier);
+      const pay = await post(app, cashier, cs({ 'paid:B': { id: 'B', src: 'E1-B', w: 'kossi', recv: 100000, doc: 'ticket', lines: [] } }, { 'paid:B': null, 'order:E1-B': s2.revs['order:E1-B'] }, { del: ['order:E1-B'] }));
+      expect(pay.statusCode, pay.body).toBe(200);
+      expect((await art(pils65)).qty.bar).toBe(27);
+      expect((await art(poulet)).qty.cui).toBe(8);
+    });
+
     it('a glass of spirit takes centilitres from the bottle', async () => {
       const jw = await mkArt({ name: 'Johnnie Walker 70 cl', cat: 'spiritueux', cost: 28000, use: { unit: 'cl', n: 70 }, init: { bar: 2 } });
       await setRecipes({ pils: { base: [[jw, 4]] } });
