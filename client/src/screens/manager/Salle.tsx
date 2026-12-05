@@ -205,7 +205,7 @@ function TableSheet({ id, zone, onClose }: { id: string | null; zone?: string; o
       else f.tables.push({ id: name, zone: zz, seats: n, shape });
     }, (id ? 'Table modifiée · ' : 'Table ajoutée · ') + name + ' · ' + n + ' places');
     lastZone = z;
-    toast('Table ' + name + (id ? ' mise à jour' : ' ajoutée en ' + zn.name) + ' · tablettes à jour');
+    toast('Table ' + name + (id ? ' mise à jour' : ' ajoutée') + ' · tablettes à jour');
     onClose();
   };
   const remove = () => {
