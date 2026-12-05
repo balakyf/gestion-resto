@@ -127,7 +127,21 @@ describe('cashier', () => {
   it('prints the restaurant, the ticket number and the VAT', () => {
     const r = receipt({ src: 'E1', w: null, lines: [{ name: 'Pils', qty: 2, detail: '', unit: 1000 }], discount: null, total: 2000, recv: 5000, change: 3000, ticket: 7, doc: 'invoice', invName: 'Société L', status: 'paid' },
       { name: 'Au Village', nif: 'NIF-1' }, 'Kossi A.', 'Akossiwa M.');
-    expect(r).toMatchObject({ name: 'AU VILLAGE', doc: 'FACTURE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', client: 'Client : Société L', change: fmt(3000) });
+    expect(r).toMatchObject({ name: 'AU VILLAGE', doc: 'FACTURE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', client: 'Client : Société L' });
+    expect(r.pay).toEqual([['Espèces reçues', fmt(5000)], ['Monnaie rendue', fmt(3000)]]);
+  });
+  it('says how a ticket was paid: mobile money with its reference, card, or the tab it went on', async () => {
+    const { payRows } = await import('./print');
+    expect(payRows({ method: 'momo', op: 'Mixx by Yas', ref: 'TX1', total: 2000 })).toEqual([['Payé par mobile money · Mixx by Yas', fmt(2000)], ['Réf. transaction', 'TX1']]);
+    expect(payRows({ method: 'card', total: 2000 })).toEqual([['Payé par carte', fmt(2000)]]);
+    expect(payRows({ method: 'tab', onTab: { id: 'client:x', name: 'M. Lawson', kind: 'client' }, total: 2000 })).toEqual([['Sur l’ardoise de', 'M. Lawson']]);
+  });
+  it('the drawer only counts cash; mobile money, card and tabs are kept apart', async () => {
+    const { tillSums } = await import('../screens/cashier/bills');
+    const p = (method: any, total: number, status: any = 'paid') => ({ id: 'x', src: 'E1', zone: '', w: null, g: 1, at: 1, mode: 'print', outdated: 0, status, discount: null, lines: [], total, method });
+    const s = tillSums([p(undefined, 1000), p('cash', 500), p('momo', 2000), p('card', 3000), p('tab', 4000), p('cash', 9999, 'cancelled')],
+      [{ id: 't', tab: 'client:x', name: '', amount: 700, method: 'cash', ref: '' }, { id: 'u', tab: 'client:x', name: '', amount: 300, method: 'momo', ref: 'r' }]);
+    expect(s).toEqual({ cash: 1500, momo: 2000, card: 3000, tab: 4000, tabCash: 700, tabMomo: 300, tabCard: 0 });
   });
 });
 

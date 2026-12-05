@@ -7,13 +7,15 @@ import { fmt, hm, money, plural } from '../../lib/format';
 import { billLabel, subTotal, type Receipt } from '../../lib/print';
 import type { Shift } from '../../lib/types';
 import { Btn, Chip, ErrorLine, Field, Icon, PasswordInput, Sheet, TextInput, cx } from '../../ui/ui';
-import { DENOMS, billOf, totalOf, type Bill } from './bills';
+import { DENOMS, billOf, totalOf, type Bill, type TillSums } from './bills';
 import { useRefs } from '../../lib/hooks';
 
 export function ReceiptSheet({ b, r, reprint, waiter, onClose }: { b: Bill; r: Receipt; reprint: boolean; waiter: string; onClose: () => void }) {
   const title = reprint ? 'Ticket réimprimé' : b.ticket ? 'Encaissé · ticket imprimé' : 'Encaissement en cours…';
   const to = waiter ? 'à ' + waiter : 'au client';
   const hint = reprint ? 'Copie du ticket n° ' + b.ticket
+    : b.method === 'tab' ? 'Mis sur l’ardoise de ' + (b.onTab?.name || '') + ' · faites signer le ticket et rangez-le'
+    : b.method === 'momo' || b.method === 'card' ? 'Payé par ' + (b.method === 'momo' ? 'mobile money' : 'carte') + ' · remettez le ticket ' + to
     : b.change ? 'Remettez le ticket et ' + fmt(b.change) + ' F de monnaie ' + to : 'Remettez le ticket ' + to + ' · aucune monnaie à rendre';
   return (
     <Sheet title={billLabel(b.src)} sub={b.ticket ? (b.doc === 'invoice' ? 'Facture' : 'Ticket') + ' n° ' + b.ticket : 'Numéro attribué à l’envoi'} onClose={onClose} width="wide" className="cash-receipt-sheet">
@@ -33,8 +35,7 @@ export function ReceiptSheet({ b, r, reprint, waiter, onClose }: { b: Bill; r: R
           <div className="r b big"><span>TOTAL TTC</span><span>{r.total}</span></div>
           <div className="r"><span>Total HT</span><span>{r.ht}</span></div>
           <div className="r"><span>TVA 18 %</span><span>{r.vat}</span></div>
-          <div className="r"><span>Espèces reçues</span><span>{r.recv}</span></div>
-          <div className="r"><span>Monnaie rendue</span><span>{r.change}</span></div>
+          {r.pay.map(([a, v], i) => <div key={i} className="r"><span>{a}</span><span>{v}</span></div>)}
           <hr />
           <div className="c">{r.footer}</div>
         </div>
@@ -173,8 +174,8 @@ export function OpenSheet({ onClose, onOpened }: { onClose: () => void; onOpened
   );
 }
 
-export function CloseSheet({ shift, expected, cashIn, movesIn, movesOut, pending, onClose, onClosed, onZ }: {
-  shift: Shift; expected: number; cashIn: number; movesIn: number; movesOut: number; pending: Bill[]; onClose: () => void; onClosed: (counted: number, exp: number) => void; onZ: (z: Shift) => void;
+export function CloseSheet({ shift, expected, sums, movesIn, movesOut, pending, onClose, onClosed, onZ }: {
+  shift: Shift; expected: number; sums: TillSums; movesIn: number; movesOut: number; pending: Bill[]; onClose: () => void; onClosed: (counted: number, exp: number) => void; onZ: (z: Shift) => void;
 }) {
   const store = getStore();
   const [counts, setCounts] = useState<number[]>(() => DENOMS.map(() => 0));
@@ -216,7 +217,8 @@ export function CloseSheet({ shift, expected, cashIn, movesIn, movesOut, pending
         </div>
         <div className="cash-count-sum">
           <div className="kv"><span>Fond de caisse</span><span className="tnum">{money(shift.float)}</span></div>
-          <div className="kv"><span>Encaissements espèces</span><span className="tnum">{money(cashIn)}</span></div>
+          <div className="kv"><span>Encaissements espèces</span><span className="tnum">{money(sums.cash)}</span></div>
+          {sums.tabCash > 0 && <div className="kv"><span>Ardoises réglées en espèces</span><span className="tnum">{money(sums.tabCash)}</span></div>}
           {movesIn > 0 && <div className="kv"><span>Apports</span><span className="tnum">+{money(movesIn)}</span></div>}
           {movesOut > 0 && <div className="kv"><span>Retraits</span><span className="tnum">−{money(movesOut)}</span></div>}
           <div className="kv b"><span>Attendu</span><span className="tnum">{money(expected)}</span></div>
@@ -225,6 +227,14 @@ export function CloseSheet({ shift, expected, cashIn, movesIn, movesOut, pending
             <div className="kv"><span>Écart</span><b className="tnum">{(gap > 0 ? '+' : gap < 0 ? '−' : '') + money(Math.abs(gap))}</b></div>
             <span>{gap === 0 ? 'La caisse est juste.' : 'L’écart sera signalé au manager avec le rapport.'}</span>
           </div>
+          {(sums.momo + sums.card + sums.tab + sums.tabMomo + sums.tabCard) > 0 && (
+            <div className="cash-out-drawer">
+              <span className="faint">Hors tiroir</span>
+              {sums.momo + sums.tabMomo > 0 && <div className="kv"><span>Mobile money</span><span className="tnum">{money(sums.momo + sums.tabMomo)}</span></div>}
+              {sums.card + sums.tabCard > 0 && <div className="kv"><span>Carte</span><span className="tnum">{money(sums.card + sums.tabCard)}</span></div>}
+              {sums.tab > 0 && <div className="kv"><span>Mis sur ardoise</span><span className="tnum">{money(sums.tab)}</span></div>}
+            </div>
+          )}
           {pending.length > 0 && (
             <div className="cash-warn"><Icon name="person_alert" />{plural(pending.length, 'addition est', 'additions sont')} encore chez les serveurs ({money(pendT)}). Elles restent à leur nom.</div>
           )}

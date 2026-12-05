@@ -5,6 +5,7 @@ import type { Client } from '../db.js';
 import { deductLines, stockChanged } from '../stock.js';
 import { orderRef } from './order.js';
 import { tillSums } from '../cash.js';
+import { PAY_METHODS, addTabEntry, cleanRef, lockTab, tabOwner, tabsChanged } from '../tabs.js';
 
 type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; variant?: unknown; unit: number; status?: string };
 
@@ -25,7 +26,7 @@ async function shiftRow(c: Client, id?: number) {
 export const shiftValue = (s: any) => s && ({
   id: s.id, openedAt: new Date(s.opened_at).getTime(), openedBy: s.opened_by, float: s.float, closed: !!s.closed_at,
   ...(s.closed_at ? { closedAt: new Date(s.closed_at).getTime(), closedBy: s.closed_by, counted: s.counted_total, countedDetail: s.counted, expected: s.expected, gap: s.gap,
-    ...(s.cash_sales != null ? { cashSales: s.cash_sales, movesIn: s.moves_in, movesOut: s.moves_out } : {}) } : {}),
+    ...(s.cash_sales != null ? { cashSales: s.cash_sales, movesIn: s.moves_in, movesOut: s.moves_out, tabCash: s.tab_cash ?? 0 } : {}) } : {}),
 });
 export const shiftRev = (s: any) => s.id * 1000 + s.rev;
 
@@ -53,8 +54,8 @@ export const shiftRule: Rule = {
       return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
     }
     const id = before!.value.id, counted = Math.round(Number(v.counted)), t = await tillSums(c, id), expected = t.expected;
-    const r = await c.query(`UPDATE shifts SET closed_at = now(), closed_by = $2, counted = $3, counted_total = $4, expected = $5, gap = $6, cash_sales = $7, moves_in = $8, moves_out = $9, rev = rev + 1 WHERE id = $1 RETURNING *`,
-      [id, ctx.user.short, JSON.stringify(v.countedDetail ?? null), counted, expected, counted - expected, t.cashSales, t.movesIn, t.movesOut]);
+    const r = await c.query(`UPDATE shifts SET closed_at = now(), closed_by = $2, counted = $3, counted_total = $4, expected = $5, gap = $6, cash_sales = $7, moves_in = $8, moves_out = $9, tab_cash = $10, rev = rev + 1 WHERE id = $1 RETURNING *`,
+      [id, ctx.user.short, JSON.stringify(v.countedDetail ?? null), counted, expected, counted - expected, t.cashSales, t.movesIn, t.movesOut, t.tabCash]);
     ctx.assigned.shift = shiftValue(r.rows[0]);
     return { value: shiftValue(r.rows[0]), rev: shiftRev(r.rows[0]) };
   },
@@ -76,10 +77,10 @@ export const paidRule: Rule = {
       const { status, cancelReason } = after;
       if (status !== 'cancelled' || before.value.status === 'cancelled') throw new HttpError(403, 'Un ticket encaissé ne se modifie pas, il s’annule');
       if (!String(cancelReason || '').trim()) throw new HttpError(400, 'Indiquez le motif de l’annulation');
+      if (before.value.method === 'tab' && before.value.onTab?.id) await lockTab(ctx.c, before.value.onTab.id);
       return { ...before.value, status: 'cancelled', cancelReason: String(cancelReason).trim(), cancelledBy: mgr.short, cancelledAt: Date.now() };
     }
     if (!has(ctx.user, 'caisse', 'admin')) throw new HttpError(403, 'Seule la caisse peut encaisser');
-    if (after.onTab) throw new HttpError(400, 'Les ardoises ne sont pas encore disponibles');
     const twice = Object.keys(ctx.cs.set).filter(k => k.startsWith('paid:') && !ctx.current[k] && (ctx.cs.set[k] as any)?.src === after.src);
     if (twice.length > 1) throw new HttpError(400, 'Une addition ne s’encaisse qu’une fois');
     const shiftId = await currentShiftId(ctx.c, true);
@@ -88,24 +89,47 @@ export const paidRule: Rule = {
     const order = ctx.current[okey];
     if (!order || !ctx.next[okey]?.deleted) throw new HttpError(400, 'La commande de cette addition est introuvable');
     const { lines, total } = billOf(order.value);
+    // how it was paid: cash (with change), mobile money or card (the exact amount, with the transaction's reference),
+    // or on a client's or staff member's tab (nothing received now)
+    const method = after.method === undefined ? (after.onTab ? 'tab' : 'cash') : after.method;
+    if (method !== 'tab' && !(PAY_METHODS as readonly string[]).includes(method)) throw new HttpError(400, 'Mode de paiement invalide');
+    const client = typeof after.client === 'string' && after.client.trim() ? after.client.trim().slice(0, 80) : null;
+    const base = { ...after, id: key.slice(5), lines, discount: order.value.discount || null, total, shiftId, cashier: ctx.user.short, status: 'paid', method, ...(client ? { client } : { client: undefined }) };
+    if (method === 'tab') {
+      const tab = String((after.onTab && typeof after.onTab === 'object' ? after.onTab.id : after.onTab) || '');
+      await lockTab(ctx.c, tab);
+      const owner = await tabOwner(ctx.c, tab);
+      if (!owner) throw new HttpError(400, 'Ardoise introuvable : choisissez un client ou un membre du personnel');
+      if (!total) throw new HttpError(400, 'Rien à mettre sur l’ardoise');
+      return { ...base, onTab: owner, ...(owner.kind === 'client' && !client ? { client: owner.id.slice(7) } : {}), recv: 0, change: 0, ref: '', op: '' };
+    }
+    if (method !== 'cash') {
+      const { ref, op } = cleanRef(method, after.ref, after.op);
+      return { ...base, onTab: undefined, recv: total, change: 0, ref, op };
+    }
     const recv = Math.round(Number(after.recv) || 0);
     if (recv < total) throw new HttpError(400, 'Montant reçu insuffisant');
-    return { ...after, id: key.slice(5), lines, discount: order.value.discount || null, recv, total, change: recv - total, shiftId, cashier: ctx.user.short, status: 'paid' };
+    return { ...base, onTab: undefined, recv, change: recv - total, ref: '', op: '' };
   },
   async save(ctx, key, v, before) {
     const id = key.slice(5);
     if (before) {
       await ctx.c.query(`UPDATE payments SET status = 'cancelled', record = $2, rev = rev + 1 WHERE id = $1`, [id, v]);
+      // a ticket that was on a tab comes off it
+      if (v.method === 'tab' && v.onTab?.id) await addTabEntry(ctx.c, { tab: v.onTab.id, kind: 'cancel', amount: v.total, paymentId: id, who: ctx.user.short, staffId: ctx.user.id, note: 'Ticket n° ' + v.ticket + ' annulé' });
+      if (v.method === 'tab') ctx.after.push(tabsChanged);
       return { value: v, rev: before.rev + 1 };
     }
     const t = await ctx.c.query(`SELECT nextval('ticket_seq')::int AS n, (extract(epoch from now())*1000)::bigint AS now`);
     const value = { ...v, ticket: t.rows[0].n, paidAt: Number(t.rows[0].now) };
     await ctx.c.query('INSERT INTO payments(id, ticket_no, shift_id, total, cash, status, record, cashier) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [id, value.ticket, v.shiftId, v.total, v.total, 'paid', value, v.cashier]);
+      [id, value.ticket, v.shiftId, v.total, v.method === 'cash' ? v.total : 0, 'paid', value, v.cashier]);
+    if (v.method === 'tab') await addTabEntry(ctx.c, { tab: v.onTab.id, kind: 'charge', amount: v.total, paymentId: id, shiftId: v.shiftId, method: 'tab', who: ctx.user.short, staffId: ctx.user.id, note: 'Ticket n° ' + value.ticket });
+    if (v.method === 'tab') ctx.after.push(tabsChanged);
     // whatever the kitchen or the bar did not mark ready leaves their stock now, as sold
     const order = ctx.current['order:' + String(v.src || '')]?.value;
     if (order && await deductLines(ctx.c, order.lines || [], ctx.user, 'Ticket ' + value.ticket + ' · ' + orderRef(String(v.src), order))) ctx.after.push(stockChanged);
-    ctx.assigned[key] = { ticket: value.ticket, paidAt: value.paidAt, total: v.total, change: v.change, cashier: v.cashier, lines: v.lines, discount: v.discount };
+    ctx.assigned[key] = { ticket: value.ticket, paidAt: value.paidAt, total: v.total, recv: v.recv, change: v.change, cashier: v.cashier, lines: v.lines, discount: v.discount, method: v.method, ...(v.onTab ? { onTab: v.onTab } : {}) };
     return { value, rev: 1 };
   },
 };

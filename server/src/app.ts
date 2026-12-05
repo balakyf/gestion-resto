@@ -14,6 +14,7 @@ import { tabletRoutes } from './tablet.js';
 import { teamRoutes } from './team.js';
 import { supplierRoutes } from './suppliers.js';
 import { customerRoutes } from './customers.js';
+import { tabRoutes } from './tabs.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   // the menu travels as one record with its photos (about 30 KB each), hence the 20 MB limit
@@ -35,6 +36,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   teamRoutes(app);
   supplierRoutes(app);
   customerRoutes(app);
+  tabRoutes(app);
   await liveRoutes(app);
   await webRoutes(app);
   app.get('/api/health', async () => ({ ok: true }));

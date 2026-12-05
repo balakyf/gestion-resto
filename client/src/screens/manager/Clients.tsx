@@ -43,6 +43,9 @@ export function Clients() {
   const clients = st.clients || [];
   const { data } = useApi<{ stats: Record<string, Stat> }>('/api/customers/stats', ['clients']);
   const stats = data?.stats || {};
+  // what each client owes on their tab (ardoise), kept by the till
+  const tabs = useApi<{ tabs: { id: string; balance: number }[] }>('/api/tabs', ['tabs']).data;
+  const owed = useMemo(() => new Map((tabs?.tabs || []).map(t => [t.id, t.balance])), [tabs]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<{ id: string | null } | null>(null);
   const nq = normalize(q.trim());
@@ -62,7 +65,7 @@ export function Clients() {
           <div className="stk-tools">
             <div className="stk-search"><Icon name="search" /><TextInput size="sm" value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un nom, un numéro, une étiquette" /></div>
           </div>
-          <div className="stk-row th cl"><span>Client</span><span>Téléphone</span><span className="num">Visites</span><span className="num">Dépensé</span><span>Dernière visite</span></div>
+          <div className="stk-row th cl"><span>Client</span><span>Téléphone</span><span className="num">Visites</span><span className="num">Dépensé</span><span>Dernière visite</span><span className="num">Ardoise</span></div>
           {list.map(c => (
             <button key={c.id} type="button" className="stk-row cl" onClick={() => setOpen({ id: c.id })}>
               <span className="stk-name"><b className="ellipsis">{c.name}</b><span className="faint small ellipsis">{[...c.tags, c.birthday && 'Anniversaire ' + dateFr(new Date(2000, Number(c.birthday.slice(0, 2)) - 1, Number(c.birthday.slice(3))), { day: 'numeric', month: 'long' })].filter(Boolean).join(' · ') || ' '}</span></span>
@@ -70,6 +73,7 @@ export function Clients() {
               <span className="num tnum">{stats[c.id]?.visits || 0}</span>
               <span className="num tnum">{money(stats[c.id]?.spent || 0)}</span>
               <span className="muted">{lastText(c)}</span>
+              <span className={cx('num tnum', (owed.get('client:' + c.id) || 0) > 0 ? 'owed' : 'faint')}>{(owed.get('client:' + c.id) || 0) > 0 ? money(owed.get('client:' + c.id)!) : '—'}</span>
             </button>
           ))}
           {!clients.length && <Empty icon="groups" title="Aucun client pour l’instant" action={<Btn variant="primary" size="md" icon="person_add" onClick={() => setOpen({ id: null })}>Ajouter un client</Btn>}>Ajoutez vos habitués avec leur numéro. Quand la caisse rattache une addition à un client, ses visites et ses dépenses se comptent ici.</Empty>}

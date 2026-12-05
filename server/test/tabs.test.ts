@@ -1,0 +1,105 @@
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { pool } from '../src/db.js';
+import { resetDb, appForTest, mkStaff, login, cs, post, state, line, order, ALL_ACCESS, ALL_PERMS } from './helpers.js';
+
+let n = 0;
+describe('mobile money, card and ardoises', () => {
+  let app: FastifyInstance, cashier: string, manager: string;
+  const openShift = async (float = 20000) => post(app, cashier, cs({ shift: { closed: false, float } }, { shift: (await state(app, cashier)).revs.shift ?? null }));
+  /** sends table `tid` with one 7 500 F chicken and pays it */
+  const pay = async (extra: Record<string, unknown>, tid = 'E1') => {
+    await post(app, manager, cs({ ['order:' + tid]: order([line({ qty: 1, unit: 7500 })], { bill: { mode: 'print', at: 1 } }) }, { ['order:' + tid]: null }));
+    const b = { id: tid + '-p' + (++n), src: tid, w: 'kossi', status: 'paid', recv: 0, doc: 'ticket', lines: [], ...extra };
+    const rev = (await state(app, cashier)).revs['order:' + tid];
+    const r = await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, ['order:' + tid]: rev }, { del: ['order:' + tid] }));
+    return { r, b };
+  };
+  const settle = (o: Record<string, unknown>) => { const id = 'tp' + (++n); return post(app, cashier, cs({ ['tabpay:' + id]: { method: 'cash', ...o } }, { ['tabpay:' + id]: null })).then(r => ({ r, id })); };
+  const tabs = async () => (await app.inject({ method: 'GET', url: '/api/tabs', headers: { cookie: cashier } })).json().tabs;
+  const close = async (counted: number) => {
+    const s = await state(app, cashier);
+    return post(app, cashier, cs({ shift: { ...s.data.shift, closed: true, counted } }, { shift: s.revs.shift }));
+  };
+
+  beforeEach(async () => {
+    await resetDb();
+    app = await appForTest();
+    await mkStaff('kossi', ['tablette']);
+    await mkStaff('akossiwa', ['caisse'], ['tiroir']);
+    await mkStaff('selom', ALL_ACCESS, ALL_PERMS);
+    cashier = await login(app, 'akossiwa'); manager = await login(app, 'selom');
+    await pool.query(`INSERT INTO entities(key, value, rev) VALUES ('client:lawson', '{"id":"lawson","name":"M. Lawson"}', 1)`);
+    await openShift(20000);
+  });
+  afterAll(async () => { await pool.end(); });
+
+  it('mobile money needs a reference, takes the exact amount and is not cash in the drawer', async () => {
+    expect((await pay({ method: 'momo' })).r.json().error).toBe('Indiquez la référence de la transaction mobile money');
+    const { r, b } = await pay({ method: 'momo', ref: ' TX-88421 ', op: 'Mixx by Yas', recv: 999999 });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().assigned['paid:' + b.id]).toMatchObject({ method: 'momo', recv: 7500, change: 0 });
+    const s = await state(app, cashier);
+    expect(s.data.paid[0]).toMatchObject({ method: 'momo', ref: 'TX-88421', op: 'Mixx by Yas', total: 7500 });
+    const c = await pay({ method: 'card', client: 'lawson' }, 'E2');
+    expect((await pool.query(`SELECT record->>'client' AS c FROM payments WHERE id = $1`, [c.b.id])).rows[0].c).toBe('lawson');
+    expect((await close(20000)).json().assigned.shift).toMatchObject({ expected: 20000, cashSales: 0, gap: 0 });
+  });
+
+  it('a card payment can go without a reference', async () => {
+    const { r } = await pay({ method: 'card' });
+    expect(r.statusCode).toBe(200);
+    expect((await pay({ method: 'cheque' }, 'E2')).r.json().error).toBe('Mode de paiement invalide');
+  });
+
+  it('a bill on a client’s tab is a sale with nothing received; the client is kept on the ticket', async () => {
+    const { r, b } = await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().assigned['paid:' + b.id]).toMatchObject({ method: 'tab', onTab: { id: 'client:lawson', name: 'M. Lawson', kind: 'client' }, recv: 0, change: 0 });
+    const row = (await pool.query('SELECT cash, total, record FROM payments')).rows[0];
+    expect(row).toMatchObject({ cash: 0, total: 7500 });
+    expect(row.record.client).toBe('lawson');
+    expect(await tabs()).toEqual([expect.objectContaining({ id: 'client:lawson', balance: 7500 })]);
+  });
+
+  it('a staff tab needs an active account', async () => {
+    expect((await pay({ method: 'tab', onTab: { id: 'staff:kossi' } })).r.statusCode).toBe(200);
+    await pool.query(`UPDATE staff SET status = 'suspended' WHERE id = 'kossi'`);
+    expect((await pay({ method: 'tab', onTab: { id: 'staff:kossi' } }, 'E2')).r.statusCode).toBe(400);
+  });
+
+  it('a tab is settled in part or in full, never beyond what is owed; cash settlements count in the drawer', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    const over = await settle({ tab: 'client:lawson', amount: 8000 });
+    expect(over.r.json().error).toBe('L’ardoise de M. Lawson n’est que de 7 500 F');
+    const part = await settle({ tab: 'client:lawson', amount: 5000 });
+    expect(part.r.statusCode).toBe(200);
+    expect(part.r.json().assigned['tabpay:' + part.id]).toMatchObject({ amount: 5000, method: 'cash', balance: 2500, name: 'M. Lawson' });
+    expect((await settle({ tab: 'client:lawson', amount: 2500, method: 'momo' })).r.json().error).toBe('Indiquez la référence de la transaction mobile money');
+    expect((await settle({ tab: 'client:lawson', amount: 2500, method: 'momo', ref: 'TX1' })).r.statusCode).toBe(200);
+    expect((await settle({ tab: 'client:lawson', amount: 1 })).r.json().error).toBe('L’ardoise de M. Lawson est déjà soldée');
+    const s = await state(app, cashier);
+    expect(s.data.tabpays.map((t: any) => [t.amount, t.method])).toEqual([[5000, 'cash'], [2500, 'momo']]);
+    expect((await close(25000)).json().assigned.shift).toMatchObject({ expected: 25000, tabCash: 5000, gap: 0 });
+    const d = (await app.inject({ method: 'GET', url: '/api/tabs/client:lawson', headers: { cookie: cashier } })).json();
+    expect(d.balance).toBe(0);
+    expect(d.entries.map((e: any) => e.kind)).toEqual(['payment', 'payment', 'charge']);
+  });
+
+  it('settling a tab needs an open till; a waiter cannot see tabs', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    await close(20000);
+    expect((await settle({ tab: 'client:lawson', amount: 1000 })).r.json().error).toBe('Ouvrez la caisse avant d’encaisser');
+    const waiter = await login(app, 'kossi');
+    expect((await app.inject({ method: 'GET', url: '/api/tabs', headers: { cookie: waiter } })).statusCode).toBe(403);
+  });
+
+  it('cancelling a ticket that was on a tab takes it off the tab', async () => {
+    const { b } = await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    const s = await state(app, cashier);
+    const key = 'paid:' + b.id;
+    const r = await post(app, manager, cs({ [key]: { ...s.data.paid[0], status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: s.revs[key] }));
+    expect(r.statusCode).toBe(200);
+    expect((await tabs())[0].balance).toBe(0);
+  });
+});

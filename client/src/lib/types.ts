@@ -136,7 +136,23 @@ export interface Paid {
   cancelReason?: string;
   cancelledBy?: string;
   cancelledAt?: number;
+  /** how it was paid; absent on tickets from before mobile money and card (cash) */
+  method?: PayMethod | 'tab';
+  /** mobile money transaction id or card receipt number */
+  ref?: string;
+  /** mobile money operator */
+  op?: string;
+  /** the client's or staff member's tab the bill went on */
+  onTab?: TabOwner;
+  /** the client of the directory this ticket is for */
+  client?: string;
 }
+
+export type PayMethod = 'cash' | 'momo' | 'card';
+/** a tab (ardoise): 'client:<id>' or 'staff:<id>' */
+export interface TabOwner { id: string; name: string; kind: 'client' | 'staff' }
+/** a debt settled at the till */
+export interface TabPay { id: string; tab: string; name: string; amount: number; method: PayMethod; ref: string; op?: string; who?: string; at?: number; shiftId?: number; balance?: number }
 
 /** cash taken out of the drawer or put in while the till is open */
 export interface CashMove {
@@ -173,6 +189,7 @@ export interface Shift {
   cashSales?: number;
   movesIn?: number;
   movesOut?: number;
+  tabCash?: number;
 }
 
 export interface Alert {
@@ -230,6 +247,7 @@ export interface State {
   staff: Staff[];
   paid: Paid[];
   moves: CashMove[];
+  tabpays: TabPay[];
   shift: Shift | null;
   log: LogEvent[];
   /** reservations from yesterday on, by id */
@@ -244,5 +262,5 @@ export interface Snapshot { me: User; revs: Record<string, number>; data: Partia
 
 export const emptyState = (): State => ({
   orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] },
-  settings: {}, staff: [], paid: [], moves: [], shift: null, log: [], resa: {}, clients: [],
+  settings: {}, staff: [], paid: [], moves: [], tabpays: [], shift: null, log: [], resa: {}, clients: [],
 });

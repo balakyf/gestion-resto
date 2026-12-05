@@ -4,6 +4,7 @@ import websocket from '@fastify/websocket';
 import { COOKIE, userFromToken, forViewer, type User, type StaffRecord } from './auth.js';
 import { onApplied, type Applied } from './changes.js';
 import { onStockChange } from './stock.js';
+import { onTabsChange } from './tabs.js';
 
 type Conn = { user: User; alive: boolean; token: string };
 const sockets = new Map<WebSocket, Conn>();
@@ -37,6 +38,7 @@ onApplied((a: Applied) => {
 
 // stock screens reload what they show; other screens ignore the message
 onStockChange(() => broadcast({ type: 'stock' }));
+onTabsChange(() => broadcast({ type: 'tabs' }));
 
 export async function liveRoutes(app: FastifyInstance): Promise<void> {
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });

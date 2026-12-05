@@ -75,6 +75,11 @@
 /* payment */
 .cash-pay { min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; border-left: 1px solid var(--line); background: var(--surface); overflow-y: auto; }
 .cash-methods { display: flex; gap: 6px; }
+.cash-methods > button { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--surface); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; cursor: pointer; }
+.cash-methods > button:hover { border-color: var(--ink); }
+.cash-methods > button.on { border-color: var(--ink); background: var(--ink); color: #FFFFFF; font-weight: 600; }
+.cash-other { display: flex; flex-direction: column; gap: 10px; }
+.cash-out-drawer { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px dashed var(--line-2); font-size: 14px; }
 .cash-methods > span { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1.5px dashed var(--line-2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; line-height: 1.2; color: var(--faint); white-space: nowrap; }
 .cash-methods > span small { font-size: 11px; }
 .cash-methods > span.on { flex-direction: row; gap: 6px; font-size: 14px; }
@@ -178,6 +183,40 @@
 .cash-move.cancelled .amt { text-decoration: line-through; color: var(--faint); }
 .cash-move .icon-btn { width: 36px; height: 36px; flex: none; }
 
+/* client of the bill (optional) */
+.cash-client { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 10px 0 12px; border-radius: 12px; border: 1.5px dashed var(--line-2); background: var(--surface); font-size: 14px; color: var(--muted); cursor: pointer; text-align: left; flex: none; }
+.cash-client:hover { border-color: var(--ink); }
+.cash-client.on { border-style: solid; border-color: var(--bill); background: var(--bill-soft); color: var(--bill-ink); font-weight: 600; }
+.cash-client .ic { font-size: 19px; }
+
+/* ardoises */
+.cash-tabs-sheet .sheet-body { gap: 14px; }
+.cash-tabs-tools { display: flex; gap: 10px; }
+.cash-tabs-tools .input { flex: 1; }
+.cash-tabs-owed { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px; border-radius: 12px; background: var(--canvas); font-size: 14px; color: var(--muted); }
+.cash-tabs-owed b { font-size: 18px; color: var(--ink); }
+.cash-tabs-list { max-height: 50vh; display: flex; flex-direction: column; border-top: 1px solid var(--line-3); }
+.cash-tab-row { display: flex; align-items: center; gap: 14px; padding: 12px 6px; border: 0; border-bottom: 1px solid var(--line-3); background: transparent; text-align: left; cursor: pointer; }
+.cash-tab-row:hover { background: var(--soft-3); }
+.cash-tab-row.on { background: var(--bill-soft); }
+.cash-tab-row .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cash-tab-row b { font-size: 15.5px; font-weight: 600; }
+.cash-tab-row .muted { font-size: 13px; }
+.cash-tab-row .amt { font-size: 16.5px; font-weight: 600; white-space: nowrap; }
+.cash-tab-row .pick { height: 40px; padding: 0 14px; border-radius: 11px; background: var(--ink); color: #FFFFFF; display: flex; align-items: center; font-size: 14px; font-weight: 600; }
+.cash-tab { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.cash-tab-hist { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.cash-tab-hist > .scroll { max-height: 48vh; display: flex; flex-direction: column; }
+.cash-tab-bal { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px; border-radius: 14px; background: var(--bill-soft); color: var(--bill-ink); }
+.cash-tab-bal b { font-size: 26px; font-weight: 700; }
+.cash-tab-entry { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line-3); }
+.cash-tab-entry .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cash-tab-entry b { font-size: 14px; font-weight: 600; }
+.cash-tab-entry .muted { font-size: 12.5px; }
+.cash-tab-entry .amt { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.cash-tab-entry:not(.charge) .amt { color: var(--ok-ink); }
+.cash-tab-pay { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--canvas); }
+
 /* laptop and tablet landscape */
 @media (max-width: 1380px) {
   .cash-me-text { display: none; }
@@ -219,7 +258,7 @@
   .cash-keys button { height: 58px; }
   .cash-receipt { grid-template-columns: 1fr; }
   .cash-count { grid-template-columns: 1fr; }
-  .cash-moves { grid-template-columns: 1fr; }
+  .cash-moves, .cash-tab { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .cash-title span, .cash-me .avatar { display: none; }
@@ -239,7 +278,7 @@
 }
 /* short screens (tablets in landscape): a tighter payment column */
 @media (max-height: 860px) and (min-width: 901px) {
-  .cash-methods { display: none; }
+  .cash-methods > button { height: 40px; font-size: 13px; }
   .cash-pay { gap: 8px; padding-top: 12px; padding-bottom: 12px; }
   .cash-recv { padding: 8px 12px; }
   .cash-recv-val { min-height: 40px; }
