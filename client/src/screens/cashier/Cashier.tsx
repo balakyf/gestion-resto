@@ -37,6 +37,7 @@ export default function Cashier() {
   const [printing, setPrinting] = useState(() => (['cuisine', 'bar'] as Dest[]).filter(d => autoPrintOn(d, 'caisse')));
   const ticketCtx = useTicketCtx();
   useAutoPrint(st, ['cuisine', 'bar'], d => printing.includes(d), ticketCtx);
+  const [clockOpen, setClockOpen] = useState(false);
 
   const bills = useMemo(() => allBills(st, refs.zoneOfTable), [st, refs]);
   const pend = bills.filter(b => b.status === 'pending');
@@ -91,7 +92,7 @@ export default function Cashier() {
 
   // a physical keyboard works too: digits, backspace, Enter to cash in
   useEffect(() => {
-    if (!cur || cur.status !== 'pending' || sheet) return;
+    if (!cur || cur.status !== 'pending' || sheet || clockOpen) return;
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -138,7 +139,7 @@ export default function Cashier() {
           <Btn variant="outline" size="md" icon="swap_vert" className="cash-shift-btn" onClick={() => setSheet({ k: 'moves' })}
             title="Retraits et apports"><span className="lbl">Retrait / apport</span></Btn>
         )}
-        <ClockInButton />
+        <ClockInButton onOpenChange={setClockOpen} />
         <Btn variant={open ? 'outline' : 'primary'} size="md" icon={open ? 'lock_clock' : 'lock_open'} className="cash-shift-btn"
           onClick={() => setSheet(open ? { k: 'close' } : { k: 'open' })}><span className="lbl">{open ? 'Clôturer la caisse' : 'Ouvrir la caisse'}</span></Btn>
         <div className="cash-me">

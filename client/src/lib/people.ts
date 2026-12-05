@@ -23,7 +23,7 @@ export function useApi<T>(url: string | null, on: LiveType[] = ['people']): { da
     return () => { live = false; };
   }, [url, n]);
   // a new address starts empty, so an old week or month never shows under a new title
-  useEffect(() => { setData(null); }, [url]);
+  useEffect(() => { setData(null); setError(''); }, [url]);
   return { data, error, reload };
 }
 
@@ -33,7 +33,7 @@ export const newRid = (): string => Date.now().toString(36) + '-' + Math.random(
  * POST with a request id: pressed again after a lost answer, with the same id, the server records it once.
  * Keep one id per form (useRid) and make a new one after a success.
  */
-export async function postApi(url: string, body: unknown, rid: string = newRid()): Promise<{ ok: true; data: any } | { ok: false; error: string }> {
+export async function postApi(url: string, body: unknown, rid: string = newRid()): Promise<{ ok: true; data: any } | { ok: false; error: string; unsure?: boolean }> {
   let status = 0, data: any = null;
   try {
     const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-request-id': rid }, body: JSON.stringify(body ?? {}) });
@@ -41,7 +41,7 @@ export async function postApi(url: string, body: unknown, rid: string = newRid()
     try { data = await r.json(); } catch { /* empty */ }
   } catch { /* network */ }
   if (status === 200) return { ok: true, data };
-  if (status === 0 || status === 502 || status === 503 || status === 504) return { ok: false, error: 'Pas de réponse du serveur : vérifiez le réseau et réessayez, ce ne sera pas enregistré deux fois.' };
+  if (status === 0 || status === 502 || status === 503 || status === 504) return { ok: false, unsure: true, error: 'Pas de réponse du serveur : vérifiez le réseau et réessayez, ce ne sera pas enregistré deux fois.' };
   if (status === 401) return { ok: false, error: 'Session expirée : reconnectez-vous.' };
   return { ok: false, error: (data && data.error) || 'Erreur du serveur' };
 }
