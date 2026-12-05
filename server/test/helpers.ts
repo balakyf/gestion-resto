@@ -1,6 +1,10 @@
 import { pool, migrate } from '../src/db.js';
 import { resetThrottle } from '../src/throttle.js';
 
+/**
+ * Empties this app's tables between tests. `expenses` and `tab_entries` belong to modules that ship in their own
+ * updates and are not listed here: a test that writes to them must remove its own rows (see people.test.ts).
+ */
 export async function resetDb(): Promise<void> {
   await migrate();
   resetThrottle();

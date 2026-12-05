@@ -28,6 +28,7 @@ export default function Cashier() {
   const [invName, setInvName] = useState('');
   const [invNif, setInvNif] = useState('');
   const [sheet, setSheet] = useState<CashSheet | null>(null);
+  const [clockOpen, setClockOpen] = useState(false);
 
   const bills = useMemo(() => allBills(st, refs.zoneOfTable), [st, refs]);
   const pend = bills.filter(b => b.status === 'pending');
@@ -80,7 +81,7 @@ export default function Cashier() {
 
   // a physical keyboard works too: digits, backspace, Enter to cash in
   useEffect(() => {
-    if (!cur || cur.status !== 'pending' || sheet) return;
+    if (!cur || cur.status !== 'pending' || sheet || clockOpen) return;
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -119,7 +120,7 @@ export default function Cashier() {
           <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
         </div>
         <div className="grow" />
-        <ClockInButton />
+        <ClockInButton onOpenChange={setClockOpen} />
         <Btn variant={open ? 'outline' : 'primary'} size="md" icon={open ? 'lock_clock' : 'lock_open'} className="cash-shift-btn"
           onClick={() => setSheet(open ? { k: 'close' } : { k: 'open' })}><span className="lbl">{open ? 'Clôturer la caisse' : 'Ouvrir la caisse'}</span></Btn>
         <div className="cash-me">
