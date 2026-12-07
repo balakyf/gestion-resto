@@ -10,3 +10,10 @@
 ## Tests
 - Server tests live in `server/test/*.test.ts` (helpers in `server/test/helpers.ts`, real Postgres).
 - Client tests live next to the code: `client/src/**/*.test.ts` (node environment, `fetch` and `location` are faked by hand).
+
+## Online delivery orders (main address)
+- `/` is the customer page (no login): `client/src/screens/qr/QrMenu.tsx` in mode `delivery`. Its form and status view are `client/src/screens/qr/Delivery.tsx`; small rules (phone, kept orders, steps) are `deliveryRules.ts`. `/qr` is the same page in mode `table`. The staff screen list is at `/equipe` (`Home.tsx`).
+- Server: `server/src/online.ts` (hours in Lomé time, pause, `/api/online/menu|order|status`). It reuses the QR helpers exported from `server/src/qr.ts` (`checkLines`, `addAlert`, `tooMany`, `menuItems`). Do not import `rules/money.ts` from it: that creates an import loop that leaves a rule undefined.
+- An online order is an `alert:<id>` of kind `web` until the till accepts it. The till code is `client/src/screens/cashier/online.ts` (pure actions, tested) and `OnlineOrders.tsx` (block, accept sheet, pause switch). Accepting makes an `L-00x` order with `web: <alertId>` and a bill mark, so it shows in « À encaisser ».
+- Hours are `settings.online` (back-office `Etab.tsx`); the pause is the shared record `online` (rule: caisse or admin).
+- On a Mac the disk ignores letter case: never put `Foo.tsx` and `foo.ts` in the same folder.
