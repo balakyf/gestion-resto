@@ -7,6 +7,7 @@ import { liveRoutes } from './live.js';
 import { webRoutes } from './web.js';
 import { stockRoutes } from './stock.js';
 import { qrRoutes } from './qr.js';
+import { onlineRoutes } from './online.js';
 import { reportRoutes } from './reports.js';
 import { expenseRoutes } from './expenses.js';
 import { journalRoutes } from './journal.js';
@@ -31,6 +32,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   snapshotRoutes(app);
   stockRoutes(app);
   qrRoutes(app);
+  onlineRoutes(app);
   reportRoutes(app);
   expenseRoutes(app);
   journalRoutes(app);
