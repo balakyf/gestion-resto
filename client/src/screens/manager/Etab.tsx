@@ -6,17 +6,19 @@ import { toast } from '../../lib/toast';
 import type { Settings } from '../../lib/types';
 import { Btn, ErrorLine, Field, TextInput } from '../../ui/ui';
 
-const FIELDS: [keyof Settings, string, string, string?][] = [
+/** the text fields of the settings (the online hours have their own section) */
+type TextKey = Exclude<keyof Settings, 'online'>;
+const FIELDS: [TextKey, string, string, string?][] = [
   ['name', 'Nom de l’établissement', 'Au Village'], ['address', 'Adresse', 'Quartier, ville'], ['phone', 'Téléphone', 'Téléphone'],
   ['nif', 'NIF', 'NIF', 'Numéro d’identification fiscale'], ['rccm', 'RCCM', 'RCCM', 'Registre du commerce'], ['footer', 'Bas du ticket', 'Message en bas du ticket'],
 ];
 
-const GROUPS: { title: string; sub: string; keys: (keyof Settings)[] }[] = [
+const GROUPS: { title: string; sub: string; keys: TextKey[] }[] = [
   { title: 'Identité', sub: 'Le nom et les coordonnées en tête de chaque ticket.', keys: ['name', 'address', 'phone'] },
   { title: 'Mentions légales', sub: 'Obligatoires sur les tickets de caisse au Togo.', keys: ['nif', 'rccm'] },
   { title: 'Message', sub: 'Une phrase de remerciement en bas du ticket.', keys: ['footer'] },
 ];
-const WIDE: (keyof Settings)[] = ['name', 'footer'];
+const WIDE: TextKey[] = ['name', 'footer'];
 
 export function Etab() {
   const st = useAppState();
@@ -28,7 +30,7 @@ export function Etab() {
   const changed = FIELDS.some(([k]) => k in edits && String(edits[k] || '') !== String(cur[k] || ''));
 
   const save = () => {
-    const out: Settings = {};
+    const out: Partial<Record<TextKey, string>> = {};
     for (const [k] of FIELDS) if (k in edits) out[k] = String(edits[k] || '').trim();
     if (!String(d.name || '').trim()) return setErr('Indiquez le nom de l’établissement.');
     getStore().update(s => { s.settings = { ...s.settings, ...out }; return { kind: 'settings', text: 'Informations de l’établissement modifiées' }; },
