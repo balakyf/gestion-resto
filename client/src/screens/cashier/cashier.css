@@ -280,3 +280,7 @@
 .cash-web-foot { display: flex; gap: 10px; width: 100%; }
 .cash-web-foot > :last-child { flex: 1; }
 .cash-out-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; }
+/* the online switch's label shortens before the header runs out of room (icons only below 1180px) */
+.cash-web-sw .short { display: none; }
+@media (max-width: 1700px) { .cash-web-sw .long { display: none; } .cash-web-sw .short { display: inline; } }
+@media (max-width: 1500px) { .cash-web-sw .lbl { display: none; } .cash-web-sw { width: 44px; padding: 0; justify-content: center; } }

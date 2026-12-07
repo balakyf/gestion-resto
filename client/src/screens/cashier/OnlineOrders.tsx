@@ -118,10 +118,10 @@ export function OnlineSwitch({ short }: { short: string }) {
   const hours = inHours(st.settings?.online, new Date(now));
   const label = !hours ? 'fermées (horaires)' : paused ? 'en pause' : 'ouvertes';
   return (
-    <Btn variant={!hours || paused ? 'outline' : 'ok'} size="md" icon={paused ? 'pause_circle' : 'language'} className="cash-shift-btn"
-      title={paused ? 'Rouvrir les commandes en ligne' : 'Mettre les commandes en ligne en pause'}
+    <Btn variant={!hours || paused ? 'outline' : 'ok'} size="md" icon={!hours ? 'schedule' : paused ? 'pause_circle' : 'language'} className="cash-shift-btn cash-web-sw"
+      title={'Commandes en ligne : ' + label + (paused ? ' · toucher pour rouvrir' : ' · toucher pour mettre en pause')}
       onClick={() => getStore().update(setPaused(!paused, short))}>
-      <span className="lbl">Commandes en ligne : {label}{!hours && paused ? ' · en pause' : ''}</span>
+      <span className="lbl"><span className="long">Commandes en ligne</span><span className="short">En ligne</span> : {label}{!hours && paused ? ' · en pause' : ''}</span>
     </Btn>
   );
 }
