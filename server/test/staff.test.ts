@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { pool } from '../src/db.js';
+import { checkSecret } from '../src/auth.js';
 import { resetDb, appForTest, mkStaff, login, cs, post, state, ALL_ACCESS, ALL_PERMS } from './helpers.js';
 
 const rec = (o: Record<string, unknown> = {}) => ({ id: 'mnew', user: 'afi.d', name: 'Afi Dossou', role: 'Serveuse', tel: '91 00 00 00', base: 65000, since: '2026-12-01', access: ['tablette'], perms: [], status: 'active', pw: 'bleu-4821', pin: '4821', ...o });
@@ -86,6 +87,23 @@ describe('staff accounts', () => {
     const r = await post(app, manager, cs({ 'staff:kossi': { ...k, pw: 'court' } }, { 'staff:kossi': s.revs['staff:kossi'] }));
     expect(r.statusCode).toBe(400);
     await login(app, 'kossi');
+  });
+
+  it('the manager changes a PIN alone: 4 digits only, the password and open screens stay', async () => {
+    const s = await state(app, manager);
+    const k = s.data.staff.find((x: any) => x.id === 'kossi');
+    const pinHash = async () => (await pool.query('SELECT pin_hash FROM staff WHERE id = $1', ['kossi'])).rows[0].pin_hash;
+    for (const bad of ['123', '12345', '12a4']) {
+      const r = await post(app, manager, cs({ 'staff:kossi': { ...k, pin: bad } }, { 'staff:kossi': s.revs['staff:kossi'] }));
+      expect(r.statusCode, bad).toBe(400);
+    }
+    const r = await post(app, manager, cs({ 'staff:kossi': { ...k, pin: '4827' } }, { 'staff:kossi': s.revs['staff:kossi'] }, { events: [{ kind: 'staff', text: 'Code PIN changé · Kossi Test' }] }));
+    expect(r.statusCode).toBe(200);
+    expect(await checkSecret('4827', await pinHash())).toBe(true);
+    expect((await app.inject({ method: 'GET', url: '/api/state', headers: { cookie: waiter } })).statusCode).toBe(200);
+    await login(app, 'kossi');
+    const log = await pool.query(`SELECT text FROM activity_log WHERE kind = 'staff'`);
+    expect(JSON.stringify(log.rows)).not.toContain('4827');
   });
 
   it('[RF 4] a waiter cannot change a colleague’s password', async () => {

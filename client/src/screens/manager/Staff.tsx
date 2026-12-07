@@ -75,6 +75,8 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
   const [firstPw, setFirstPw] = useState('');
   // the « Changer le mot de passe » form, for an existing account
   const [pwEdit, setPwEdit] = useState<string | null>(null);
+  // the « Changer le code PIN » form: 4 digits, the clock-in keypad's length
+  const [pinEdit, setPinEdit] = useState<string | null>(null);
   // the codes show only once the server has them, so a manager never hands out codes that were not saved
   const [done, setDone] = useState<{ text: string; pw: string; pin: string; name: string; user: string; typed?: boolean; ok?: boolean } | null>(null);
   const confirm = () => setDone(x => (x ? { ...x, ok: true } : x));
@@ -124,6 +126,16 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
     setPwEdit(null);
     setDone({ text: 'Nouveau mot de passe pour ' + p.name, pw: v, pin: '', name: p.name, user: p.user, typed: true });
   };
+  const changePin = () => {
+    if (!p || pinEdit === null) return;
+    if (!/^\d{4}$/.test(pinEdit)) return setErr('Le code PIN doit contenir exactement 4 chiffres.');
+    const v = pinEdit;
+    // only the PIN changes: the password and the open screens stay
+    store.update(d => { const m = d.staff.find(x => x.id === p.id); if (m) m.pin = v; return { kind: 'staff', text: 'Code PIN changé · ' + p.name }; },
+      { onDone: confirm, onError: msg => { setDone(null); setErr('Code PIN non changé : ' + msg); } });
+    setPinEdit(null);
+    setDone({ text: 'Nouveau code PIN pour ' + p.name, pw: '', pin: v, name: p.name, user: p.user, typed: true });
+  };
   const toggleSuspend = () => {
     if (!p || self) return;
     const s = !susp;
@@ -144,10 +156,10 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
       <Sheet title="Codes de connexion" sub={done.text} onClose={onClose} width="narrow" foot={<Btn variant="primary" size="lg" block onClick={onClose}>Terminé</Btn>}>
         <div className="codes">
           <div><span>Identifiant</span><span className="mono">{done.user}</span></div>
-          <div><span>{done.typed ? 'Mot de passe' : 'Mot de passe provisoire'}</span><span className="mono">{done.pw}</span></div>
+          {done.pw && <div><span>{done.typed ? 'Mot de passe' : 'Mot de passe provisoire'}</span><span className="mono">{done.pw}</span></div>}
           {done.pin && <div><span>Code PIN de pointage</span><span className="mono">{done.pin}</span></div>}
         </div>
-        <p className="muted small"><Icon name="info" size={16} /> Notez ces codes et remettez-les à {done.name.split(' ')[0]} : ils ne s’afficheront plus. {newId ? 'Le compte est utilisable tout de suite.' : (done.pin ? 'Les anciens codes ne marchent plus' : 'L’ancien mot de passe ne marche plus, le code PIN ne change pas,') + ' et ses écrans ouverts sont déconnectés.'}</p>
+        <p className="muted small"><Icon name="info" size={16} /> Notez ces codes et remettez-les à {done.name.split(' ')[0]} : ils ne s’afficheront plus. {newId ? 'Le compte est utilisable tout de suite.' : !done.pw ? 'L’ancien code PIN ne marche plus. Le mot de passe ne change pas.' : (done.pin ? 'Les anciens codes ne marchent plus' : 'L’ancien mot de passe ne marche plus, le code PIN ne change pas,') + ' et ses écrans ouverts sont déconnectés.'}</p>
       </Sheet>
     );
   }
@@ -164,11 +176,26 @@ function MemberSheet({ id, onClose }: { id: string | null; onClose: () => void }
     );
   }
 
+  if (p && pinEdit !== null) {
+    return (
+      <Sheet title="Changer le code PIN" sub={p.name + ' · ' + p.user} onClose={onClose} width="narrow"
+        foot={<><Btn variant="soft" size="lg" onClick={() => { setPinEdit(null); clear(); }}>Annuler</Btn><div className="grow" /><Btn variant="primary" size="lg" icon="pin" onClick={changePin}>Enregistrer</Btn></>}>
+        <Field label="Nouveau code PIN" hint="4 chiffres">
+          <TextInput value={pinEdit} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="ex. 4827" autoFocus
+            onChange={e => { setPinEdit(e.target.value.replace(/\D/g, '').slice(0, 4)); clear(); }} onKeyDown={e => { if (e.key === 'Enter') changePin(); }} />
+        </Field>
+        <p className="muted small"><Icon name="info" size={16} /> Le code PIN sert au pointage à la caisse. Le mot de passe ne change pas.</p>
+        {err && <ErrorLine>{err}</ErrorLine>}
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet title={p ? 'Modifier · ' + p.name : 'Nouveau membre de l’équipe'} onClose={onClose} width="wide"
       foot={<>
         {p && !self && <Btn variant={susp ? 'outline' : 'danger-outline'} size="lg" icon={susp ? 'how_to_reg' : 'block'} onClick={toggleSuspend}>{susp ? 'Réactiver le compte' : 'Suspendre le compte'}</Btn>}
         {p && <Btn variant="outline" size="lg" icon="password" onClick={() => { setPwEdit(''); clear(); }}>Changer le mot de passe</Btn>}
+        {p && <Btn variant="outline" size="lg" icon="pin" onClick={() => { setPinEdit(''); clear(); }}>Changer le code PIN</Btn>}
         {p && <Btn variant="outline" size="lg" icon="key" onClick={reset}>Nouveaux codes</Btn>}
         <div className="grow" />
         <Btn variant="primary" size="lg" onClick={save}>{p ? 'Enregistrer' : 'Créer le compte'}</Btn>
