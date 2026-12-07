@@ -13,7 +13,7 @@ import { LowStockBar, PrintSheet, SoldOutSheet, StockNote, useLineStock, useStat
 import { Avatar, Clock, Empty, Icon, cx } from '../../ui/ui';
 import './kitchen.css';
 
-import { tickets, type Status, type Ticket, type TLine } from '../../lib/tickets';
+import { kindOf, tickets, type Status, type Ticket, type TLine } from '../../lib/tickets';
 export { tickets };
 
 const label = (t: Ticket) => (t.take ? 'Commande ' : 'Table ') + t.tid;
@@ -242,7 +242,7 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, on
   const nOff = isNew ? live.filter(l => unav[l.uid]).length : 0;
   const w = t.w ? refs.person(t.w) : null;
   const zone = refs.zoneOfTable(t.tid);
-  const kind = t.take ? 'À emporter' + (t.cust ? ' · ' + t.cust : '') : t.qr ? 'Commande QR' + (zone ? ' · ' + zone : '') : zone;
+  const kind = kindOf(t, zone);
 
   const [actLabel, actCls] = isNew
     ? nOff && nOff === live.length ? ['Tout indisponible', 'danger'] : ['Accepter' + (nOff ? ' · ' + nOff + ' indispo.' : ''), 'primary']

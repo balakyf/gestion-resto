@@ -8,7 +8,7 @@ export interface TLine {
   cancelled: boolean; unavail: boolean; req: boolean; mgrAdd: boolean; mgrEdit: boolean; sent: boolean; ready: boolean;
 }
 export interface Ticket {
-  id: string; tid: string; status: Status; w: string | null; take: boolean; qr: boolean; cust: string;
+  id: string; tid: string; status: Status; w: string | null; take: boolean; deliv: boolean; qr: boolean; cust: string;
   sentAt: number; acceptedAt: number; readyAt: number; lines: TLine[];
 }
 
@@ -27,7 +27,7 @@ export function tickets(st: State, station: Dest): Ticket[] {
       const status: Status = live.some(l => l.status === 'sent') ? 'new' : live.some(l => l.status !== 'ready') ? 'prep' : 'ready';
       const sentAt = live[0].sentAt || o.at;
       out.push({
-        id: tid + '|' + k, tid, status, w: o.w, take: o.kind === 'take' || o.kind === 'deliv', qr: live.some(l => !!l.qr), cust: o.cust ? o.cust.name : '',
+        id: tid + '|' + k, tid, status, w: o.w, take: o.kind === 'take' || o.kind === 'deliv', deliv: o.kind === 'deliv', qr: live.some(l => !!l.qr), cust: o.cust ? o.cust.name : '',
         sentAt, acceptedAt: live.map(l => l.acceptedAt).find(Boolean) || sentAt, readyAt: live.map(l => l.readyAt).find(Boolean) || Date.now(),
         lines: all.map(l => ({
           uid: l.uid, id: l.id, name: l.name, qty: l.qty, detail: l.detail || '', note: l.note || '', variant: l.variant, cancelled: l.status === 'cancelled', unavail: !!l.unavail,
@@ -39,3 +39,9 @@ export function tickets(st: State, station: Dest): Ticket[] {
   return out;
 }
 
+
+/** the kind shown on a kitchen ticket: « Livraison · Afi », « À emporter · Kofi », « Commande QR · Terrasse », or the zone */
+export const kindOf = (t: Ticket, zone: string): string =>
+  t.deliv ? 'Livraison' + (t.cust ? ' · ' + t.cust : '')
+    : t.take ? 'À emporter' + (t.cust ? ' · ' + t.cust : '')
+    : t.qr ? 'Commande QR' + (zone ? ' · ' + zone : '') : zone;
