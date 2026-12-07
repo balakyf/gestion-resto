@@ -1,5 +1,5 @@
 /* Waiter tablet. Designed for a 10″ tablet (1280 × 800, either way up); works on phones and computers. */
-.tab-app { height: 100dvh; overflow: hidden; background: var(--canvas); }
+.tab-app { height: 100vh; height: 100dvh; overflow: hidden; background: var(--canvas); }
 .tab-screen { height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .tab-bar {
   min-height: 72px; flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line);
@@ -22,7 +22,7 @@
 .tab-me-text small { font-size: 12.5px; color: var(--faint); white-space: nowrap; }
 
 /* ---------- sign-in ---------- */
-.tl { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 540px); background: var(--surface); }
+.tl { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 540px); background: var(--surface); }
 .tl-hero { position: relative; padding: 64px 56px 44px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; color: #FFFFFF;
   background: radial-gradient(120% 80% at 20% 0%, #2E4A3C 0%, #1E2A24 55%, #121B17 100%); }
 .tl-brand { display: flex; align-items: center; gap: 14px; }
@@ -47,7 +47,7 @@
 .tl-fields .input-wrap .input { padding-right: 60px; }
 @media (max-width: 900px) {
   .tl { grid-template-columns: 1fr; grid-template-rows: auto 1fr; background: var(--canvas); }
-  .tl-hero { padding: 36px 40px 84px; min-height: 36dvh; }
+  .tl-hero { padding: 36px 40px 84px; min-height: 36vh; min-height: 36dvh; }
   .tl-clock { font-size: clamp(64px, 12vw, 104px); }
   .tl-date { font-size: 16px; }
   .tl-forgot { display: none; }
@@ -245,7 +245,7 @@
   .side-top .cash-due { border-bottom: 0; flex: 1; justify-content: center; }
   .side-top .side-action small { display: none; }
   .plan-main { padding: 14px 14px 0; }
-  .plan-side { border-left: 0; border-top: 1px solid var(--line); max-height: 44dvh; }
+  .plan-side { border-left: 0; border-top: 1px solid var(--line); max-height: 44vh; max-height: 44dvh; }
   .side-actions { padding: 12px 14px; }
   .cash-due { padding: 12px 16px; flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
   .cash-amount { font-size: 24px; }
@@ -253,7 +253,7 @@
   .ord { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
   .ord-grid { grid-row: 2; }
   .ord-ticket {
-    position: fixed; z-index: 400; left: 0; right: 0; bottom: 0; top: 12dvh; border-left: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(20, 32, 27, .2);
+    position: fixed; z-index: 400; left: 0; right: 0; bottom: 0; top: 12vh; top: 12dvh; border-left: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(20, 32, 27, .2);
     transform: translateY(105%); transition: transform .22s ease-out; grid-row: auto;
   }
   .ord-ticket.open { transform: none; }

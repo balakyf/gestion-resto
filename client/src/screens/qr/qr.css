@@ -1,5 +1,5 @@
 /* Menu QR: the customer's phone. Light, one column, big touch targets. */
-.qr-page { min-height: 100dvh; background: var(--canvas); max-width: 520px; margin: 0 auto; position: relative; padding-bottom: calc(96px + var(--safe-b)); }
+.qr-page { min-height: 100vh; min-height: 100dvh; background: var(--canvas); max-width: 520px; margin: 0 auto; position: relative; padding-bottom: calc(96px + var(--safe-b)); }
 .qr-mark { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: #FFFFFF; color: #14201B; font-weight: 700; font-size: 14px; letter-spacing: .02em; }
 .qr-mark.big { width: 56px; height: 56px; font-size: 20px; border-radius: 16px; background: var(--ink); color: #FFFFFF; }
 
@@ -12,7 +12,7 @@
 .qr-btn:active:not(:disabled) { transform: scale(.985); }
 
 /* home */
-.qr-hero { padding: 28px 22px 30px; min-height: 46dvh; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; color: #FFFFFF; border-radius: 0 0 28px 28px;
+.qr-hero { padding: 28px 22px 30px; min-height: 46vh; min-height: 46dvh; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; color: #FFFFFF; border-radius: 0 0 28px 28px;
   background: radial-gradient(700px 400px at 10% 0%, #2B4438 0%, transparent 60%), linear-gradient(160deg, #1D2D25, #101914); }
 .qr-brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 600; margin-bottom: auto; }
 .qr-table { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 12px; background: rgba(255, 255, 255, .12); font-size: 14.5px; font-weight: 500; }
@@ -105,6 +105,6 @@
 .qr-sheet .sheet-foot { gap: 10px; }
 
 /* a link that does not work */
-.qr-error { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+.qr-error { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
 .qr-error h1 { font-size: 24px; }
 .qr-error p { color: var(--muted); }
