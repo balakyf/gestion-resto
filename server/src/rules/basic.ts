@@ -41,4 +41,9 @@ export const floorRule: Rule = {
   },
 };
 export const settingsRule = adminOnly('settings');
+/** the till's switch that pauses online orders (settings stay admin-only) */
+export const onlineRule: Rule = {
+  prefix: 'online',
+  async check(ctx) { if (!has(ctx.user, 'caisse', 'admin')) forbid(); },
+};
 export { forbid };

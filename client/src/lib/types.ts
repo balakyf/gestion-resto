@@ -91,7 +91,11 @@ export type Shape = 'round' | 'square' | 'rect' | 'big';
 export interface TableDef { id: string; zone: string; seats: number; shape?: Shape; x?: number; y?: number }
 export interface Floor { zones: Zone[]; tables: TableDef[] }
 
-export interface Settings { name?: string; address?: string; phone?: string; nif?: string; rccm?: string; footer?: string }
+/** online ordering hours: 'HH:MM', and the days open (0 = Sunday). A closing time before the opening time closes after midnight. */
+export interface Hours { from: string; to: string; days: number[] }
+export interface Settings { name?: string; address?: string; phone?: string; nif?: string; rccm?: string; footer?: string; online?: Hours }
+/** the till's switch that pauses online orders */
+export interface OnlineSwitch { paused: boolean; by: string; at: number }
 
 export interface Staff {
   id: string;
@@ -227,6 +231,8 @@ export interface State {
   carteRev: number;
   floor: Floor;
   settings: Settings;
+  /** online orders paused at the till */
+  online?: OnlineSwitch | null;
   staff: Staff[];
   paid: Paid[];
   moves: CashMove[];

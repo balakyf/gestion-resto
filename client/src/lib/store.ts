@@ -65,6 +65,7 @@ export function entities(d: State): Record<string, unknown> {
   if (d.carte) out.carte = d.carte;
   if (d.floor) out.floor = d.floor;
   if (d.settings) out.settings = d.settings;
+  if (d.online) out.online = d.online;
   if (d.shift) out.shift = d.shift;
   for (const x of d.staff || []) if (x && x.id) out['staff:' + x.id] = x;
   for (const x of d.paid || []) if (x && x.id) out['paid:' + x.id] = x;
@@ -90,6 +91,7 @@ export function setKey(d: State, key: string, v: any): void {
   else if (kind === 'carte') { d.carte = deepFreeze(v || { cats: [], items: [] }); d.carteRev = (d.carteRev || 0) + 1; }
   else if (kind === 'floor') d.floor = v || { zones: [], tables: [] };
   else if (kind === 'settings') d.settings = v || {};
+  else if (kind === 'online') d.online = v || null;
   else if (kind === 'shift') d.shift = v || null;
 }
 
