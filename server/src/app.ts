@@ -23,6 +23,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     return reply.send(err);
   });
   await app.register(cookie);
+  // the session cookie is https-only: a browser that saw the site once over https stops opening it with http://,
+  // where it could not sign in (browsers ignore this header on a plain http answer)
+  if (process.env.COOKIE_SECURE === '1') app.addHook('onRequest', async (_req, reply) => { reply.header('strict-transport-security', 'max-age=31536000'); });
   authRoutes(app);
   changeRoutes(app);
   snapshotRoutes(app);

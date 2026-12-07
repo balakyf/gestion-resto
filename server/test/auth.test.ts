@@ -19,6 +19,24 @@ describe('accounts and sessions', () => {
     expect(me.body).not.toContain('hash');
   });
 
+  it('with https-only cookies, browsers are told to stay on https (a tablet on http:// could not keep its session)', async () => {
+    process.env.COOKIE_SECURE = '1';
+    try {
+      const app = await appForTest();
+      await mkStaff('kossi', ['tablette']);
+      const r = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { user: 'kossi', password: 'secret123' } });
+      expect(r.statusCode).toBe(200);
+      expect(r.cookies.find(c => c.name === 'av_session')?.secure).toBe(true);
+      expect(r.headers['strict-transport-security']).toBe('max-age=31536000');
+    } finally { delete process.env.COOKIE_SECURE; }
+  });
+
+  it('without https-only cookies (local network, development), nothing forces https', async () => {
+    const app = await appForTest();
+    const r = await app.inject({ method: 'GET', url: '/api/health' });
+    expect(r.headers['strict-transport-security']).toBeUndefined();
+  });
+
   it('wrong password is refused with a French message', async () => {
     const app = await appForTest();
     await mkStaff('kossi', ['tablette']);

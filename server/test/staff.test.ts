@@ -64,6 +64,38 @@ describe('staff accounts', () => {
     await login(app, 'kossi', 'nouveau-99');
   });
 
+  it('the manager changes a password he chose: the PIN stays, the person is signed out, the journal keeps no password', async () => {
+    const s = await state(app, manager);
+    const k = s.data.staff.find((x: any) => x.id === 'kossi');
+    const pin = async () => (await pool.query('SELECT pin_hash FROM staff WHERE id = $1', ['kossi'])).rows[0].pin_hash;
+    const pinBefore = await pin();
+    const r = await post(app, manager, cs({ 'staff:kossi': { ...k, pw: 'choisi-par-selom' } }, { 'staff:kossi': s.revs['staff:kossi'] }, { events: [{ kind: 'staff', text: 'Mot de passe changé · Kossi Test' }] }));
+    expect(r.statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/api/state', headers: { cookie: waiter } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login', payload: { user: 'kossi', password: 'secret123' } })).statusCode).toBe(401);
+    await login(app, 'kossi', 'choisi-par-selom');
+    expect(await pin()).toBe(pinBefore);
+    const log = await pool.query(`SELECT text FROM activity_log WHERE kind = 'staff'`);
+    expect(log.rows.map((x: any) => x.text)).toContain('Mot de passe changé · Kossi Test');
+    expect(JSON.stringify(log.rows)).not.toContain('choisi-par-selom');
+  });
+
+  it('a changed password must have at least 8 characters too', async () => {
+    const s = await state(app, manager);
+    const k = s.data.staff.find((x: any) => x.id === 'kossi');
+    const r = await post(app, manager, cs({ 'staff:kossi': { ...k, pw: 'court' } }, { 'staff:kossi': s.revs['staff:kossi'] }));
+    expect(r.statusCode).toBe(400);
+    await login(app, 'kossi');
+  });
+
+  it('[RF 4] a waiter cannot change a colleague’s password', async () => {
+    const s = await state(app, waiter);
+    const m = s.data.staff.find((x: any) => x.id === 'selom');
+    const r = await post(app, waiter, cs({ 'staff:selom': { ...m, pw: 'pirate-1234' } }, { 'staff:selom': s.revs['staff:selom'] }));
+    expect(r.statusCode).toBe(403);
+    await login(app, 'selom');
+  });
+
   it('accounts cannot be deleted, only suspended', async () => {
     const s = await state(app, manager);
     const r = await post(app, manager, cs({}, { 'staff:kossi': s.revs['staff:kossi'] }, { del: ['staff:kossi'] }));
