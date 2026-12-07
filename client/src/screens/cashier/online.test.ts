@@ -25,7 +25,8 @@ describe('online orders at the till', () => {
     const ev = acceptWeb('w1', 'ama', 'Ama', 1000, [1])(d);
     expect(ev).toEqual({ kind: 'web', tid: 'L-001', text: 'Commande en ligne acceptée · Livraison L-001' });
     const o = d.orders['L-001'];
-    expect(o).toMatchObject({ kind: 'deliv', w: 'ama', fee: 1000, web: 'w1', cust, bill: null });
+    // the bill shows at once in « À encaisser »: the cashier is the waiter of this order
+    expect(o).toMatchObject({ kind: 'deliv', w: 'ama', fee: 1000, web: 'w1', cust, bill: { mode: 'counter' } });
     expect(o.lines).toHaveLength(1);
     expect(o.lines[0]).toMatchObject({ uid: 'w1-0', id: 'poulet', name: 'Poulet braisé', qty: 1, unit: 7800, detail: 'Entier · Attiéké', variant: 'Entier', note: 'bien cuit', status: 'sent', dest: 'cuisine' });
     expect(o.lines[0].round).toMatch(/^r\d+$/);

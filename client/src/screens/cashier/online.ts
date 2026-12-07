@@ -24,7 +24,7 @@ export const acceptWeb = (id: string, me: string, short: string, fee: number, sk
     dest: l.dest === 'bar' ? 'bar' : 'cuisine', round, sentAt: now,
   }));
   const tid = nextOrderId(d, 'deliv');
-  const o: Order = { w: me, g: 1, at: now, ready: false, bill: null, lines, kind: 'deliv', cust: { ...(e.cust || { name: '' }) }, fee, web: id };
+  const o: Order = { w: me, g: 1, at: now, ready: false, bill: { mode: 'counter', at: now }, lines, kind: 'deliv', cust: { ...(e.cust || { name: '' }) }, fee, web: id };
   d.orders[tid] = o;
   e.status = 'confirmed'; e.by = short; e.order = tid; e.fee = fee; e.skip = skip.slice().sort((a, b) => a - b);
   return { kind: 'web', tid, text: 'Commande en ligne acceptée · Livraison ' + tid };

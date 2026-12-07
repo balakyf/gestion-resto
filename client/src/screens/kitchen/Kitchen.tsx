@@ -1,6 +1,7 @@
 // Kitchen and bar display: the same screen for both, each showing only its own items.
 // A ticket is one round sent by a waiter. Nouveaux → Accepter → En préparation → Prêt → Prêts (until served).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { chime, wakeAudio } from '../../lib/chime';
 import { getStore, logout } from '../../lib/store';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
@@ -20,22 +21,6 @@ const label = (t: Ticket) => (t.take ? 'Commande ' : 'Table ') + t.tid;
 const mmss = (secs: number) => secs >= 3600
   ? Math.floor(secs / 3600) + ' h ' + String(Math.floor(secs / 60) % 60).padStart(2, '0')
   : String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
-
-// ---- sound: a short two-tone chime when a ticket arrives ----
-let audio: AudioContext | null = null;
-function ctx(): AudioContext | null {
-  try { audio ||= new AudioContext(); if (audio.state === 'suspended') void audio.resume(); return audio; } catch { return null; }
-}
-function chime(): void {
-  const a = ctx();
-  if (!a || a.state !== 'running') return;
-  [[880, 0], [1320, 0.16]].forEach(([f, t]) => {
-    const o = a.createOscillator(), g = a.createGain(), at = a.currentTime + t;
-    o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.5);
-    o.connect(g).connect(a.destination); o.start(at); o.stop(at + 0.55);
-  });
-}
 
 export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   const dest: Dest = station === 'bar' ? 'bar' : 'cuisine';
@@ -79,7 +64,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
 
   // browsers only allow sound after a touch on the page
   useEffect(() => {
-    const wake = () => { if (sound) ctx(); };
+    const wake = () => { if (sound) wakeAudio(); };
     window.addEventListener('pointerdown', wake);
     return () => window.removeEventListener('pointerdown', wake);
   }, [sound]);
@@ -89,7 +74,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
     const on = !sound;
     setSound(on);
     try { localStorage.setItem('av-kds-sound', on ? 'on' : 'off'); } catch { /* private mode */ }
-    if (on) { ctx(); setTimeout(chime, 60); }
+    if (on) { wakeAudio(); setTimeout(chime, 60); }
   };
 
   const waiterOf = (t: Ticket) => (t.w ? refs.person(t.w)?.short || '' : '');

@@ -12,6 +12,8 @@ import { allBills, billOf, movesSum, tillMoves, totalOf, type Bill, type CashShe
 import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
 import { MoveCancelSheet, MovesSheet } from './Moves';
+import { OnlineOrders, OnlineSwitch } from './OnlineOrders';
+import { markOut } from './online';
 import './cashier.css';
 import { PrintSheet, useTicketCtx } from '../kitchen/Tools';
 import { autoPrintOn, useAutoPrint } from '../../lib/ticketPrint';
@@ -138,6 +140,7 @@ export default function Cashier() {
           <Btn variant="outline" size="md" icon="swap_vert" className="cash-shift-btn" onClick={() => setSheet({ k: 'moves' })}
             title="Retraits et apports"><span className="lbl">Retrait / apport</span></Btn>
         )}
+        <OnlineSwitch short={me.short} />
         <ClockInButton />
         <Btn variant={open ? 'outline' : 'primary'} size="md" icon={open ? 'lock_clock' : 'lock_open'} className="cash-shift-btn"
           onClick={() => setSheet(open ? { k: 'close' } : { k: 'open' })}><span className="lbl">{open ? 'Clôturer la caisse' : 'Ouvrir la caisse'}</span></Btn>
@@ -151,6 +154,7 @@ export default function Cashier() {
 
       <div className="cash-body">
         <aside className="cash-list">
+          <OnlineOrders me={me.id} short={me.short} />
           <div className="cash-tabs">
             <Seg block value={tab} onChange={setTab} options={[['pending', 'À encaisser · ' + pend.length], ['paid', 'Encaissées · ' + paid.length]]} />
           </div>
@@ -241,6 +245,9 @@ export default function Cashier() {
 
 function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; onBack: () => void; onDiscount: () => void; onReprint: () => void; onCancel: () => void }) {
   const refs = useRefs();
+  const st = useAppState();
+  // an online delivery: the rider leaving is recorded here, and the customer's page shows « En route »
+  const web = b.status === 'pending' ? st.orders[b.id] : undefined;
   const tot = totalOf(b), p = refs.person(b.w), take = b.src.indexOf('A-') === 0 || b.src.indexOf('L-') === 0;
   const pend = b.status === 'pending', canc = b.status === 'cancelled';
   const meta = [take ? b.zone.replace(/^(À emporter|Livraison) · /, 'Client : ') : b.zone, plural(b.g, 'couvert', 'couverts'), p ? 'Serveur : ' + p.short : 'Comptoir', 'demandée à ' + hm(b.at)].filter(Boolean).join(' · ');
@@ -273,6 +280,8 @@ function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; on
         </div>
       </div>
       <div className="cash-bill-actions">
+        {web?.web && !web.out && <Btn variant="primary" size="md" icon="delivery_dining" onClick={() => getStore().update(markOut(b.id))}>Parti en livraison</Btn>}
+        {web?.web && !!web.out && <span className="pill ok cash-out-pill"><Icon name="delivery_dining" size={18} />En route depuis {hm(web.out)}</span>}
         {pend && !b.discount && <Btn variant="outline" size="md" icon="sell" onClick={onDiscount}>Remise · manager</Btn>}
         {!pend && <Btn variant="outline" size="md" icon="print" onClick={onReprint} disabled={!b.ticket}>Réimprimer</Btn>}
         {!pend && !canc && !!b.ticket && <Btn variant="danger-outline" size="md" icon="block" onClick={onCancel}>Annuler le ticket · manager</Btn>}
