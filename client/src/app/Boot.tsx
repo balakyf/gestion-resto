@@ -61,7 +61,7 @@ export function Boot({ screen, station, children }: { screen: ScreenId; station:
       <div className="sub">{phase.user.name} n’a pas accès {toLabel(LABEL[screen](station))}.</div>
       <div id="av-login-err">Accès non autorisé à cet écran</div>
       <Btn variant="primary" size="lg" id="av-login-go" onClick={async () => { await api('POST', '/api/auth/logout'); setPhase({ k: 'login' }); }}>Changer de compte</Btn>
-      <a className="hint" href="/">Choisir un autre écran</a>
+      <a className="hint" href="/equipe">Choisir un autre écran</a>
     </Gate>
   );
   if (phase.k === 'down') return (

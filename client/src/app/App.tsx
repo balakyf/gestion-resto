@@ -18,8 +18,10 @@ function route(): { screen: ScreenId | null; station: 'cuisine' | 'bar' } {
 
 export function App() {
   const { screen, station } = route();
-  // the customer's menu: no account, no shared state
-  if ((location.pathname.replace(/\/+$/, '') || '/') === '/qr') return <Suspense fallback={<div className="loading"><div className="spinner" /></div>}><QrMenu /></Suspense>;
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  // the customer's pages: no account, no shared state. The main address takes delivery orders; /qr is the table menu.
+  if (path === '/qr' || path === '/') return <Suspense fallback={<div className="loading"><div className="spinner" /></div>}><QrMenu mode={path === '/' ? 'delivery' : 'table'} /></Suspense>;
+  // the list of staff screens (/equipe)
   if (!screen) return <Home />;
   return (
     <Boot screen={screen} station={station}>
