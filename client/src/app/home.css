@@ -1,4 +1,4 @@
-.home { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(1200px 700px at 15% 0%, #2B4438 0%, transparent 60%), linear-gradient(160deg, #1D2D25, #101914); }
+.home { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(1200px 700px at 15% 0%, #2B4438 0%, transparent 60%), linear-gradient(160deg, #1D2D25, #101914); }
 .home-card { width: 100%; max-width: 560px; background: var(--surface); border-radius: 24px; padding: 34px; box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .06); }
 .home-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
 .home-brand .brand-mark { width: 52px; height: 52px; border-radius: 14px; font-size: 18px; }

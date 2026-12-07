@@ -11,7 +11,7 @@ export const addSection = (s: Section) => { sections.push(s); };
 
 export async function buildSnapshot(user: User) {
   const revs: Record<string, number> = {};
-  const data: Record<string, any> = { orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] }, settings: {}, staff: [], paid: [], moves: [], tabpays: [], shift: null, log: [] };
+  const data: Record<string, any> = { orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] }, settings: {}, online: null, staff: [], paid: [], moves: [], tabpays: [], shift: null, log: [] };
   const r = await pool.query(`SELECT key, value, rev FROM entities WHERE (key NOT LIKE 'alert:%' OR updated_at > now() - interval '18 hours') AND key NOT LIKE 'resa:%' ORDER BY updated_at, key`);
   for (const { key, value, rev } of r.rows) {
     revs[key] = rev;
@@ -22,6 +22,7 @@ export async function buildSnapshot(user: User) {
     else if (kind === 'carte') { data.carte = value; data.carteRev = rev; }
     else if (kind === 'floor') data.floor = value;
     else if (kind === 'settings') data.settings = value;
+    else if (kind === 'online') data.online = value;
   }
   for (const s of sections) await s(user, revs, data);
   const st = await pool.query('SELECT id, record, status, rev FROM staff ORDER BY id');

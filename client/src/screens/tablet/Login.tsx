@@ -28,7 +28,7 @@ export function TabletLogin() {
   return (
     <div className="tl">
       <section className="tl-hero">
-        <div className="tl-brand"><span className="tl-mark">AV</span><div><b>Au Village</b><small>Restaurant · Bar · Lounge</small></div></div>
+        <div className="tl-brand"><img className="tl-mark logo" src="/logo.jpg" alt="Au Village" /><div><b>Au Village</b><small>Restaurant · Bar · Lounge</small></div></div>
         <div className="tl-time">
           <span className="tl-date">{cap(dateFr(now, { weekday: 'long', day: 'numeric', month: 'long' }))}</span>
           <span className="tl-clock tnum">{hm(now)}</span>

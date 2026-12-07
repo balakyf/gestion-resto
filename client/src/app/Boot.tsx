@@ -61,7 +61,7 @@ export function Boot({ screen, station, children }: { screen: ScreenId; station:
       <div className="sub">{phase.user.name} n’a pas accès {toLabel(LABEL[screen](station))}.</div>
       <div id="av-login-err">Accès non autorisé à cet écran</div>
       <Btn variant="primary" size="lg" id="av-login-go" onClick={async () => { await api('POST', '/api/auth/logout'); setPhase({ k: 'login' }); }}>Changer de compte</Btn>
-      <a className="hint" href="/">Choisir un autre écran</a>
+      <a className="hint" href="/equipe">Choisir un autre écran</a>
     </Gate>
   );
   if (phase.k === 'down') return (
@@ -83,7 +83,7 @@ function Gate({ children }: { children: ReactNode }) {
   return (
     <div className="gate" id="av-login">
       <div className="gate-card">
-        <div className="brand"><span className="brand-mark">AV</span>Au Village</div>
+        <div className="brand"><img className="brand-mark logo" src="/logo.jpg" alt="Au Village" />Au Village</div>
         {children}
       </div>
     </div>

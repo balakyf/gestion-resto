@@ -65,6 +65,7 @@ export function entities(d: State): Record<string, unknown> {
   if (d.carte) out.carte = d.carte;
   if (d.floor) out.floor = d.floor;
   if (d.settings) out.settings = d.settings;
+  if (d.online) out.online = d.online;
   if (d.shift) out.shift = d.shift;
   for (const x of d.staff || []) if (x && x.id) out['staff:' + x.id] = x;
   for (const x of d.paid || []) if (x && x.id) out['paid:' + x.id] = x;
@@ -92,6 +93,7 @@ export function setKey(d: State, key: string, v: any): void {
   else if (kind === 'carte') { d.carte = deepFreeze(v || { cats: [], items: [] }); d.carteRev = (d.carteRev || 0) + 1; }
   else if (kind === 'floor') d.floor = v || { zones: [], tables: [] };
   else if (kind === 'settings') d.settings = v || {};
+  else if (kind === 'online') d.online = v || null;
   else if (kind === 'shift') d.shift = v || null;
 }
 
@@ -451,10 +453,17 @@ export function startStore(snap: Snapshot | null, toast: ToastFn): Store {
   return s;
 }
 
+/** signs in, then checks that the browser kept the session: a page opened with http:// drops the server's https-only
+ *  cookie, and the screen would fall back to the sign-in form without a word */
 export async function login(user: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await api('POST', '/api/auth/login', { user, password });
-  if (r.status === 200) return { ok: true };
-  return { ok: false, error: (r.data && r.data.error) || 'Serveur injoignable, vérifiez le réseau' };
+  if (r.status !== 200) return { ok: false, error: (r.data && r.data.error) || 'Serveur injoignable, vérifiez le réseau' };
+  if ((await api('GET', '/api/auth/me')).status !== 401) return { ok: true };
+  if (location.protocol === 'http:') {
+    location.replace('https://' + location.host + location.pathname + location.search);
+    return { ok: false, error: 'Adresse non sécurisée (http) : ouverture de l’adresse https…, puis reconnectez-vous.' };
+  }
+  return { ok: false, error: 'Le navigateur n’a pas gardé la connexion : autorisez les cookies pour ce site, puis réessayez.' };
 }
 export async function logout(): Promise<void> {
   await api('POST', '/api/auth/logout').catch(() => null);

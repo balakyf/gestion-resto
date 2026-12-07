@@ -15,7 +15,7 @@ export function Home() {
   return (
     <div className="home">
       <main className="home-card">
-        <div className="home-brand"><span className="brand-mark">AV</span><div><h1>Au Village</h1><p>Choisissez l’écran de cet appareil.</p></div></div>
+        <div className="home-brand"><img className="brand-mark logo" src="/logo.jpg" alt="Au Village" /><div><h1>Au Village</h1><p>Choisissez l’écran de cet appareil.</p></div></div>
         <nav className="home-list">
           {SCREENS.map(([href, label, sub, icon]) => (
             <a key={href} href={href}>

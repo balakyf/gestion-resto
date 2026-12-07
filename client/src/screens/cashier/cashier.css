@@ -293,3 +293,35 @@
 @media (max-width: 900px) {
   .cash-go { position: sticky; bottom: 12px; box-shadow: 0 10px 30px -10px rgba(20, 32, 27, .4); }
 }
+
+/* online orders waiting for the cashier's call (above the bills) */
+.cash-web { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 4px; max-height: 46%; min-height: 0; border-bottom: 1px solid var(--warn-line); background: var(--warn-soft); }
+.cash-web-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.cash-web-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding-bottom: 10px; }
+.cash-web-card { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; box-shadow: var(--shadow-xs); }
+.cash-web-card:hover { border-color: var(--line-2); }
+.cash-web-card.late { border: 2px solid var(--warn-ink); padding: 10px 12px; }
+.cash-web-top, .cash-web-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.cash-web-top b { font-size: 15px; }
+.cash-web-card .muted { font-size: 12.5px; }
+.cash-web-cust { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 15px; }
+.cash-web-cust > * { display: flex; align-items: center; gap: 8px; }
+.cash-web-tel { font-size: 20px; font-weight: 700; color: var(--bill-ink); text-decoration: none; }
+.cash-web-note { color: var(--muted); font-style: italic; }
+.cash-web-lines { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
+.cash-web-line { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line-3); background: var(--surface); text-align: left; cursor: pointer; font-size: 15px; }
+.cash-web-line:last-child { border-bottom: 0; }
+.cash-web-line .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cash-web-line small { font-size: 12.5px; color: var(--muted); }
+.cash-web-line.off b, .cash-web-line.off .tnum { text-decoration: line-through; color: var(--faint); }
+.cash-web-line small.bad-ink { color: var(--bad-ink); }
+.cash-web-fee { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.cash-web-foot { display: flex; gap: 10px; width: 100%; }
+.cash-web-foot > :last-child { flex: 1; }
+.cash-out-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; }
+/* the online switch's label shortens before the header runs out of room (icons only below 1180px) */
+.cash-web-sw .short { display: none; }
+@media (max-width: 1700px) { .cash-web-sw .long { display: none; } .cash-web-sw .short { display: inline; } }
+@media (max-width: 1500px) { .cash-web-sw .lbl { display: none; } .cash-web-sw { width: 44px; padding: 0; justify-content: center; } }
+.cash-deliv { padding: 14px 22px 0; margin-bottom: 0; }
+.cash-web-tel.small { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
