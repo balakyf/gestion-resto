@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyState, type Alert, type Order, type State } from '../../lib/types';
 import { alertForMe } from '../tablet/Tablet';
-import { FEES, acceptWeb, markOut, refuseWeb, setPaused, waitingWeb } from './online';
+import { FEES, acceptWeb, deliveryInfo, markOut, refuseWeb, setPaused, unavailDone, unavailForTill, waitingWeb } from './online';
 
 const cust = { name: 'Afi', tel: '90123456', addr: 'Bè Kpota', landmark: 'Pharmacie' };
 const web = (id: string, o: Partial<Alert> = {}): Alert => ({
@@ -32,6 +32,14 @@ describe('online orders at the till', () => {
     expect(o.lines[0].round).toMatch(/^r\d+$/);
     expect(typeof o.lines[0].sentAt).toBe('number');
     expect(d.inbox[0]).toMatchObject({ status: 'confirmed', by: 'Ama', order: 'L-001', fee: 1000, skip: [1] });
+  });
+
+  it('the accepted order keeps where to deliver, whom to call and the customer\'s note, for the till and the rider', () => {
+    const d = st([web('w1', { note: 'appeler en arrivant' })]);
+    acceptWeb('w1', 'ama', 'Ama', 1000, [])(d);
+    expect(d.orders['L-001'].cust).toMatchObject({ ...cust, note: 'appeler en arrivant' });
+    expect(deliveryInfo(d.orders['L-001'])).toEqual({ tel: '90123456', addr: 'Bè Kpota', landmark: 'Pharmacie', note: 'appeler en arrivant' });
+    expect(deliveryInfo({ w: 'ama', g: 1, at: 1, ready: false, bill: null, lines: [], kind: 'deliv', cust: { name: 'X', tel: '1' } })).toBeNull();
   });
 
   it('accepting twice, or replayed, still makes one order', () => {
@@ -89,6 +97,16 @@ describe('online orders at the till', () => {
   it('lists the online orders waiting, oldest first', () => {
     const d = st([web('w2', { at: 20 }), web('w1', { at: 10 }), web('w3', { status: 'refused' }), { id: 'q1', kind: 'qr', table: 'E1', at: 1, status: 'new', lines: [] }]);
     expect(waitingWeb(d).map(x => x.id)).toEqual(['w1', 'w2']);
+  });
+
+  it('an item the kitchen marks unavailable on an online delivery reaches the till, until the customer is told', () => {
+    const base = { w: 'ama', g: 1, at: 1, ready: false, bill: null, lines: [], kind: 'deliv' as const };
+    const un = (id: string, table: string, to: string | null): Alert => ({ id, kind: 'unavail', table, to, at: 1, status: 'new', station: 'cuisine', lines: [{ id: 'riz', qty: 1, name: 'Riz gras' }] });
+    const d = st([un('u1', 'L-001', 'ama'), un('u2', 'E1', 'kossi'), un('u3', 'L-002', 'kossi')], { 'L-001': { ...base, web: 'w1' }, 'L-002': { ...base, w: 'kossi' }, E1: { ...base, w: 'kossi', kind: undefined } });
+    expect(unavailForTill(d).map(x => x.id)).toEqual(['u1']);
+    expect(unavailDone('u1', 'Ama')(d)).toMatchObject({ kind: 'web', tid: 'L-001', text: 'Client prévenu · article indisponible · Livraison L-001' });
+    expect(unavailForTill(d)).toEqual([]);
+    expect(unavailDone('u1', 'Ama')(d)).toBeUndefined();
   });
 
   it('waiter tablets never get online orders', () => {

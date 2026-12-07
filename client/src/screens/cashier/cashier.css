@@ -284,3 +284,5 @@
 .cash-web-sw .short { display: none; }
 @media (max-width: 1700px) { .cash-web-sw .long { display: none; } .cash-web-sw .short { display: inline; } }
 @media (max-width: 1500px) { .cash-web-sw .lbl { display: none; } .cash-web-sw { width: 44px; padding: 0; justify-content: center; } }
+.cash-deliv { padding: 14px 22px 0; margin-bottom: 0; }
+.cash-web-tel.small { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }

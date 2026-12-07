@@ -13,7 +13,7 @@ import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
 import { MoveCancelSheet, MovesSheet } from './Moves';
 import { OnlineOrders, OnlineSwitch } from './OnlineOrders';
-import { markOut } from './online';
+import { deliveryInfo, markOut } from './online';
 import './cashier.css';
 import { PrintSheet, useTicketCtx } from '../kitchen/Tools';
 import { autoPrintOn, useAutoPrint } from '../../lib/ticketPrint';
@@ -261,6 +261,17 @@ function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; on
             {pend ? (b.outdated ? 'Modifiée · à réimprimer' : 'À encaisser') : canc ? 'Ticket annulé' : 'Encaissée à ' + hm(b.paidAt || Date.now())}
           </span>
         </div>
+        {(() => {
+          const info = deliveryInfo(web);
+          return info && (
+            <div className="cash-web-cust cash-deliv">
+              {info.tel && <a className="cash-web-tel" href={'tel:' + info.tel}><Icon name="call" />{info.tel.replace(/(\d{2})(?=\d)/g, '$1 ')}</a>}
+              {info.addr && <span><Icon name="location_on" size={18} />{info.addr}</span>}
+              {info.landmark && <span><Icon name="signpost" size={18} />{info.landmark}</span>}
+              {info.note && <span className="cash-web-note"><Icon name="sticky_note_2" size={18} />{info.note}</span>}
+            </div>
+          );
+        })()}
         <div className="cash-lines">
           <div className="cash-line th"><span>Qté</span><span>Article</span><span>P.U.</span><span>Total</span></div>
           {b.lines.map((l, i) => (

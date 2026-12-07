@@ -24,7 +24,7 @@ export const acceptWeb = (id: string, me: string, short: string, fee: number, sk
     dest: l.dest === 'bar' ? 'bar' : 'cuisine', round, sentAt: now,
   }));
   const tid = nextOrderId(d, 'deliv');
-  const o: Order = { w: me, g: 1, at: now, ready: false, bill: { mode: 'counter', at: now }, lines, kind: 'deliv', cust: { ...(e.cust || { name: '' }) }, fee, web: id };
+  const o: Order = { w: me, g: 1, at: now, ready: false, bill: { mode: 'counter', at: now }, lines, kind: 'deliv', cust: { ...(e.cust || { name: '' }), ...(e.note ? { note: e.note } : {}) }, fee, web: id };
   d.orders[tid] = o;
   e.status = 'confirmed'; e.by = short; e.order = tid; e.fee = fee; e.skip = skip.slice().sort((a, b) => a - b);
   return { kind: 'web', tid, text: 'Commande en ligne acceptée · Livraison ' + tid };
@@ -52,3 +52,19 @@ export const setPaused = (paused: boolean, short: string) => (d: State): EventIn
 
 /** online orders waiting for the cashier's call, oldest first */
 export const waitingWeb = (st: State): Alert[] => (st.inbox || []).filter(x => x.kind === 'web' && x.status === 'new').sort((a, b) => a.at - b.at);
+
+/** what the till shows on an online delivery's bill: where to go, whom to call, the customer's note */
+export const deliveryInfo = (o: Order | undefined): { tel: string; addr: string; landmark: string; note: string } | null =>
+  o && o.web ? { tel: o.cust?.tel || '', addr: o.cust?.addr || '', landmark: o.cust?.landmark || '', note: o.cust?.note || '' } : null;
+
+/** items the kitchen or the bar marked unavailable on an online delivery: the cashier calls the customer (tablets
+ *  never see these orders) */
+export const unavailForTill = (st: State): Alert[] =>
+  (st.inbox || []).filter(x => x.kind === 'unavail' && x.status === 'new' && !!st.orders[x.table]?.web).sort((a, b) => a.at - b.at);
+
+export const unavailDone = (id: string, short: string) => (d: State): EventInput | void => {
+  const e = (d.inbox || []).find(y => y.id === id && y.kind === 'unavail');
+  if (!e || e.status !== 'new') return;
+  e.status = 'done'; e.doneBy = short;
+  return { kind: 'web', tid: e.table, text: 'Client prévenu · article indisponible · Livraison ' + e.table };
+};

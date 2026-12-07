@@ -34,7 +34,8 @@ export interface Line {
 
 export interface Discount { label: string; amount: number; reason: string; by: string }
 export interface BillRequest { mode: 'print' | 'tablet' | 'counter'; at: number; outdated?: number; reopened?: number }
-export interface Customer { name: string; tel?: string; when?: string; addr?: string; landmark?: string }
+/** `note`: what an online customer wrote for the order (« appeler en arrivant ») */
+export interface Customer { name: string; tel?: string; when?: string; addr?: string; landmark?: string; note?: string }
 
 export interface Order {
   /** waiter id */

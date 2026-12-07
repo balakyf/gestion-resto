@@ -9,7 +9,7 @@ import { chime, wakeAudio } from '../../lib/chime';
 import { inHours } from '../../lib/hours';
 import type { Alert } from '../../lib/types';
 import { Btn, Chip, Icon, Sheet, cx } from '../../ui/ui';
-import { FEES, acceptWeb, refuseWeb, setPaused, waitingWeb } from './online';
+import { FEES, acceptWeb, refuseWeb, setPaused, unavailDone, unavailForTill, waitingWeb } from './online';
 
 const REPEAT = 2 * 60000;
 const subTotal = (x: Alert) => x.lines.reduce((a, l) => a + l.qty * (l.unit || 0), 0);
@@ -18,17 +18,20 @@ export function OnlineOrders({ me, short }: { me: string; short: string }) {
   const st = useAppState();
   const now = useNow(15000);
   const list = waitingWeb(st);
+  const un = unavailForTill(st);
   const [open, setOpen] = useState<string | null>(null);
 
   // a new order rings and shows a toast; while one waits more than 2 minutes, the chime comes back every 2 minutes
   const seen = useRef<Set<string> | null>(null);
-  const ids = list.map(x => x.id).join(',');
+  const ids = list.concat(un).map(x => x.id).join(',');
   useEffect(() => {
     if (seen.current) {
       const fresh = list.filter(x => !seen.current!.has(x.id));
+      const freshUn = un.filter(x => !seen.current!.has(x.id));
       if (fresh.length) { chime(); toast('Nouvelle commande en ligne · ' + (fresh[fresh.length - 1].cust?.name || '')); }
+      else if (freshUn.length) { chime(); toast('Article indisponible · Livraison ' + freshUn[0].table + ' : appelez le client', true); }
     }
-    seen.current = new Set(list.map(x => x.id));
+    seen.current = new Set(list.concat(un).map(x => x.id));
   }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setInterval(() => { if (waitingWeb(getStore().state).some(x => Date.now() - x.at > REPEAT)) chime(); }, REPEAT);
@@ -44,11 +47,24 @@ export function OnlineOrders({ me, short }: { me: string; short: string }) {
   // accepted or refused on another screen meanwhile: the sheet closes
   useEffect(() => { if (open && !cur) setOpen(null); }, [open, cur]);
 
-  if (!list.length) return null;
+  if (!list.length && !un.length) return null;
   return (
     <section className="cash-web" aria-label="Commandes en ligne">
       <div className="cash-web-title"><Icon name="delivery_dining" size={19} />Commandes en ligne · {list.length}</div>
       <div className="cash-web-list scroll">
+        {un.map(x => {
+          const o = st.orders[x.table], tel = o?.cust?.tel || '';
+          return (
+            <div key={x.id} className="cash-web-card late">
+              <span className="cash-web-top"><b className="ellipsis bad-ink">Indisponible · Livraison {x.table}</b><span className="muted tnum">{hm(x.at)}</span></span>
+              <span className="ellipsis">{x.lines.map(l => l.qty + ' × ' + l.name).join(', ')}{o?.cust?.name ? ' · ' + o.cust.name : ''}</span>
+              <span className="cash-web-sum">
+                {tel ? <a className="cash-web-tel small" href={'tel:' + tel}><Icon name="call" size={18} />{tel.replace(/(\d{2})(?=\d)/g, '$1 ')}</a> : <span />}
+                <Btn variant="outline" size="sm" icon="check" onClick={() => getStore().update(unavailDone(x.id, short))}>Client prévenu</Btn>
+              </span>
+            </div>
+          );
+        })}
         {list.map(x => (
           <button key={x.id} type="button" className={cx('cash-web-card', now - x.at > REPEAT && 'late')} onClick={() => setOpen(x.id)}>
             <span className="cash-web-top"><b className="ellipsis">{x.cust?.name}</b><span className="muted tnum">{hm(x.at)} · il y a {ago(x.at, now)}</span></span>
