@@ -7,9 +7,9 @@ import { cap, dateFr, money, plural } from '../../lib/format';
 import type { Resa, ResaStatus } from '../../lib/types';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
 import { createTakeaway, dayKey, nextOrderId, saveResa, setResaStatus } from './actions';
+import { FEES } from '../cashier/online';
 import type { TabletScreen } from './Tablet';
 
-const FEES = [500, 1000, 1500, 2000];
 
 /** a titled set of buttons: not a <label>, so a tap beside the buttons never picks the first one */
 const Group = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="field" role="group" aria-label={label}>{label}{children}</div>;

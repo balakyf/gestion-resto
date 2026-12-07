@@ -49,6 +49,9 @@ export interface Order {
   kind?: 'take' | 'deliv';
   cust?: Customer;
   fee?: number;
+  /** an online order: the alert it came from, and when it left with the rider */
+  web?: string;
+  out?: number;
   mgrAt?: number;
   movedFrom?: string;
   movedAt?: number;
@@ -181,7 +184,8 @@ export interface Shift {
 
 export interface Alert {
   id: string;
-  kind: 'unavail' | 'qr' | 'call' | 'bill';
+  kind: 'unavail' | 'qr' | 'call' | 'bill' | 'web';
+  /** empty for an online order ('web'): it has no table */
   table: string;
   to?: string | null;
   at: number;
@@ -192,6 +196,11 @@ export interface Alert {
   /** QR order: the customer's first name, and the lines the waiter left out (by position) */
   name?: string;
   skip?: number[];
+  /** online order: who to deliver to, the customer's note; once accepted, the delivery order and its fee */
+  cust?: Customer;
+  note?: string;
+  order?: string;
+  fee?: number;
   lines: { id: string; qty: number; name: string; detail?: string; unit?: number; note?: string; dest?: Dest; variant?: string }[];
 }
 

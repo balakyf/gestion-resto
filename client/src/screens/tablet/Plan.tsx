@@ -144,7 +144,7 @@ export function Plan({ me, since, go, seat }: Props) {
   );
 }
 
-const KIND: Record<Alert['kind'], [string, string]> = { qr: ['qr_code_2', 'Commande QR'], call: ['front_hand', 'Appel'], bill: ['receipt_long', 'L’addition'], unavail: ['remove_shopping_cart', 'Indisponible'] };
+const KIND: Record<Alert['kind'], [string, string]> = { qr: ['qr_code_2', 'Commande QR'], call: ['front_hand', 'Appel'], bill: ['receipt_long', 'L’addition'], unavail: ['remove_shopping_cart', 'Indisponible'], web: ['delivery_dining', 'Commande en ligne'] };
 function InboxRow({ x, now, free, onOpen }: { x: Alert; now: number; free: boolean; onOpen: () => void }) {
   const sub = x.kind === 'unavail' ? x.lines.map(l => l.qty + ' × ' + l.name).join(', ') + ' · ' + (x.station === 'bar' ? 'bar' : 'cuisine')
     : x.kind === 'qr' ? plural(x.lines.reduce((a, l) => a + l.qty, 0), 'article', 'articles') + (x.name ? ' · ' + x.name : '') + (free ? ' · table libre' : '')

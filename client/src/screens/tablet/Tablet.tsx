@@ -125,8 +125,9 @@ function TabletApp({ me }: { me: string }) {
 }
 
 /** an unavailable item goes to its table's waiter; a QR order, a call or a bill request to the table's waiter,
- *  or to every waiter while the table is free */
+ *  or to every waiter while the table is free. Online orders never reach a tablet. */
 export const alertForMe = (x: Alert, me: string, orders: Record<string, Order>): boolean => {
+  if (x.kind === 'web') return false; // online orders are the till's: they have no table
   if (x.kind === 'unavail') return !x.to || x.to === me;
   const o = orders[x.table];
   return !o || !o.w || o.w === me;
