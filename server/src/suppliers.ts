@@ -177,9 +177,9 @@ async function receivePo(c: Client, u: User, id: string, b: any) {
     if (!q && !e) continue;
     if (!a) bad('Article introuvable : ' + l.name);
     if (q) {
-      // the average cost follows what the stock is worth
+      // the average cost follows what the stock is worth (an unknown cost of 0 is replaced by the price paid)
       const held = Math.max(0, a!.qty.mag + a!.qty.bar + a!.qty.cui);
-      const avg = held > 0 ? Math.round((held * a!.cost + q * l.cost) / (held + q)) : l.cost;
+      const avg = held > 0 && a!.cost > 0 ? Math.round((held * a!.cost + q * l.cost) / (held + q)) : l.cost;
       // the movement is valued at the price paid
       await move(c, { ...a!, cost: l.cost }, 'reception', 'mag', q, u, ref);
       if (avg !== a!.cost) { await c.query(`UPDATE stock_articles SET record = jsonb_set(record, '{cost}', to_jsonb($2::int)) WHERE id = $1`, [a!.id, avg]); a!.cost = avg; }
