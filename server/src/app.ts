@@ -17,8 +17,10 @@ import { supplierRoutes } from './suppliers.js';
 import { customerRoutes } from './customers.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
+  // trust only proxies on this machine or the Docker network (Apache): the client address is the one Apache adds,
+  // never what the client wrote before it
   // the menu travels as one record with its photos (about 30 KB each), hence the 20 MB limit
-  const app = Fastify({ logger: process.env.NODE_ENV === 'production', trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
+  const app = Fastify({ logger: process.env.NODE_ENV === 'production', trustProxy: 'loopback, uniquelocal', bodyLimit: 20 * 1024 * 1024 });
   app.setErrorHandler((err: { statusCode?: number }, _req, reply) => {
     if (err.statusCode === 413) return reply.code(413).send({ error: 'Envoi trop volumineux : retirez ou réduisez des photos.' });
     return reply.send(err);

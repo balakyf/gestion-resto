@@ -73,6 +73,13 @@ export async function onlineMenu(now: Date) {
   return { name: settings.name || 'Au Village', phone: String(settings.phone || ''), cats, items, soldout, open, reason, hours };
 }
 
+/** online orders waiting for the cashier's call, all phones together: a flood can never bury the till */
+export const MAX_WAITING = 15;
+async function waitingAll(): Promise<number> {
+  const r = await pool.query(`SELECT count(*)::int AS n FROM entities WHERE key LIKE 'alert:%' AND value->>'kind' = 'web' AND value->>'status' = 'new'`);
+  return r.rows[0].n;
+}
+
 async function waitingFor(tel: string): Promise<number> {
   const r = await pool.query(`SELECT count(*)::int AS n FROM entities WHERE key LIKE 'alert:%' AND value->>'kind' = 'web' AND value->>'status' = 'new' AND value->'cust'->>'tel' = $1`, [tel]);
   return r.rows[0].n;
@@ -82,6 +89,7 @@ export async function onlineOrder(body: any, ip: string, now: Date) {
   const b = body && typeof body === 'object' ? body : {};
   const st = await onlineState(now);
   if (!st.open) bad(st.reason === 'paused' ? PAUSED_MSG : closedMsg(st.hours), 409);
+  if (await waitingAll() >= MAX_WAITING) bad('Trop de commandes en attente pour le moment. Appelez-nous ou réessayez dans quelques minutes.', 429);
   if (tooMany('ip:' + ip, 20, 10 * 60000)) bad('Trop de demandes. Réessayez dans quelques minutes.', 429);
   const name = text(b.name, 40), addr = text(b.addr, 120), landmark = text(b.landmark, 120), note = text(b.note, 300);
   if (!name) bad('Indiquez votre nom.');
@@ -108,9 +116,14 @@ export async function onlineStatus(q: { id?: unknown }) {
   if (!a || a.kind !== 'web') notFound();
   const settings = (await read('settings')) || {};
   const skip = new Set(Array.isArray(a!.skip) ? a!.skip : []);
-  const lines = (a!.lines || []).map((l, i) => ({ name: l.name, qty: l.qty, unit: l.unit, detail: l.detail, skipped: skip.has(i) }));
   const fee = typeof a!.fee === 'number' ? a!.fee : null;
-  const out = (status: Status, total: number | null) => ({ status, fee: status === 'waiting' || status === 'refused' ? null : fee, total, lines, phone: String(settings.phone || '') });
+  // `live`: the uids still on the order or the ticket. A line left out at the till, or cancelled since (the kitchen
+  // marked it unavailable), shows as left out. A line split onto another bill keeps its uid as a prefix (uid~x).
+  const out = (status: Status, total: number | null, live?: string[]) => {
+    const kept = (i: number) => !skip.has(i) && (!live || live.some(u => u === id + '-' + i || u.startsWith(id + '-' + i + '~')));
+    const lines = (a!.lines || []).map((l, i) => ({ name: l.name, qty: l.qty, unit: l.unit, detail: l.detail, skipped: !kept(i) }));
+    return { status, fee: status === 'waiting' || status === 'refused' ? null : fee, total, lines, phone: String(settings.phone || '') };
+  };
   if (a!.status === 'new') return out('waiting', null);
   if (a!.status !== 'confirmed') return out('refused', null);
   const o = (await pool.query(`SELECT value FROM entities WHERE key LIKE 'order:%' AND value->>'web' = $1 LIMIT 1`, [id])).rows[0]?.value;
@@ -118,17 +131,18 @@ export async function onlineStatus(q: { id?: unknown }) {
     const kept = (o.lines || []).filter((l: any) => l && l.status !== 'draft' && l.status !== 'cancelled');
     // the same sum as the bill (billOf in rules/money.ts, not imported: it would load the rules before they exist)
     const total = Math.max(0, kept.reduce((t: number, l: any) => t + (Number(l.qty) || 0) * Math.round(Number(l.unit) || 0), 0) + Math.round(Number(o.fee) || 0) - Math.round(Number(o.discount?.amount) || 0));
-    if (!kept.length) return out('cancelled', null);
-    if (o.out) return out('out', total);
-    if (kept.every((l: any) => l.status === 'ready' || l.status === 'served')) return out('ready', total);
-    if (kept.some((l: any) => l.status === 'prep' || l.status === 'ready' || l.status === 'served')) return out('preparing', total);
-    return out('confirmed', total);
+    const live = kept.map((l: any) => String(l.uid));
+    if (!kept.length) return out('cancelled', null, live);
+    if (o.out) return out('out', total, live);
+    if (kept.every((l: any) => l.status === 'ready' || l.status === 'served')) return out('ready', total, live);
+    if (kept.some((l: any) => l.status === 'prep' || l.status === 'ready' || l.status === 'served')) return out('preparing', total, live);
+    return out('confirmed', total, live);
   }
   const p = (await pool.query(
     `SELECT record, status FROM payments WHERE (record->>'paidAt')::bigint > $2
        AND EXISTS (SELECT 1 FROM jsonb_array_elements(record->'lines') l WHERE left(l->>'uid', length($1)) = $1)
      ORDER BY ticket_no DESC LIMIT 1`, [id + '-', Date.now() - 24 * 3600000])).rows[0];
-  if (p && p.status === 'paid') return out('delivered', Number(p.record.total) || 0);
+  if (p && p.status === 'paid') return out('delivered', Number(p.record.total) || 0, (p.record.lines || []).map((l: any) => String(l.uid || '')));
   return out('cancelled', null);
 }
 

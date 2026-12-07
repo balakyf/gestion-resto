@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { pool } from '../src/db.js';
-import { inHours, onlineState, onlineRoutes } from '../src/online.js';
+import { inHours, onlineState, onlineRoutes, MAX_WAITING } from '../src/online.js';
+import { buildApp } from '../src/app.js';
 import { resetDb, appForTest, mkStaff, login, cs, post, state, ALL_ACCESS, ALL_PERMS, TEST_CARTE } from './helpers.js';
 
 const at = (iso: string) => new Date(iso);
@@ -131,6 +132,25 @@ describe('online orders', () => {
       expect((await send({ lines: [pouletEntier], ...afi, tel: '90-12-34-56' })).statusCode).toBe(429);
     });
 
+    it('at most a few online orders wait at the till at once, whatever phones and addresses send them', async () => {
+      expect(MAX_WAITING).toBe(15);
+      for (let i = 0; i < MAX_WAITING; i++) expect((await send({ lines: [pouletEntier], ...afi, tel: '9' + String(1000000 + i) })).statusCode).toBe(200);
+      const r = await send({ lines: [pouletEntier], ...afi, tel: '97777777' });
+      expect(r.statusCode).toBe(429);
+      expect(r.json().error).toBe('Trop de commandes en attente pour le moment. Appelez-nous ou réessayez dans quelques minutes.');
+    });
+
+    it('a client cannot choose its own address with a forged X-Forwarded-For header', async () => {
+      const a = await buildApp();
+      a.get('/__ip', async req => ({ ip: req.ip }));
+      await a.ready();
+      const ip = async (h?: string) => (await a.inject({ url: '/__ip', remoteAddress: '172.17.0.1', ...(h ? { headers: { 'x-forwarded-for': h } } : {}) })).json().ip;
+      // Apache adds the real address at the right end; what the client wrote before it is ignored
+      expect(await ip('1.2.3.4, 9.9.9.9')).toBe('9.9.9.9');
+      expect(await ip('9.9.9.9')).toBe('9.9.9.9');
+      await a.close();
+    });
+
     it('refuses what is not on sale, sold out, empty, or too much', async () => {
       const s = await state(app, manager);
       const carte = JSON.parse(JSON.stringify(TEST_CARTE));
@@ -209,6 +229,30 @@ describe('online orders', () => {
       await order1();
       const keys = (await pool.query(`SELECT key FROM entities WHERE key IN ('alert:w7', 'alert:w25')`)).rows.map(r => r.key);
       expect(keys).toEqual(['alert:w7']);
+    });
+
+    it('a line the kitchen marks unavailable shows as left out to the customer, before and after payment', async () => {
+      const r0 = await send({ lines: [pouletEntier, { id: 'riz', qty: 1 }], ...afi });
+      const id = r0.json().id;
+      let s = await state(app, till);
+      const a = s.data.inbox.find((x: any) => x.id === id);
+      const now = Date.now();
+      const lines = a.lines.map((l: any, i: number) => ({ ...l, uid: id + '-' + i, status: 'sent', round: 'r' + now, sentAt: now }));
+      await post(app, till, cs({ 'order:L-001': { w: 'ama', g: 1, at: now, ready: false, bill: null, kind: 'deliv', cust: a.cust, fee: 500, web: id, lines }, ['alert:' + id]: { ...a, status: 'confirmed', by: 'Ama', order: 'L-001', fee: 500, skip: [] } }, { 'order:L-001': null, ['alert:' + id]: s.revs['alert:' + id] }));
+      s = await state(app, manager);
+      const o = s.data.orders['L-001'];
+      const r = await post(app, manager, cs({ 'order:L-001': { ...o, lines: [o.lines[0], { ...o.lines[1], status: 'cancelled', unavail: true }] } }, { 'order:L-001': s.revs['order:L-001'] }));
+      expect(r.statusCode, r.body).toBe(200);
+      let st = (await get('/api/online/status?id=' + id)).json();
+      expect(st.lines.map((l: any) => l.skipped)).toEqual([false, true]);
+      expect(st.total).toBe(7800 + 500);
+      // paid: the ticket has no line for the riz, which stays left out
+      await post(app, till, cs({ shift: { closed: false, float: 0 } }, { shift: null }));
+      s = await state(app, till);
+      await post(app, till, cs({ 'paid:L-001-p1': { id: 'L-001-p1', src: 'L-001', w: 'ama', status: 'paid', recv: 9000, doc: 'ticket', lines: [] } }, { 'paid:L-001-p1': null, 'order:L-001': s.revs['order:L-001'] }, { del: ['order:L-001'] }));
+      st = (await get('/api/online/status?id=' + id)).json();
+      expect(st).toMatchObject({ status: 'delivered', total: 8300 });
+      expect(st.lines.map((l: any) => l.skipped)).toEqual([false, true]);
     });
 
     it('status shows a refusal and the lines left out', async () => {
