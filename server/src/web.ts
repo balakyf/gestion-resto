@@ -12,7 +12,7 @@ export function webRoot(): string {
 }
 
 // one page app: every screen's address serves the same index.html, which picks the screen from the path
-const pages = ['/', '/tablette', '/cuisine', '/bar', '/caisse', '/manager', '/stock', '/qr'];
+const pages = ['/', '/equipe', '/tablette', '/cuisine', '/bar', '/caisse', '/manager', '/stock', '/qr'];
 
 export async function webRoutes(app: FastifyInstance): Promise<void> {
   const root = webRoot();

@@ -34,7 +34,8 @@ export interface Line {
 
 export interface Discount { label: string; amount: number; reason: string; by: string }
 export interface BillRequest { mode: 'print' | 'tablet' | 'counter'; at: number; outdated?: number; reopened?: number }
-export interface Customer { name: string; tel?: string; when?: string; addr?: string; landmark?: string }
+/** `note`: what an online customer wrote for the order (« appeler en arrivant ») */
+export interface Customer { name: string; tel?: string; when?: string; addr?: string; landmark?: string; note?: string }
 
 export interface Order {
   /** waiter id */
@@ -49,6 +50,9 @@ export interface Order {
   kind?: 'take' | 'deliv';
   cust?: Customer;
   fee?: number;
+  /** an online order: the alert it came from, and when it left with the rider */
+  web?: string;
+  out?: number;
   mgrAt?: number;
   movedFrom?: string;
   movedAt?: number;
@@ -91,7 +95,11 @@ export type Shape = 'round' | 'square' | 'rect' | 'big';
 export interface TableDef { id: string; zone: string; seats: number; shape?: Shape; x?: number; y?: number }
 export interface Floor { zones: Zone[]; tables: TableDef[] }
 
-export interface Settings { name?: string; address?: string; phone?: string; nif?: string; rccm?: string; footer?: string }
+/** online ordering hours: 'HH:MM', and the days open (0 = Sunday). A closing time before the opening time closes after midnight. */
+export interface Hours { from: string; to: string; days: number[] }
+export interface Settings { name?: string; address?: string; phone?: string; nif?: string; rccm?: string; footer?: string; online?: Hours }
+/** the till's switch that pauses online orders */
+export interface OnlineSwitch { paused: boolean; by: string; at: number }
 
 export interface Staff {
   id: string;
@@ -177,7 +185,8 @@ export interface Shift {
 
 export interface Alert {
   id: string;
-  kind: 'unavail' | 'qr' | 'call' | 'bill';
+  kind: 'unavail' | 'qr' | 'call' | 'bill' | 'web';
+  /** empty for an online order ('web'): it has no table */
   table: string;
   to?: string | null;
   at: number;
@@ -188,6 +197,11 @@ export interface Alert {
   /** QR order: the customer's first name, and the lines the waiter left out (by position) */
   name?: string;
   skip?: number[];
+  /** online order: who to deliver to, the customer's note; once accepted, the delivery order and its fee */
+  cust?: Customer;
+  note?: string;
+  order?: string;
+  fee?: number;
   lines: { id: string; qty: number; name: string; detail?: string; unit?: number; note?: string; dest?: Dest; variant?: string }[];
 }
 
@@ -227,6 +241,8 @@ export interface State {
   carteRev: number;
   floor: Floor;
   settings: Settings;
+  /** online orders paused at the till */
+  online?: OnlineSwitch | null;
   staff: Staff[];
   paid: Paid[];
   moves: CashMove[];

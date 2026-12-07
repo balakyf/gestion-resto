@@ -7,6 +7,7 @@ import { liveRoutes } from './live.js';
 import { webRoutes } from './web.js';
 import { stockRoutes } from './stock.js';
 import { qrRoutes } from './qr.js';
+import { onlineRoutes } from './online.js';
 import { reportRoutes } from './reports.js';
 import { expenseRoutes } from './expenses.js';
 import { journalRoutes } from './journal.js';
@@ -16,18 +17,24 @@ import { supplierRoutes } from './suppliers.js';
 import { customerRoutes } from './customers.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
+  // trust only proxies on this machine or the Docker network (Apache): the client address is the one Apache adds,
+  // never what the client wrote before it
   // the menu travels as one record with its photos (about 30 KB each), hence the 20 MB limit
-  const app = Fastify({ logger: process.env.NODE_ENV === 'production', trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
+  const app = Fastify({ logger: process.env.NODE_ENV === 'production', trustProxy: 'loopback, uniquelocal', bodyLimit: 20 * 1024 * 1024 });
   app.setErrorHandler((err: { statusCode?: number }, _req, reply) => {
     if (err.statusCode === 413) return reply.code(413).send({ error: 'Envoi trop volumineux : retirez ou réduisez des photos.' });
     return reply.send(err);
   });
   await app.register(cookie);
+  // the session cookie is https-only: a browser that saw the site once over https stops opening it with http://,
+  // where it could not sign in (browsers ignore this header on a plain http answer)
+  if (process.env.COOKIE_SECURE === '1') app.addHook('onRequest', async (_req, reply) => { reply.header('strict-transport-security', 'max-age=31536000'); });
   authRoutes(app);
   changeRoutes(app);
   snapshotRoutes(app);
   stockRoutes(app);
   qrRoutes(app);
+  onlineRoutes(app);
   reportRoutes(app);
   expenseRoutes(app);
   journalRoutes(app);

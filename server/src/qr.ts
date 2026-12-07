@@ -29,17 +29,17 @@ export async function qrPath(table: string): Promise<string> {
   return '/qr?t=' + encodeURIComponent(table) + '&k=' + await tableKey(table);
 }
 
-const bad = (m: string, status = 400): never => { throw new HttpError(status, m); };
+export const bad = (m: string, status = 400): never => { throw new HttpError(status, m); };
 
 type Choice = [string, number];
 type Group = { label?: string; req?: boolean; multi?: boolean; variant?: boolean; choices?: Choice[] };
 type Item = { id: string; name: string; cat: string; price: number; groups?: Group[]; active?: boolean; removed?: boolean; photo?: string };
 type Carte = { cats: { id: string; name: string; dest?: string }[]; items: Item[] };
 
-async function read(k: string): Promise<any> {
+export async function read(k: string): Promise<any> {
   return (await pool.query('SELECT value FROM entities WHERE key = $1', [k])).rows[0]?.value;
 }
-const onSale = (it: Item) => it && it.active !== false && !it.removed;
+export const onSale = (it: Item) => it && it.active !== false && !it.removed;
 
 /** the table named by the link, if its key is right and it is still on the floor plan */
 async function tableOf(q: { t?: unknown; k?: unknown }): Promise<{ id: string; zone: string }> {
@@ -64,17 +64,23 @@ async function waiterOf(table: string): Promise<string | null> {
 /** a small fingerprint of a photo, so the page asks for it again only when it changed */
 const photoTag = (p: string) => createHmac('sha1', 'photo').update(p).digest('hex').slice(0, 10);
 
-export async function qrMenu(q: { t?: unknown; k?: unknown }) {
-  const table = await tableOf(q);
+/** the menu a customer sees: items on sale (photos by reference), their categories, and what is sold out */
+export async function menuItems() {
   const carte: Carte = (await read('carte')) || { cats: [], items: [] };
-  const sold = (await pool.query(`SELECT key FROM entities WHERE key LIKE 'soldout:%' AND (value->>'out')::boolean`)).rows.map((r: any) => String(r.key).slice('soldout:'.length));
-  const settings = (await read('settings')) || {};
+  const soldout = (await pool.query(`SELECT key FROM entities WHERE key LIKE 'soldout:%' AND (value->>'out')::boolean`)).rows.map((r: any) => String(r.key).slice('soldout:'.length));
   const items = (carte.items || []).filter(onSale).map(it => ({
     id: it.id, name: it.name, cat: it.cat, price: it.price, groups: (it.groups || []).map(g => ({ label: g.label || '', req: !!g.req, multi: !!g.multi, variant: !!g.variant, choices: g.choices || [] })),
     ...(it.photo ? { photo: photoTag(it.photo) } : {}),
   }));
   const cats = (carte.cats || []).filter(c => items.some(i => i.cat === c.id)).map(c => ({ id: c.id, name: c.name, dest: c.dest === 'bar' ? 'bar' : 'cuisine' }));
-  return { table: table.id, zone: table.zone, name: settings.name || 'Au Village', cats, items, soldout: sold, waiter: await waiterOf(table.id) };
+  return { cats, items, soldout };
+}
+
+export async function qrMenu(q: { t?: unknown; k?: unknown }) {
+  const table = await tableOf(q);
+  const settings = (await read('settings')) || {};
+  const { cats, items, soldout } = await menuItems();
+  return { table: table.id, zone: table.zone, name: settings.name || 'Au Village', cats, items, soldout, waiter: await waiterOf(table.id) };
 }
 
 /** the price, the detail and the size of one order line, from the choices the customer ticked (never from a price it sends) */
@@ -99,7 +105,7 @@ export function priced(it: Item, sel: Record<string, unknown>): { unit: number; 
 
 // ---------- limits: a page left open, or someone playing with the link, cannot flood the waiters ----------
 const hits = new Map<string, number[]>();
-function tooMany(k: string, max: number, ms: number): boolean {
+export function tooMany(k: string, max: number, ms: number): boolean {
   const now = Date.now(), list = (hits.get(k) || []).filter(t => now - t < ms);
   if (list.length >= max) { hits.set(k, list); return true; }
   list.push(now); hits.set(k, list);
@@ -113,24 +119,26 @@ async function newAlerts(table: string, kind: string): Promise<number> {
   return r.rows[0].n;
 }
 
-/** handled alerts older than 6 hours (and unanswered ones older than 12) leave the shared records with the next one */
+/** handled alerts older than 6 hours (and unanswered ones older than 12) leave the shared records with the next one.
+ *  Online orders stay 24 hours whatever their status: the customer's status page reads them all evening. */
 async function oldAlerts(): Promise<Record<string, number>> {
   const now = Date.now();
   const r = await pool.query(
     `SELECT key, rev FROM entities WHERE key LIKE 'alert:%' AND (value->>'at') ~ '^[0-9]+$'
-       AND ((value->>'status' <> 'new' AND (value->>'at')::bigint < $1) OR (value->>'at')::bigint < $2) LIMIT 40`,
-    [now - 6 * 3600000, now - 12 * 3600000]);
+       AND (CASE WHEN value->>'kind' = 'web' THEN (value->>'at')::bigint < $3
+            ELSE ((value->>'status' <> 'new' AND (value->>'at')::bigint < $1) OR (value->>'at')::bigint < $2) END) LIMIT 40`,
+    [now - 6 * 3600000, now - 12 * 3600000, now - 24 * 3600000]);
   return Object.fromEntries(r.rows.map((x: any) => [x.key, Number(x.rev)]));
 }
 
-async function addAlert(alert: Record<string, unknown>, text: string, tid: string): Promise<void> {
+export async function addAlert(alert: Record<string, unknown>, text: string, tid?: string, kind = 'qr'): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     const old = await oldAlerts();
     const k = 'alert:' + alert.id;
     try {
       await applyChangeset(CUSTOMER, {
         id: 'qr-' + alert.id, base: { [k]: null, ...old }, set: { [k]: alert }, del: Object.keys(old),
-        events: [{ kind: 'qr', text, tid }],
+        events: [{ kind, text, ...(tid ? { tid } : {}) }],
       });
       return;
     } catch (e) {
@@ -141,17 +149,28 @@ async function addAlert(alert: Record<string, unknown>, text: string, tid: strin
   }
 }
 
-const newId = (p: string) => p + Date.now().toString(36) + randomBytes(3).toString('hex');
+export const newId = (p: string) => p + Date.now().toString(36) + randomBytes(3).toString('hex');
 
 export async function qrOrder(body: any, ip: string) {
   const table = await tableOf(body || {});
   if (tooMany('ip:' + ip, 20, 10 * 60000) || tooMany('t:' + table.id, 8, 10 * 60000)) bad('Trop de demandes : appelez un serveur.', 429);
   if (await newAlerts(table.id, 'qr') >= 3) bad('Vos commandes précédentes attendent votre serveur. Il arrive.', 429);
+  const lines = await checkLines(body.lines);
+  const name = String(body.name || '').trim().slice(0, 40);
+  const id = newId('q');
+  await addAlert({ id, kind: 'qr', table: table.id, at: Date.now(), status: 'new', name, lines }, 'Commande QR reçue · Table ' + table.id, table.id);
+  return { id, lines, at: Date.now() };
+}
+
+export type OrderLine = { id: string; name: string; qty: number; unit: number; detail: string; variant?: string; note: string; dest: 'cuisine' | 'bar' };
+
+/** the basket a customer sends, checked against the menu and priced from it */
+export async function checkLines(input: unknown): Promise<OrderLine[]> {
   const carte: Carte = (await read('carte')) || { cats: [], items: [] };
-  const raw = Array.isArray(body.lines) ? body.lines : [];
+  const raw: any[] = Array.isArray(input) ? input : [];
   if (!raw.length) bad('Votre panier est vide.');
   if (raw.length > 30) bad('Trop d’articles dans une commande : appelez un serveur.');
-  const lines = [];
+  const lines: OrderLine[] = [];
   for (const l of raw) {
     const it = (carte.items || []).find(i => i.id === String(l?.id));
     if (!it || !onSale(it)) bad('Un article n’est plus à la carte. Rechargez la page.');
@@ -161,12 +180,9 @@ export async function qrOrder(body: any, ip: string) {
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) bad('Quantité invalide pour ' + it!.name);
     const p = priced(it!, l.sel || {});
     const dest = (carte.cats || []).find(c => c.id === it!.cat)?.dest === 'bar' ? 'bar' : 'cuisine';
-    lines.push({ id: it!.id, name: it!.name, qty, ...p, note: String(l.note || '').trim().slice(0, 140), dest });
+    lines.push({ id: it!.id, name: it!.name, qty, ...p, note: String(l?.note || '').trim().slice(0, 140), dest });
   }
-  const name = String(body.name || '').trim().slice(0, 40);
-  const id = newId('q');
-  await addAlert({ id, kind: 'qr', table: table.id, at: Date.now(), status: 'new', name, lines }, 'Commande QR reçue · Table ' + table.id, table.id);
-  return { id, lines, at: Date.now() };
+  return lines;
 }
 
 export async function qrPing(body: any, ip: string) {

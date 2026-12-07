@@ -10,7 +10,7 @@ interface Ev { id: number; at: number; who: string; kind: string; text: string; 
 type Group = '' | 'service' | 'caisse' | 'gestion' | 'stock' | 'depense' | 'autres';
 const GROUPS: [Group, string][] = [['', 'Tout'], ['service', 'Service'], ['caisse', 'Caisse'], ['gestion', 'Gestion'], ['stock', 'Stock'], ['depense', 'Dépenses']];
 const KIND: Record<string, [string, string]> = {
-  send: ['send', 'gray'], kds: ['skillet', 'cui'], call: ['notifications', 'warn'], unavail: ['block', 'bad'], take: ['takeout_dining', 'gray'], qr: ['qr_code_2', 'gray'],
+  send: ['send', 'gray'], kds: ['skillet', 'cui'], call: ['notifications', 'warn'], unavail: ['block', 'bad'], take: ['takeout_dining', 'gray'], qr: ['qr_code_2', 'gray'], web: ['delivery_dining', 'gray'],
   pay: ['payments', 'ok'], discount: ['percent', 'bill'], cancel: ['cancel', 'bad'], shift: ['point_of_sale', 'gray'], out: ['logout', 'warn'], in: ['login', 'ok'], cash: ['payments', 'gray'], tab: ['menu_book', 'bill'],
   mgr: ['admin_panel_settings', 'bill'], menu: ['restaurant_menu', 'gray'], staff: ['badge', 'gray'], floor: ['table_restaurant', 'gray'], settings: ['storefront', 'gray'],
   stock: ['inventory_2', 'bar'], depense: ['receipt_long', 'warn'],

@@ -13,6 +13,7 @@ export const staffRule: Rule = {
     if (after === undefined) throw new HttpError(403, 'Un compte ne se supprime pas : suspendez-le');
     if (!after || !String(after.name || '').trim() || !String(after.user || '').trim()) throw new HttpError(400, 'Nom et identifiant obligatoires');
     if (after.id && after.id !== key.slice(6)) throw new HttpError(400, 'Compte invalide');
+    if (after.pin && !/^\d{4}$/.test(String(after.pin))) throw new HttpError(400, 'Le code PIN doit contenir exactement 4 chiffres');
     if (after.pw && String(after.pw).length < MIN_PASSWORD) throw new HttpError(400, 'Le mot de passe doit contenir au moins ' + MIN_PASSWORD + ' caractères');
   },
   async save(ctx, key, v, before) {

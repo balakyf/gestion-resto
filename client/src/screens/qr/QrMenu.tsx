@@ -1,5 +1,7 @@
 // Menu QR: the light page a customer opens by scanning the code on the table. No app, no account.
-// Accueil → La carte → Panier → Suivi. A waiter confirms each order before it goes to the kitchen and the bar.
+// The same page, in mode « delivery », is the main address: the customer orders for delivery, pays the rider in
+// cash, and the cashier calls to confirm (form and status in Delivery.tsx).
+// Accueil → La carte (every dish, then every drink, on one long page) → Panier → Suivi. A waiter confirms each order before it goes to the kitchen and the bar.
 // The customer can also call a waiter or ask for the bill; payment stays cash, with the waiter.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
@@ -8,6 +10,7 @@ import { unitFor } from '../../lib/money';
 import { toast } from '../../lib/toast';
 import type { Item } from '../../lib/types';
 import { Icon, Sheet, Toaster, cx } from '../../ui/ui';
+import { ClosedNote, DeliveryForm, DeliveryStatus, PhoneLink, loadSaved, type OnlineInfo } from './Delivery';
 import './qr.css';
 
 type QItem = Item & { photo?: string };
@@ -29,8 +32,10 @@ function loadSent(t: string): Sent[] {
 }
 function saveSent(t: string, list: Sent[]): void { try { localStorage.setItem(sentKey(t), JSON.stringify(list)); } catch { /* private mode */ } }
 
-export default function QrMenu() {
+export default function QrMenu({ mode = 'table' }: { mode?: 'table' | 'delivery' }) {
+  const del = mode === 'delivery';
   const p = useMemo(params, []);
+  const [info, setInfo] = useState<OnlineInfo | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [err, setErr] = useState('');
   const [screen, setScreen] = useState<'home' | 'menu' | 'cart' | 'status'>('home');
@@ -38,23 +43,27 @@ export default function QrMenu() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [item, setItem] = useState<QItem | null>(null);
   const [name, setName] = useState(() => { try { return localStorage.getItem('av-qr-name') || ''; } catch { return ''; } });
-  const [sent, setSent] = useState<Sent[]>(() => loadSent(p.t));
+  const [sent, setSent] = useState<Sent[]>(() => (del ? [] : loadSent(p.t)));
   const [states, setStates] = useState<Record<string, OrderState>>({});
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const r = await api('GET', '/api/qr/menu?' + qs(p));
+    const r = await api('GET', del ? '/api/online/menu' : '/api/qr/menu?' + qs(p));
+    if (r.status === 200 && r.data && del) {
+      const { open, reason, hours, phone, ...m } = r.data;
+      setMenu({ ...m, table: '', zone: '', waiter: null }); setInfo({ open, reason, hours, phone: phone || '' }); setErr(''); return;
+    }
     if (r.status === 200 && r.data) { setMenu(r.data); setErr(''); return; }
     if (r.status === 404 || r.status === 400) setErr((r.data && r.data.error) || 'Ce QR code n’est pas valide. Demandez à votre serveur.');
     else if (!menu) setErr('Connexion impossible. Vérifiez le réseau, puis réessayez.');
   }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    document.title = 'Menu · Au Village';
+    document.title = (del ? 'Livraison' : 'Menu') + ' · Au Village';
     void load();
     const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 60000);
     return () => clearInterval(t);
   }, [load]);
-  useEffect(() => { if (menu) document.title = 'Menu · ' + menu.name; }, [menu]);
+  useEffect(() => { if (menu) document.title = (del ? 'Livraison · ' : 'Menu · ') + menu.name; }, [menu, del]);
 
   // the steps of the customer's orders, until they are all on their way
   const ids = sent.map(o => o.id).join(',');
@@ -77,7 +86,36 @@ export default function QrMenu() {
   }, [ids, done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const out = useMemo(() => new Set(menu?.soldout || []), [menu]);
-  const cur = menu ? menu.cats.find(c => c.id === cat) || menu.cats[0] : undefined;
+  // the whole menu on one page: the dishes first, then the drinks, one section per category
+  const parts = useMemo(() => {
+    const cats = menu?.cats || [];
+    return ([['cuisine', 'Les plats', 'restaurant'], ['bar', 'Les boissons', 'local_bar']] as const)
+      .map(([dest, title, icon]) => ({ dest, title, icon, cats: cats.filter(c => c.dest === dest) }))
+      .filter(x => x.cats.length);
+  }, [menu]);
+  const order = useMemo(() => parts.flatMap(x => x.cats), [parts]);
+
+  // while the customer scrolls, the category they are reading lights up in the bar at the top
+  useEffect(() => {
+    if (screen !== 'menu' || !order.length) return;
+    const onScroll = () => {
+      const top = document.querySelector('.qr-cats')?.getBoundingClientRect().bottom ?? 130;
+      const end = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      let on = order[0].id;
+      for (const c of order) { const el = document.getElementById('qr-sec-' + c.id); if (el && el.getBoundingClientRect().top <= top + 12) on = c.id; }
+      setCat(end ? order[order.length - 1].id : on);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [screen, order]);
+  // keep the lit category visible in the bar when there are many
+  useEffect(() => {
+    const nav = document.querySelector('.qr-cats') as HTMLElement | null, chip = document.getElementById('qr-chip-' + cat);
+    if (nav && chip) nav.scrollTo({ left: chip.offsetLeft - 14, behavior: 'smooth' });
+  }, [cat]);
+  const jump = (id: string) => document.getElementById('qr-sec-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
   const count = cart.reduce((a, l) => a + l.qty, 0), total = cart.reduce((a, l) => a + l.qty * l.unit, 0);
 
   const addToCart = (it: QItem, qty: number, sel: Record<number, number[]>, note: string) => {
@@ -116,8 +154,8 @@ export default function QrMenu() {
 
   if (err && !menu) return (
     <div className="qr-page"><div className="qr-error">
-      <span className="qr-mark big">AV</span>
-      <h1>Menu indisponible</h1>
+      <img className="qr-mark big logo" src="/logo.jpg" alt="Au Village" />
+      <h1>{del ? 'Commande en ligne indisponible' : 'Menu indisponible'}</h1>
       <p>{err}</p>
       <button type="button" className="qr-btn dark" onClick={() => void load()}><Icon name="refresh" />Réessayer</button>
     </div><Toaster /></div>
@@ -125,20 +163,43 @@ export default function QrMenu() {
   if (!menu) return <div className="qr-page"><div className="loading"><div className="spinner" /></div></div>;
 
   const tableLine = 'Table ' + menu.table + (menu.zone ? ' · ' + menu.zone : '');
+  const pill = del ? 'Livraison' : 'Table ' + menu.table;
+  const hasSaved = del && loadSaved().length > 0;
   const go = (s: typeof screen) => { setScreen(s); window.scrollTo(0, 0); };
+  const drinks = parts.find(x => x.dest === 'bar')?.cats[0]?.id;
 
   return (
     <div className="qr-page">
-      {screen === 'home' && (
+      {screen === 'home' && del && (
         <div className="qr-home">
           <div className="qr-hero">
-            <div className="qr-brand"><span className="qr-mark">AV</span><span>{menu.name}</span></div>
+            <div className="qr-brand"><img className="qr-mark logo" src="/logo.jpg" alt="Au Village" /><span>{menu.name}</span></div>
+            <span className="qr-table"><Icon name="delivery_dining" size={18} />Livraison · paiement en espèces à la livraison</span>
+            <h1>Bienvenue !</h1>
+            <p>Choisissez vos plats, envoyez la commande : nous vous appelons pour la confirmer, puis nous livrons.</p>
+            {info && <PhoneLink phone={info.phone} />}
+          </div>
+          <div className="qr-home-actions">
+            {info && !info.open && <ClosedNote info={info} />}
+            <button type="button" className="qr-btn dark big" onClick={() => go('menu')}><Icon name="restaurant_menu" />{info && !info.open ? 'Voir la carte' : 'Voir la carte et commander'}</button>
+            {drinks && <button type="button" className="qr-btn big" onClick={() => { go('menu'); setTimeout(() => document.getElementById('qr-sec-' + drinks)?.scrollIntoView({ block: 'start' }), 0); }}><Icon name="local_bar" />Voir les boissons</button>}
+            {hasSaved && <button type="button" className="qr-btn big" onClick={() => go('status')}><Icon name="receipt" />Suivre ma commande</button>}
+            <p className="qr-cash"><Icon name="payments" size={18} />Paiement en espèces au livreur.</p>
+          </div>
+        </div>
+      )}
+
+      {screen === 'home' && !del && (
+        <div className="qr-home">
+          <div className="qr-hero">
+            <div className="qr-brand"><img className="qr-mark logo" src="/logo.jpg" alt="Au Village" /><span>{menu.name}</span></div>
             <span className="qr-table"><Icon name="table_restaurant" size={18} />{tableLine}</span>
             <h1>Bienvenue !</h1>
             <p>Consultez la carte et commandez depuis votre téléphone.</p>
           </div>
           <div className="qr-home-actions">
             <button type="button" className="qr-btn dark big" onClick={() => go('menu')}><Icon name="restaurant_menu" />Voir la carte et commander</button>
+            {drinks && <button type="button" className="qr-btn big" onClick={() => { go('menu'); setTimeout(() => document.getElementById('qr-sec-' + drinks)?.scrollIntoView({ block: 'start' }), 0); }}><Icon name="local_bar" />Voir les boissons</button>}
             {sent.length > 0 && <button type="button" className="qr-btn big" onClick={() => go('status')}><Icon name="receipt" />Suivre ma commande</button>}
             <div className="qr-two">
               <button type="button" className="qr-btn" onClick={() => void ping('call')}><Icon name="front_hand" />Appeler un serveur</button>
@@ -153,31 +214,41 @@ export default function QrMenu() {
         <div className="qr-menu">
           <header className="qr-bar">
             <button type="button" className="qr-back" onClick={() => go('home')} aria-label="Retour"><Icon name="arrow_back" /></button>
-            <b className="grow">La carte</b><span className="qr-pill">Table {menu.table}</span>
+            <b className="grow">La carte</b><span className="qr-pill">{pill}</span>
           </header>
-          <nav className="qr-cats" aria-label="Catégories">
-            {menu.cats.map(c => <button key={c.id} type="button" className={cx('qr-cat', cur?.id === c.id && 'on')} onClick={() => setCat(c.id)}>{c.name}</button>)}
-          </nav>
-          {!cur && <p className="qr-empty">La carte arrive bientôt. Demandez à votre serveur.</p>}
-          {cur && (
-            <section className="qr-list">
-              <div className="qr-list-head"><h2>{cur.name}</h2><span className="faint">{cur.dest === 'cuisine' ? 'Préparé en cuisine' : 'Servi par le bar'}</span></div>
-              {menu.items.filter(i => i.cat === cur.id).map(it => {
-                const q = cart.filter(l => l.id === it.id).reduce((a, l) => a + l.qty, 0), so = out.has(it.id);
-                return (
-                  <button key={it.id} type="button" className={cx('qr-item', so && 'out')} onClick={() => tap(it)}>
-                    {it.photo ? <img className="qr-ph" src={'/api/qr/photo/' + encodeURIComponent(it.id) + '?v=' + it.photo} alt="" loading="lazy" /> : <span className={cx('qr-ph none', cur.dest)}><Icon name={cur.dest === 'bar' ? 'local_bar' : 'restaurant'} /></span>}
-                    <span className="grow qr-item-text">
-                      <b>{it.name}</b>
-                      {it.groups.length > 0 && <small>{(it.groups.map(g => g.label).join(', ') + ' au choix').replace(/^./, c => c.toUpperCase())}</small>}
-                      <span className="tnum qr-price">{(it.groups.some(g => g.variant) ? 'dès ' : '') + F(it.price)}</span>
-                    </span>
-                    <span className={cx('qr-add', so ? 'out' : q ? 'on' : '')}>{so ? 'Épuisé' : q ? q : <Icon name="add" />}</span>
-                  </button>
-                );
-              })}
-            </section>
+          {order.length > 0 && (
+            <nav className="qr-cats" aria-label="Catégories">
+              {parts.map((x, pi) => [
+                pi > 0 && <span key={'sep-' + x.dest} className="qr-cats-sep" aria-hidden="true" />,
+                ...x.cats.map(c => <button key={c.id} id={'qr-chip-' + c.id} type="button" className={cx('qr-cat', x.dest, cat === c.id && 'on')} onClick={() => jump(c.id)}>{c.name}</button>),
+              ])}
+            </nav>
           )}
+          {!order.length && <p className="qr-empty">{del ? 'La carte arrive bientôt.' : 'La carte arrive bientôt. Demandez à votre serveur.'}</p>}
+          {parts.map(x => (
+            <div key={x.dest} className={cx('qr-part', x.dest)}>
+              <h2 className="qr-part-head"><Icon name={x.icon} />{x.title}</h2>
+              {x.cats.map(c => (
+                <section key={c.id} id={'qr-sec-' + c.id} className="qr-list">
+                  <h3 className="qr-list-head">{c.name}</h3>
+                  {menu.items.filter(i => i.cat === c.id).map(it => {
+                    const q = cart.filter(l => l.id === it.id).reduce((a, l) => a + l.qty, 0), so = out.has(it.id);
+                    return (
+                      <button key={it.id} type="button" className={cx('qr-item', so && 'out')} onClick={() => tap(it)}>
+                        {it.photo ? <img className="qr-ph" src={'/api/qr/photo/' + encodeURIComponent(it.id) + '?v=' + it.photo} alt="" loading="lazy" /> : <span className={cx('qr-ph none', x.dest)}><Icon name={x.icon} /></span>}
+                        <span className="grow qr-item-text">
+                          <b>{it.name}</b>
+                          {it.groups.length > 0 && <small>{(it.groups.map(g => g.label).join(', ') + ' au choix').replace(/^./, ch => ch.toUpperCase())}</small>}
+                          <span className="tnum qr-price">{(it.groups.some(g => g.variant) ? 'dès ' : '') + F(it.price)}</span>
+                        </span>
+                        <span className={cx('qr-add', so ? 'out' : q ? 'on' : '')}>{so ? 'Épuisé' : q ? q : <Icon name="add" />}</span>
+                      </button>
+                    );
+                  })}
+                </section>
+              ))}
+            </div>
+          ))}
           {count > 0 && !item && (
             <button type="button" className="qr-cartbar" onClick={() => go('cart')}>
               <span className="qr-cartbar-n tnum">{count}</span><b className="grow">Voir le panier</b><b className="tnum">{F(total)}</b>
@@ -190,7 +261,7 @@ export default function QrMenu() {
         <div className="qr-cart">
           <header className="qr-bar">
             <button type="button" className="qr-back" onClick={() => go('menu')} aria-label="Retour"><Icon name="arrow_back" /></button>
-            <b className="grow">Votre panier</b><span className="qr-pill">Table {menu.table}</span>
+            <b className="grow">Votre panier</b><span className="qr-pill">{pill}</span>
           </header>
           {!cart.length ? (
             <div className="qr-empty"><p>Votre panier est vide.</p><button type="button" className="qr-btn dark" onClick={() => go('menu')}>Voir la carte</button></div>
@@ -209,6 +280,10 @@ export default function QrMenu() {
                 ))}
                 <button type="button" className="qr-more" onClick={() => go('menu')}><Icon name="add" />Ajouter autre chose</button>
               </div>
+              {del ? (
+                <DeliveryForm lines={cart.map(l => ({ id: l.id, qty: l.qty, sel: l.sel, note: l.note }))} total={total} info={info}
+                  onSent={() => { setCart([]); go('status'); }} onRefresh={() => void load()} />
+              ) : <>
               <label className="qr-field">Votre prénom (facultatif)
                 <input className="input" value={name} maxLength={40} onChange={e => setName(e.target.value)} placeholder="Prénom" autoComplete="given-name" />
               </label>
@@ -217,12 +292,27 @@ export default function QrMenu() {
                 <span className="grow"><small className="faint">Total</small><b className="tnum">{F(total)}</b></span>
                 <button type="button" className="qr-btn dark" onClick={() => void send()} disabled={busy}><Icon name="send" />{busy ? 'Envoi…' : 'Envoyer la commande'}</button>
               </div>
+              </>}
             </>
           )}
         </div>
       )}
 
-      {screen === 'status' && (
+      {screen === 'status' && del && (
+        <div className="qr-status">
+          <header className="qr-bar">
+            <button type="button" className="qr-back" onClick={() => go('home')} aria-label="Retour"><Icon name="arrow_back" /></button>
+            <b className="grow">Ma commande</b><span className="qr-pill">{pill}</span>
+          </header>
+          <DeliveryStatus phone={info?.phone || ''} onMenu={() => go('menu')} />
+          <div className="qr-status-actions">
+            <p className="qr-cash"><Icon name="payments" size={18} />Paiement en espèces au livreur.</p>
+            <button type="button" className="qr-btn" onClick={() => go('menu')}><Icon name="add" />Commander autre chose</button>
+          </div>
+        </div>
+      )}
+
+      {screen === 'status' && !del && (
         <div className="qr-status">
           <header className="qr-bar">
             <button type="button" className="qr-back" onClick={() => go('home')} aria-label="Retour"><Icon name="arrow_back" /></button>
