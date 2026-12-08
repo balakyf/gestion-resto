@@ -30,6 +30,8 @@ export interface Line {
   mgrAdd?: boolean;
   mgrEdit?: boolean;
   qr?: string | null;
+  /** « à emporter »: a dish at a table that the kitchen or bar packs to go */
+  take?: boolean;
 }
 
 export interface Discount { label: string; amount: number; reason: string; by: string }

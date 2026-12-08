@@ -9,24 +9,22 @@ import { NOTES, orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
 import { choiceOut, lineOut, outLabel } from '../../lib/soldout';
 import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
-import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote, setResaStatus } from './actions';
+import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote, setLineTake } from './actions';
 
-export function GuestsSheet({ tid, mode, me, onClose, onPicked, resaId }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void; resaId?: string }) {
+export function GuestsSheet({ tid, mode, me, onClose, onPicked }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void }) {
   const st = useAppState(), refs = useRefs(), store = getStore();
   const o = st.orders[tid], t = refs.tables.find(x => x.id === tid);
-  const resa = resaId ? st.resa?.[resaId] : undefined;
-  const cur = mode === 'edit' && o ? o.g : resa ? resa.n : 0;
+  const cur = mode === 'edit' && o ? o.g : 0;
   const pick = (n: number) => {
     if (mode === 'edit') store.update(setGuests(tid, n));
     else {
       if (st.orders[tid]) { toast('Table ' + tid + ' vient d’être prise sur une autre tablette', true); onClose(); return; }
       store.update(openTable(tid, me, n));
-      if (resa) store.update(setResaStatus(resa.id, 'seated'));
     }
     onPicked();
   };
   return (
-    <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} sub={mode === 'edit' ? 'Modifier le nombre de couverts' : resa ? 'Réservation ' + resa.name + ' · ' + resa.n + ' attendus' : (t ? t.seats + ' places · ' : '') + 'combien de personnes ?'} onClose={onClose} width="narrow">
+    <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} sub={mode === 'edit' ? 'Modifier le nombre de couverts' : (t ? t.seats + ' places · ' : '') + 'combien de personnes ?'} onClose={onClose} width="narrow">
       <div className="guest-grid">
         {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <Chip key={n} on={n === cur} onClick={() => pick(n)}>{String(n)}</Chip>)}
       </div>
@@ -95,7 +93,8 @@ export function UnavailSheet({ id, me, onClose, onOpen }: { id: string; me: stri
   );
 }
 
-export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose: () => void; onAdd: (qty: number, detail: string, unit: number, note: string, variant?: string) => void }) {
+/** `canTake`: a dish at a table, which the waiter may mark « à emporter » */
+export function OptionsSheet({ item: it, canTake, onClose, onAdd }: { item: Item; canTake?: boolean; onClose: () => void; onAdd: (qty: number, detail: string, unit: number, note: string, variant: string | undefined, take: boolean) => void }) {
   const refs = useRefs(), st = useAppState(), now = useNow(15000);
   const dest = refs.destOf(it.cat);
   // a supplement the kitchen took off sale cannot be picked; one picked before it went off is dropped
@@ -104,6 +103,7 @@ export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose
   const [notes, setNotes] = useState<string[]>([]);
   const [text, setText] = useState('');
   const [qty, setQty] = useState(1);
+  const [take, setTake] = useState(false);
   const sel: Record<number, number[]> = {};
   for (const k of Object.keys(sel0)) sel[+k] = sel0[+k].filter(ci => !offC(+k, ci));
   const pick = (gi: number, ci: number) => {
@@ -115,7 +115,7 @@ export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose
   const r = unitFor(it, sel);
   const add = () => {
     if (missing.length) return;
-    onAdd(qty, r.detail, r.unit, notes.concat(text.trim() ? [text.trim()] : []).join(', '), r.variant);
+    onAdd(qty, r.detail, r.unit, notes.concat(text.trim() ? [text.trim()] : []).join(', '), r.variant, canTake ? take : false);
   };
   return (
     <Sheet title={it.name} sub={<span className="opt-sub"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span><span className={cx('pill', dest === 'cuisine' ? 'cui' : 'bar')}><Icon name={dest === 'cuisine' ? 'skillet' : 'local_bar'} size={16} />{dest === 'cuisine' ? 'Part en cuisine' : 'Part au bar'}</span></span>}
@@ -124,6 +124,7 @@ export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose
         <Stepper value={qty} onMinus={() => setQty(Math.max(1, qty - 1))} onPlus={() => setQty(qty + 1)} label="Quantité" />
         <Btn variant={missing.length ? 'soft' : 'primary'} size="xl" onClick={add} disabled={missing.length > 0}>{missing.length ? 'Choisir : ' + missing.join(', ') : 'Ajouter · ' + money(r.unit * qty)}</Btn>
       </>}>
+      {canTake && <TakeChoice take={take} dest={dest} onChange={setTake} />}
       {it.groups.map((g, gi) => {
         const picked = sel[gi] || [];
         return (
@@ -147,16 +148,33 @@ export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose
   );
 }
 
+/** sur place or « à emporter »: the kitchen or bar packs a dish to go for a guest at the table */
+function TakeChoice({ take, dest, onChange }: { take: boolean; dest: 'cuisine' | 'bar'; onChange: (take: boolean) => void }) {
+  return (
+    <div className="opt-group" role="group" aria-label="Service">
+      <div className="opt-head"><b>Service</b><span className="faint">{take ? (dest === 'bar' ? 'Le bar l’emballe' : 'La cuisine l’emballe') : 'Servi à table'}</span></div>
+      <div className="chips">
+        <Chip on={!take} onClick={() => onChange(false)}>Sur place</Chip>
+        <Chip on={take} onClick={() => onChange(true)}><Icon name="takeout_dining" size={19} />À emporter</Chip>
+      </div>
+    </div>
+  );
+}
+
 export function LineSheet({ tid, uid, onClose }: { tid: string; uid: string; onClose: () => void }) {
   const st = useAppState(), store = getStore();
-  const l = st.orders[tid]?.lines.find(x => x.uid === uid);
+  const o = st.orders[tid], l = o?.lines.find(x => x.uid === uid);
   const [text, setText] = useState(l?.note || '');
+  const [take, setTake] = useState(!!l?.take);
   if (!l || l.status !== 'draft') return null;
+  // a takeaway or delivery order is all to go already
+  const canTake = !o.kind;
+  const save = () => { store.update(setLineNote(tid, uid, text.trim())); if (canTake && take !== !!l.take) store.update(setLineTake(tid, uid, take)); onClose(); };
   const parts = text.split(',').map(x => x.trim()).filter(Boolean);
   const toggle = (n: string) => { const i = parts.indexOf(n); const p = parts.slice(); if (i >= 0) p.splice(i, 1); else p.push(n); setText(p.join(', ')); };
   return (
     <Sheet title={l.name} sub={l.detail || undefined} onClose={onClose}
-      foot={<><Btn variant="danger-outline" size="lg" icon="delete" onClick={() => { store.update(removeLine(tid, uid, l)); onClose(); }}>Retirer</Btn><Btn variant="primary" size="lg" onClick={() => { store.update(setLineNote(tid, uid, text.trim())); onClose(); }}>Enregistrer</Btn></>}>
+      foot={<><Btn variant="danger-outline" size="lg" icon="delete" onClick={() => { store.update(removeLine(tid, uid, l)); onClose(); }}>Retirer</Btn><Btn variant="primary" size="lg" onClick={save}>Enregistrer</Btn></>}>
       <div className="kv"><span className="muted">Quantité</span>
         <Stepper value={l.qty} min={0} onMinus={() => store.update(bumpLine(tid, uid, -1, l))} onPlus={() => store.update(bumpLine(tid, uid, 1, l))} label="Quantité" />
       </div>
@@ -164,6 +182,7 @@ export function LineSheet({ tid, uid, onClose }: { tid: string; uid: string; onC
         <div className="chips">{NOTES[l.dest].map(n => <Chip key={n} size="sm" on={parts.includes(n)} onClick={() => toggle(n)}>{n}</Chip>)}</div>
         <TextInput size="sm" value={text} onChange={e => setText(e.target.value)} placeholder="Précision pour la cuisine ou le bar" />
       </Field>
+      {canTake && <TakeChoice take={take} dest={l.dest} onChange={setTake} />}
     </Sheet>
   );
 }

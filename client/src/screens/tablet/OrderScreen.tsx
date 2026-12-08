@@ -150,13 +150,13 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
       <header className="tab-bar">
         {phone
           ? <Btn variant="soft" icon={sent.length ? 'arrow_back' : 'close'} onClick={() => go({ k: 'plan' })}>{sent.length ? 'Retour' : 'Abandonner'}</Btn>
-          : <Btn variant="soft" icon="arrow_back" onClick={() => go({ k: 'plan' })}>Plan{inboxN > 0 && <span className="badge">{inboxN}</span>}</Btn>}
+          : <Btn variant="soft" icon="arrow_back" className="ic-btn-sm" onClick={() => go({ k: 'plan' })} aria-label="Plan"><span className="lbl">Plan</span>{inboxN > 0 && <span className="badge">{inboxN}</span>}</Btn>}
         <div className="ord-title"><h1>{title}</h1><span className="muted ellipsis">{meta}</span></div>
-        {!o.kind && <button type="button" className="guests-btn" onClick={() => setSheet({ k: 'guests' })}><Icon name="group" size={20} />{plural(o.g, 'couvert', 'couverts')}</button>}
+        {!o.kind && <button type="button" className="guests-btn" onClick={() => setSheet({ k: 'guests' })} aria-label={plural(o.g, 'couvert', 'couverts')}><Icon name="group" size={20} /><span className="tnum">{o.g}</span><span className="lbl">{o.g > 1 ? 'couverts' : 'couvert'}</span></button>}
         <div className="grow" />
         {!phone && <>
           <Btn variant="outline" icon="call_split" className="split-btn" onClick={() => setSheet({ k: 'split' })}>Séparer</Btn>
-          <Btn variant="outline" icon="receipt_long" className="bill-btn" onClick={() => setSheet({ k: 'bill' })}>Addition</Btn>
+          <Btn variant="outline" icon="receipt_long" className="bill-btn ic-btn-sm" onClick={() => setSheet({ k: 'bill' })} aria-label="Addition"><span className="lbl">Addition</span></Btn>
         </>}
       </header>
 
@@ -219,9 +219,9 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
         </div>
       </div>
 
-      {sheet?.k === 'options' && refs.byId[sheet.id] && <OptionsSheet item={refs.byId[sheet.id]} onClose={() => setSheet(null)} onAdd={(qty, detail, unit, note, variant) => {
+      {sheet?.k === 'options' && refs.byId[sheet.id] && <OptionsSheet item={refs.byId[sheet.id]} canTake={!o.kind} onClose={() => setSheet(null)} onAdd={(qty, detail, unit, note, variant, take) => {
         const it = refs.byId[sheet.id];
-        store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), qty, detail, unit, note, variant)));
+        store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), qty, detail, unit, note, variant, take)));
         setSheet(null);
       }} />}
       {sheet?.k === 'line' && <LineSheet tid={tid} uid={sheet.uid} onClose={() => setSheet(null)} />}
@@ -240,7 +240,7 @@ function SentLine({ l, onClick }: { l: Line; onClick: () => void }) {
   return (
     <button type="button" className="sent-line" onClick={onClick}>
       <span className={cx('dot', l.dest === 'cuisine' ? 'cui' : 'bar')} />
-      <span className="grow"><span className={cx('sl-name', dim && 'dim', l.status === 'cancelled' && 'strike')}>{l.qty} × {l.name}</span>{sub && <small>{sub}</small>}</span>
+      <span className="grow"><span className={cx('sl-name', dim && 'dim', l.status === 'cancelled' && 'strike')}>{l.qty} × {l.name}</span>{l.take && <TakeTag />}{sub && <small>{sub}</small>}</span>
       <span className={cx('pill', 'sl-pill', cls)}>{label}</span>
     </button>
   );
@@ -260,6 +260,7 @@ function DraftGroup({ dest, lines, tid, onEdit }: { dest: 'cuisine' | 'bar'; lin
           </div>
           <button type="button" className="draft-txt" onClick={() => onEdit(l.uid)}>
             <b>{l.name}</b>
+            {l.take && <TakeTag />}
             {l.detail && <small className="muted">{l.detail}</small>}
             {l.note ? <small className={cx('note', dest)}>« {l.note} »</small> : <small className="faint add-note"><Icon name="edit_note" size={15} />Note</small>}
           </button>
@@ -269,3 +270,6 @@ function DraftGroup({ dest, lines, tid, onEdit }: { dest: 'cuisine' | 'bar'; lin
     </div>
   );
 }
+
+/** a dish the kitchen or bar packs to go for a guest at the table */
+export const TakeTag = () => <span className="take-tag"><Icon name="takeout_dining" size={15} />À emporter</span>;

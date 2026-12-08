@@ -20,6 +20,7 @@ export function ticketHtml(t: Ticket, c: TicketCtx, now = Date.now()): string {
   for (const l of t.lines) {
     if (l.cancelled) continue;
     h += '<div class="big">' + l.qty + ' × ' + esc(l.name) + '</div>';
+    if (l.take && !t.take) h += '<div class="b">** À EMPORTER **</div>';
     if (l.detail) h += '<div class="d">' + esc(l.detail) + '</div>';
     if (l.note) h += '<div class="d b">« ' + esc(l.note) + ' »</div>';
   }

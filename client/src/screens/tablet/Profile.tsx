@@ -55,10 +55,10 @@ export function Profile({ me, since, go }: { me: string; since: number; go: (s: 
   return (
     <div className="tab-screen">
       <header className="tab-bar">
-        <Btn variant="soft" icon="arrow_back" onClick={() => go({ k: 'plan' })}>Plan</Btn>
+        <Btn variant="soft" icon="arrow_back" className="ic-btn-sm" onClick={() => go({ k: 'plan' })} aria-label="Plan"><span className="lbl">Plan</span></Btn>
         <h1 className="pf-title">Mon profil</h1>
         <div className="grow" />
-        <Btn variant="outline" icon="lock" onClick={lock}>Verrouiller</Btn>
+        <Btn variant="outline" icon="lock" className="ic-btn-sm" onClick={lock} aria-label="Verrouiller"><span className="lbl">Verrouiller</span></Btn>
       </header>
       <div className="pf">
         <aside className="pf-side">

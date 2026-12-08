@@ -34,7 +34,7 @@ export function BillView({ tid, go, parts }: { me: string; tid: string; parts?: 
   return (
     <div className="tab-screen bv">
       <header className="tab-bar">
-        <Btn variant="soft" icon="arrow_back" onClick={() => go({ k: 'order', tid })}>Commande</Btn>
+        <Btn variant="soft" icon="arrow_back" className="ic-btn-sm" onClick={() => go({ k: 'order', tid })} aria-label="Commande"><span className="lbl">Commande</span></Btn>
         <span className="pill gray bv-tag">Vue client</span>
         <div className="grow" />
         <Btn variant="primary" size="lg" icon="check" onClick={done} disabled={sending}>{sending ? 'Envoi…' : 'Terminé'}</Btn>

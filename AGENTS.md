@@ -44,3 +44,8 @@
 - « Pas encore prêt » is the same record with `until`. Past that time `isOut()` says it is on sale again. The kitchen screen (`Kitchen.tsx`) then deletes the expired record.
 - Kitchen sheet: `SoldOutSheet` in `client/src/screens/kitchen/Tools.tsx`, with two tabs (Plats complets, Suppléments) and a choice sheet (épuisé, or pas encore prêt for N minutes). Items of a category named « Suppl… » or « Accomp… » go in the Suppléments tab, tied to the choice with the same name.
 - Customers: `menuItems()` sends `soldout` (ids, `opt~` included) and `soon` (id → ready time). `checkLines()` refuses an off-sale item or supplement.
+
+## Waiter screen on phones, and « À emporter » per dish
+- The waiter screen has no À emporter, Livraison or Réservations buttons any more. Reservations have no screen at all now. The old actions (`saveResa`, `resaToday`) stay in `tablet/actions.ts` only for the data. `NewTakeawaySheet` and `NewDeliverySheet` are still used by the kitchen's « Commande tél. ».
+- « À emporter » is a flag on one dish at a table: `Line.take`. The waiter sets it in `OptionsSheet` (at the top) or `LineSheet` (tap a dish on the ticket), with `setLineTake`. It is hidden for orders that are already takeaway or delivery (`o.kind`). Kitchen and bar show it (`TLine.take`, `Kitchen.tsx`), and the printed ticket says « ** À EMPORTER ** ».
+- Phones (600 px wide or less): `Plan.tsx` shows two panes, « Salle » and « Mes tables », switched by `.plan-nav` at the bottom. `FloorCanvas` draws tiles instead of the floor drawing when the floor is under 600 px wide. Header buttons with class `ic-btn-sm` keep only their icon under 560 px (their text is in a `.lbl` span).

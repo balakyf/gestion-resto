@@ -307,6 +307,7 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, on
               <span className="q tnum">{l.qty}×</span>
               <span className="grow kds-line-text">
                 <span className="name">{l.name}</span>
+                {l.take && !t.take && <span className="take"><Icon name="takeout_dining" />À emporter</span>}
                 {l.detail && <span className="detail">{l.detail}</span>}
                 {l.note && <span className="note">{l.note}</span>}
                 {t.status !== 'ready' && !l.cancelled && !off && <StockNote s={lineStock(l)} />}

@@ -158,7 +158,7 @@ function LineRow({ l, o, tid, asking, reason, who, onAsk, onReason, onCancelAsk,
 }) {
   const [pl, pc] = PS[l.status === 'cancelled' && l.unavail ? 'unavail' : l.status] || PS.sent;
   const can = ['sent', 'prep', 'ready', 'served'].includes(l.status), gone = l.status === 'cancelled';
-  const sub = [l.detail, l.note && '« ' + l.note + ' »', gone && l.reason ? l.reason + (l.by ? ' · ' + l.by : '') : '', l.mgrAdd && !gone ? 'Ajouté par le manager' : ''].filter(Boolean).join(' · ');
+  const sub = [l.take ? 'À emporter' : '', l.detail, l.note && '« ' + l.note + ' »', gone && l.reason ? l.reason + (l.by ? ' · ' + l.by : '') : '', l.mgrAdd && !gone ? 'Ajouté par le manager' : ''].filter(Boolean).join(' · ');
   return (
     <div className={cx('ord-line', gone && 'gone', l.status === 'draft' && 'draft', asking && 'asking')}>
       <div className="ord-line-main">

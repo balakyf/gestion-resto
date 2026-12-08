@@ -13,11 +13,10 @@ import { Plan } from './Plan';
 import { OrderScreen } from './OrderScreen';
 import { BillView } from './BillView';
 import { Profile } from './Profile';
-import { ResaScreen } from './Channels';
 import { dropIfEmpty, markSeen } from './actions';
 import './tablet.css';
 
-export type TabletScreen = { k: 'plan'; seat?: string } | { k: 'resa' } | { k: 'order'; tid: string } | { k: 'bill'; tid: string; parts?: number } | { k: 'profile' };
+export type TabletScreen = { k: 'plan' } | { k: 'order'; tid: string } | { k: 'bill'; tid: string; parts?: number } | { k: 'profile' };
 
 export default function Tablet() {
   const store = getStore();
@@ -148,8 +147,7 @@ function TabletApp({ me }: { me: string }) {
           <span className="tab-alarm-ok">Vu</span>
         </button>
       )}
-      {view.k === 'plan' && <Plan {...common} seat={view.seat} />}
-      {view.k === 'resa' && <ResaScreen {...common} />}
+      {view.k === 'plan' && <Plan {...common} />}
       {view.k === 'order' && <OrderScreen {...common} tid={view.tid} />}
       {view.k === 'bill' && <BillView {...common} tid={view.tid} parts={view.parts} />}
       {view.k === 'profile' && <Profile {...common} />}

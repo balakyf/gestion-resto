@@ -103,6 +103,8 @@
 .kds-line .detail { font-size: 16px; color: var(--ink-2); line-height: 1.3; }
 .kds-line .note { align-self: flex-start; margin-top: 3px; padding: 3px 10px; border-radius: 8px; font-size: 16px; font-weight: 600; background: var(--acc-bg); color: var(--acc-ink); }
 .kds-line .flag { font-size: 14px; font-weight: 600; }
+.kds-line .take { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding: 3px 10px 3px 7px; border-radius: 8px; font-size: 16px; font-weight: 700; background: var(--ink); color: #FFFFFF; }
+.kds-line .take .ic { font-size: 20px; }
 .kds-line .flag.bad { color: var(--bad-ink); }
 .kds-line .flag.warn { color: var(--warn-ink); }
 .kds-line.struck .q, .kds-line.struck .name { text-decoration: line-through; color: var(--faint); }
