@@ -183,7 +183,7 @@ try {
     check(true, 'table E1 is free again on the tablet');
     await caisse.getByRole('button', { name: 'Terminé' }).click();
 
-    // VAT invoice on a second bill
+    // a second bill, paid with the exact amount (the till prints no VAT and no invoice)
     await other.getByText('E2', { exact: true }).first().click();
     await addItem(other, 'Sucreries & eaux', 'Coca-Cola', ['Petit 33 cl']);
     await other.getByRole('button', { name: /Envoyer/ }).click();
@@ -191,19 +191,16 @@ try {
     await askBill(other, 'E2');
     const total2 = billOf((await srv()).orders.E2);
     await caisse.getByRole('button', { name: /Table E2/ }).first().click();
-    await caisse.getByRole('button', { name: /Facture TVA/ }).click();
-    await caisse.fill('input[placeholder="Nom ou raison sociale"]', 'Société Lawson');
-    await caisse.fill('input[placeholder="NIF (facultatif)"]', 'NIF-778');
     await caisse.getByRole('button', { name: 'Montant exact' }).click();
     await caisse.getByRole('button', { name: /^Encaisser/ }).click();
     const p2 = await waitFor(async () => { const d = await srv(); return d.paid.length === 2 && d.paid.find(x => x.ticket === 2); }, 5000, 'E2 paid');
-    check(p2.doc === 'invoice' && p2.invName === 'Société Lawson' && p2.change === 0, 'the invoice is recorded with the client’s name and no change');
-    await waitFor(() => caisse.evaluate(() => window.__printed === 2), 3000, 'invoice printed');
-    const inv = await caisse.textContent('#av-print');
-    check(inv.includes('FACTURE') && inv.includes('Société Lawson') && inv.includes('NIF-778') && inv.includes('DEMO-NIF') && inv.includes('TVA 18 %'), 'the VAT invoice shows the client, both NIFs and TVA 18 %');
+    check(p2.doc === 'ticket' && p2.change === 0 && p2.total === total2, 'the exact amount is recorded with no change');
+    await waitFor(() => caisse.evaluate(() => window.__printed === 2), 3000, 'ticket 2 printed');
+    const t2 = await caisse.textContent('#av-print');
+    check(t2.includes('TICKET DE CAISSE') && !t2.includes('TVA'), 'the ticket shows no VAT');
     await caisse.getByRole('button', { name: 'Terminé' }).click();
 
-    // the manager cancels the invoice with their password at the cashier
+    // the manager cancels ticket n° 2 with their password at the cashier
     await caisse.getByRole('tab', { name: /Encaissées/ }).click();
     await caisse.getByRole('button', { name: /Ticket n° 2/ }).click();
     await caisse.getByRole('button', { name: /Annuler le ticket/ }).click();
