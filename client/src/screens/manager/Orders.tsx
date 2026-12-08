@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { ago, fmt, hm, money, plural } from '../../lib/format';
+import { choiceOut, itemOut } from '../../lib/soldout';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Line, Order } from '../../lib/types';
@@ -198,5 +199,5 @@ function LineRow({ l, o, tid, asking, reason, who, onAsk, onReason, onCancelAsk,
 function AddPanel({ tid }: { tid: string }) {
   const st = useAppState();
   const refs = useRefs();
-  return <ItemPicker out={id => !!(st.menu[id] && st.menu[id].out)} onPick={(it, _sel, r) => addItem(tid, it, refs.destOf(it.cat), r.detail, r.unit, r.variant)} />;
+  return <ItemPicker out={id => !!itemOut(st.menu, id)} outChoice={name => !!choiceOut(st.menu, name)} onPick={(it, _sel, r) => addItem(tid, it, refs.destOf(it.cat), r.detail, r.unit, r.variant)} />;
 }

@@ -38,3 +38,9 @@
 - A customer phones the kitchen. The cook taps « Commande tél. » on the kitchen or bar screen, picks Livraison or À emporter, then uses the waiter's own forms and menu. The code is `client/src/screens/kitchen/PhoneOrder.tsx`. It reuses `NewDeliverySheet` (`Channels.tsx`), `NewTakeawaySheet` (`Sheets.tsx`) and `OrderScreen` with `phone` set. In that mode the screen hides Séparer and Addition.
 - The order belongs to the cook (`w` = the cook's id). Sending uses `sendToTill` (`tablet/actions.ts`). It also puts the bill mark `counter`, so the order waits in « À encaisser » at the till, like an online order. No waiter gets an alert.
 - Leaving before anything was sent deletes the order (`dropUnsent`). The server rule (`server/src/rules/order.ts`) lets the kitchen or bar delete only its own order, and only while every line is still a draft.
+
+## Sold out and « pas encore prêt » (kitchen and bar)
+- Rules shared by every screen: `client/src/lib/soldout.ts` (tested). A record `soldout:<id>` takes something off sale. An item uses its id. A supplement (a choice in an option group, not a size) uses `opt~<name>` from `optKey()`, so one mark covers every dish that offers it. The server builds the same key in `server/src/qr.ts`.
+- « Pas encore prêt » is the same record with `until`. Past that time `isOut()` says it is on sale again. The kitchen screen (`Kitchen.tsx`) then deletes the expired record.
+- Kitchen sheet: `SoldOutSheet` in `client/src/screens/kitchen/Tools.tsx`, with two tabs (Plats complets, Suppléments) and a choice sheet (épuisé, or pas encore prêt for N minutes). Items of a category named « Suppl… » or « Accomp… » go in the Suppléments tab, tied to the choice with the same name.
+- Customers: `menuItems()` sends `soldout` (ids, `opt~` included) and `soon` (id → ready time). `checkLines()` refuses an off-sale item or supplement.

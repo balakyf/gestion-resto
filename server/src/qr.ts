@@ -64,23 +64,42 @@ async function waiterOf(table: string): Promise<string | null> {
 /** a small fingerprint of a photo, so the page asks for it again only when it changed */
 const photoTag = (p: string) => createHmac('sha1', 'photo').update(p).digest('hex').slice(0, 10);
 
-/** the menu a customer sees: items on sale (photos by reference), their categories, and what is sold out */
+/** the sold-out id of a supplement (a choice such as « Alloco »), from its name. Same as client/src/lib/soldout.ts. */
+export const optKey = (name: string): string =>
+  'opt~' + String(name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** what is off sale right now: id → 0 when sold out, or the time it is ready again (« pas encore prêt ») */
+export async function offSale(): Promise<Map<string, number>> {
+  const now = Date.now(), out = new Map<string, number>();
+  const r = await pool.query(`SELECT key, value->>'until' AS until FROM entities WHERE key LIKE 'soldout:%' AND (value->>'out')::boolean`);
+  for (const x of r.rows) {
+    const until = Number(x.until) || 0;
+    if (!until || until > now) out.set(String(x.key).slice('soldout:'.length), until);
+  }
+  return out;
+}
+
+/** the menu a customer sees: items on sale (photos by reference), their categories, and what is sold out.
+ * `soldout` holds item ids and supplement ids (`opt~name`); `soon` gives the time each « pas encore prêt » is back. */
 export async function menuItems() {
   const carte: Carte = (await read('carte')) || { cats: [], items: [] };
-  const soldout = (await pool.query(`SELECT key FROM entities WHERE key LIKE 'soldout:%' AND (value->>'out')::boolean`)).rows.map((r: any) => String(r.key).slice('soldout:'.length));
+  const off = await offSale();
+  const soldout = [...off.keys()];
+  const soon: Record<string, number> = {};
+  for (const [id, until] of off) if (until) soon[id] = until;
   const items = (carte.items || []).filter(onSale).map(it => ({
     id: it.id, name: it.name, cat: it.cat, price: it.price, groups: (it.groups || []).map(g => ({ label: g.label || '', req: !!g.req, multi: !!g.multi, variant: !!g.variant, choices: g.choices || [] })),
     ...(it.photo ? { photo: photoTag(it.photo) } : {}),
   }));
   const cats = (carte.cats || []).filter(c => items.some(i => i.cat === c.id)).map(c => ({ id: c.id, name: c.name, dest: c.dest === 'bar' ? 'bar' : 'cuisine' }));
-  return { cats, items, soldout };
+  return { cats, items, soldout, soon };
 }
 
 export async function qrMenu(q: { t?: unknown; k?: unknown }) {
   const table = await tableOf(q);
   const settings = (await read('settings')) || {};
-  const { cats, items, soldout } = await menuItems();
-  return { table: table.id, zone: table.zone, name: settings.name || 'Au Village', cats, items, soldout, waiter: await waiterOf(table.id) };
+  const { cats, items, soldout, soon } = await menuItems();
+  return { table: table.id, zone: table.zone, name: settings.name || 'Au Village', cats, items, soldout, soon, waiter: await waiterOf(table.id) };
 }
 
 /** the price, the detail and the size of one order line, from the choices the customer ticked (never from a price it sends) */
@@ -171,14 +190,22 @@ export async function checkLines(input: unknown): Promise<OrderLine[]> {
   if (!raw.length) bad('Votre panier est vide.');
   if (raw.length > 30) bad('Trop d’articles dans une commande : appelez un serveur.');
   const lines: OrderLine[] = [];
+  const off = await offSale();
+  const hhmm = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lome' });
+  const stop = (name: string, id: string) => bad(off.get(id) ? name + ' n’est pas encore prêt (vers ' + hhmm(off.get(id)!) + ').' : name + ' est épuisé pour ce soir.');
   for (const l of raw) {
     const it = (carte.items || []).find(i => i.id === String(l?.id));
     if (!it || !onSale(it)) bad('Un article n’est plus à la carte. Rechargez la page.');
-    const so = await read('soldout:' + it!.id);
-    if (so && so.out) bad(it!.name + ' est épuisé pour ce soir.');
+    if (off.has(it!.id)) stop(it!.name, it!.id);
     const qty = Number(l.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) bad('Quantité invalide pour ' + it!.name);
     const p = priced(it!, l.sel || {});
+    // a supplement the kitchen took off sale (sizes set the price and are not supplements)
+    (it!.groups || []).forEach((g, gi) => {
+      if (g.variant) return;
+      const raw = (l.sel || {})[gi], picks = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map(Number);
+      for (const ci of picks) { const c = (g.choices || [])[ci]; if (c && off.has(optKey(c[0]))) stop(c[0], optKey(c[0])); }
+    });
     const dest = (carte.cats || []).find(c => c.id === it!.cat)?.dest === 'bar' ? 'bar' : 'cuisine';
     lines.push({ id: it!.id, name: it!.name, qty, ...p, note: String(l?.note || '').trim().slice(0, 140), dest });
   }

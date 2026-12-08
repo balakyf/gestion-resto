@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { fmt, hm } from '../../lib/format';
 import { unitFor } from '../../lib/money';
+import { optKey } from '../../lib/soldout';
 import { toast } from '../../lib/toast';
 import type { Item } from '../../lib/types';
 import { Icon, Sheet, Toaster, cx } from '../../ui/ui';
@@ -14,7 +15,7 @@ import { ClosedNote, DeliveryForm, DeliveryStatus, PhoneLink, loadSaved, type On
 import './qr.css';
 
 type QItem = Item & { photo?: string };
-interface Menu { table: string; zone: string; name: string; cats: { id: string; name: string; dest: 'cuisine' | 'bar' }[]; items: QItem[]; soldout: string[]; waiter: string | null }
+interface Menu { table: string; zone: string; name: string; cats: { id: string; name: string; dest: 'cuisine' | 'bar' }[]; items: QItem[]; soldout: string[]; soon?: Record<string, number>; waiter: string | null }
 interface CartLine { key: string; id: string; name: string; qty: number; sel: Record<number, number[]>; detail: string; unit: number; note: string }
 interface Sent { id: string; at: number; name: string; lines: { id: string; name: string; qty: number; detail: string; unit: number; note: string }[] }
 interface LineState { status: string; unavail: boolean }
@@ -86,6 +87,9 @@ export default function QrMenu({ mode = 'table' }: { mode?: 'table' | 'delivery'
   }, [ids, done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const out = useMemo(() => new Set(menu?.soldout || []), [menu]);
+  // « pas encore prêt »: the time it is back on sale, or nothing when it is simply sold out
+  const soonAt = (id: string) => { const t = menu?.soon?.[id]; return t && t > Date.now() ? t : 0; };
+  const offText = (id: string) => (soonAt(id) ? 'Prêt à ' + hm(soonAt(id)) : 'Épuisé');
   // the whole menu on one page: the dishes first, then the drinks, one section per category
   const parts = useMemo(() => {
     const cats = menu?.cats || [];
@@ -124,7 +128,7 @@ export default function QrMenu({ mode = 'table' }: { mode?: 'table' | 'delivery'
     toast(it.name + ' ajouté au panier');
   };
   const tap = (it: QItem) => {
-    if (out.has(it.id)) return toast(it.name + ' est épuisé pour ce soir', true);
+    if (out.has(it.id)) return toast(soonAt(it.id) ? it.name + ' n’est pas encore prêt · disponible vers ' + hm(soonAt(it.id)) : it.name + ' est épuisé pour ce soir', true);
     if (it.groups.length) return setItem(it);
     addToCart(it, 1, {}, '');
   };
@@ -241,7 +245,7 @@ export default function QrMenu({ mode = 'table' }: { mode?: 'table' | 'delivery'
                           {it.groups.length > 0 && <small>{(it.groups.map(g => g.label).join(', ') + ' au choix').replace(/^./, ch => ch.toUpperCase())}</small>}
                           <span className="tnum qr-price">{(it.groups.some(g => g.variant) ? 'dès ' : '') + F(it.price)}</span>
                         </span>
-                        <span className={cx('qr-add', so ? 'out' : q ? 'on' : '')}>{so ? 'Épuisé' : q ? q : <Icon name="add" />}</span>
+                        <span className={cx('qr-add', so ? 'out' : q ? 'on' : '')}>{so ? offText(it.id) : q ? q : <Icon name="add" />}</span>
                       </button>
                     );
                   })}
@@ -330,7 +334,7 @@ export default function QrMenu({ mode = 'table' }: { mode?: 'table' | 'delivery'
         </div>
       )}
 
-      {item && <ItemSheet it={item} onClose={() => setItem(null)} onAdd={(qty, sel, note) => { addToCart(item, qty, sel, note); setItem(null); }} />}
+      {item && <ItemSheet it={item} off={(name: string) => (out.has(optKey(name)) ? offText(optKey(name)) : '')} onClose={() => setItem(null)} onAdd={(qty, sel, note) => { addToCart(item, qty, sel, note); setItem(null); }} />}
       <Toaster />
     </div>
   );
@@ -387,12 +391,15 @@ function SentCard({ o, s, table, waiter }: { o: Sent; s: OrderState | undefined;
   );
 }
 
-function ItemSheet({ it, onClose, onAdd }: { it: QItem; onClose: () => void; onAdd: (qty: number, sel: Record<number, number[]>, note: string) => void }) {
+/** `off`: « Épuisé » or « Prêt à 19:45 » for a supplement the kitchen took off sale, else empty */
+function ItemSheet({ it, off, onClose, onAdd }: { it: QItem; off: (name: string) => string; onClose: () => void; onAdd: (qty: number, sel: Record<number, number[]>, note: string) => void }) {
   const [sel, setSel] = useState<Record<number, number[]>>({});
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
+  const offC = (gi: number, ci: number) => (it.groups[gi].variant ? '' : off(it.groups[gi].choices[ci][0]));
   const pick = (gi: number, ci: number) => {
     const g = it.groups[gi], cur = sel[gi] || [];
+    if (offC(gi, ci)) return;
     setSel({ ...sel, [gi]: g.multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !g.req ? [] : [ci]) });
   };
   const missing = it.groups.filter((g, gi) => g.req && !(sel[gi] || []).length).map(g => g.label.toLowerCase());
@@ -417,8 +424,8 @@ function ItemSheet({ it, onClose, onAdd }: { it: QItem; onClose: () => void; onA
             <div className="qr-group-head"><b>{g.label}</b><span className={cx(g.req && !picked.length ? 'req' : 'faint')}>{g.multi ? 'Plusieurs choix' : g.req ? 'Obligatoire' : 'Facultatif'}</span></div>
             <div className="qr-chips">
               {g.choices.map((c, ci) => (
-                <button key={ci} type="button" className={cx('qr-chip', picked.includes(ci) && 'on')} onClick={() => pick(gi, ci)}>
-                  {c[0]}{(g.variant || c[1] > 0) && <small>{g.variant ? F(c[1]) : '+' + fmt(c[1])}</small>}
+                <button key={ci} type="button" className={cx('qr-chip', picked.includes(ci) && 'on', offC(gi, ci) && 'off')} disabled={!!offC(gi, ci)} onClick={() => pick(gi, ci)}>
+                  {c[0]}{offC(gi, ci) ? <small>{offC(gi, ci)}</small> : (g.variant || c[1] > 0) && <small>{g.variant ? F(c[1]) : '+' + fmt(c[1])}</small>}
                 </button>
               ))}
             </div>

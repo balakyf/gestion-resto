@@ -7,6 +7,7 @@ import { ago, fmt, hm, money, plural } from '../../lib/format';
 import { billTotal, billedLines, hasVariant, unitFor } from '../../lib/money';
 import { NOTES, orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
+import { choiceOut, lineOut, outLabel } from '../../lib/soldout';
 import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
 import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote, setResaStatus } from './actions';
 
@@ -95,14 +96,19 @@ export function UnavailSheet({ id, me, onClose, onOpen }: { id: string; me: stri
 }
 
 export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose: () => void; onAdd: (qty: number, detail: string, unit: number, note: string, variant?: string) => void }) {
-  const refs = useRefs();
+  const refs = useRefs(), st = useAppState(), now = useNow(15000);
   const dest = refs.destOf(it.cat);
-  const [sel, setSel] = useState<Record<number, number[]>>({});
+  // a supplement the kitchen took off sale cannot be picked; one picked before it went off is dropped
+  const offC = (gi: number, ci: number) => (it.groups[gi].variant ? null : choiceOut(st.menu, it.groups[gi].choices[ci][0], now));
+  const [sel0, setSel] = useState<Record<number, number[]>>({});
   const [notes, setNotes] = useState<string[]>([]);
   const [text, setText] = useState('');
   const [qty, setQty] = useState(1);
+  const sel: Record<number, number[]> = {};
+  for (const k of Object.keys(sel0)) sel[+k] = sel0[+k].filter(ci => !offC(+k, ci));
   const pick = (gi: number, ci: number) => {
     const g = it.groups[gi], cur = sel[gi] || [];
+    if (offC(gi, ci)) return;
     setSel({ ...sel, [gi]: g.multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !g.req ? [] : [ci]) });
   };
   const missing = it.groups.filter((g, gi) => g.req && !(sel[gi] || []).length).map(g => g.label.toLowerCase());
@@ -124,7 +130,10 @@ export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose
           <div key={gi} className="opt-group">
             <div className="opt-head"><b>{g.label}</b><span className={cx(g.req && !picked.length ? 'req' : 'faint')}>{g.multi ? 'Plusieurs choix possibles' : g.req ? 'Obligatoire' : 'Facultatif'}</span></div>
             <div className="chips">
-              {g.choices.map((c, ci) => <Chip key={ci} on={picked.includes(ci)} onClick={() => pick(gi, ci)} sub={g.variant ? money(c[1]) : c[1] ? '+' + fmt(c[1]) : ''}>{c[0]}</Chip>)}
+              {g.choices.map((c, ci) => {
+                const off = offC(gi, ci);
+                return <Chip key={ci} on={picked.includes(ci)} disabled={!!off} className={cx(off && 'chip-off')} onClick={() => pick(gi, ci)} sub={off ? outLabel(off) : g.variant ? money(c[1]) : c[1] ? '+' + fmt(c[1]) : ''}>{c[0]}</Chip>;
+              })}
             </div>
           </div>
         );
@@ -211,7 +220,7 @@ export function QrSheet({ id, me, onClose, onSent }: { id: string; me: string; o
   const x = (st.inbox || []).find(y => y.id === id);
   const [skip, setSkip] = useState<Record<number, boolean>>(() => {
     const k: Record<number, boolean> = {};
-    (x?.lines || []).forEach((l, i) => { if (st.menu[l.id]?.out) k[i] = true; });
+    (x?.lines || []).forEach((l, i) => { if (lineOut(st.menu, l)) k[i] = true; });
     return k;
   });
   const [g, setG] = useState(2);
@@ -236,7 +245,7 @@ export function QrSheet({ id, me, onClose, onSent }: { id: string; me: string; o
       </>}>
       <div className="qr-lines">
         {x.lines.map((l, i) => {
-          const off = !!skip[i], out = !!st.menu[l.id]?.out;
+          const off = !!skip[i], out = lineOut(st.menu, l, now);
           return (
             <button key={i} type="button" className={cx('qr-line', off && 'off')} onClick={() => setSkip(s => ({ ...s, [i]: !off }))} aria-pressed={!off}>
               <span className={cx('qr-check', !off && 'on')}>{!off && <Icon name="check" size={18} />}</span>
@@ -244,7 +253,7 @@ export function QrSheet({ id, me, onClose, onSent }: { id: string; me: string; o
               <span className="grow">
                 <b>{l.qty} × {l.name}</b>
                 {(l.detail || l.note) && <small className="muted">{[l.detail, l.note && '« ' + l.note + ' »'].filter(Boolean).join(' · ')}</small>}
-                {(out || off) && <small className="qr-warn">{out ? 'Épuisé · prévenez le client' : 'Retiré · ne partira pas'}</small>}
+                {(out || off) && <small className="qr-warn">{out ? (out.name || l.name) + (out.until ? ' pas encore prêt (' + outLabel(out).toLowerCase() + ')' : ' épuisé') + ' · prévenez le client' : 'Retiré · ne partira pas'}</small>}
               </span>
               <span className="tnum">{off ? '—' : fmt(l.qty * (l.unit || 0)) + ' F'}</span>
             </button>

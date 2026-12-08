@@ -8,6 +8,7 @@ import { toast } from '../../lib/toast';
 import { hm, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
 import type { Dest } from '../../lib/types';
+import { isExpired, isOut, optKey, outLabel } from '../../lib/soldout';
 import { autoPrintOn, markPrinted, printTickets, useAutoPrint } from '../../lib/ticketPrint';
 import { PhoneOrder } from './PhoneOrder';
 import { LowStockBar, PrintSheet, SoldOutSheet, StockNote, useLineStock, useStationStock, useTicketCtx } from './Tools';
@@ -135,13 +136,35 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
     toast((waiterOf(t) || 'Le serveur') + ' est rappelé pour ' + lab);
   };
 
-  const backOnSale = (id: string) => {
-    const x = st.menu[id], name = x?.name || refs.byId[id]?.name || 'Article';
-    store.update(d => { delete d.menu[id]; return { kind: 'menu', text: name + ' remis en vente' }; });
+  const backOnSale = (ids: string[], name: string) => {
+    store.update(d => { for (const id of ids) delete d.menu[id]; return { kind: 'menu', text: name + ' remis en vente' }; });
     toast(name + ' remis en vente sur les tablettes');
   };
 
-  const outs = Object.entries(st.menu || {}).filter(([id, x]) => x && x.out && (x.station || refs.destOf(refs.byId[id]?.cat || '')) === dest);
+  // what this station took off sale. A supplement that is also an item shows once.
+  const outs = useMemo(() => {
+    const by = new Map<string, { ids: string[]; name: string; x: NonNullable<typeof st.menu[string]> }>();
+    for (const [id, x] of Object.entries(st.menu || {})) {
+      if (!isOut(x, now) || (x.station || refs.destOf(refs.byId[id]?.cat || '')) !== dest) continue;
+      const name = x.name || refs.byId[id]?.name || id, k = optKey(name);
+      const g = by.get(k);
+      if (g) g.ids.push(id); else by.set(k, { ids: [id], name, x });
+    }
+    return [...by.values()];
+  }, [st.menu, refs, dest, Math.floor(now / 15000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // « pas encore prêt » whose time has passed: already on sale everywhere; this clears the record
+  const expired = Object.entries(st.menu || {}).filter(([, x]) => isExpired(x, now) && x.station === dest).map(([id]) => id);
+  const expiredKey = expired.join(',');
+  useEffect(() => {
+    if (!expired.length) return;
+    store.update(d => {
+      const gone = expired.filter(id => isExpired(d.menu[id]));
+      if (!gone.length) return;
+      const names = [...new Set(gone.map(id => d.menu[id].name || refs.byId[id]?.name || id))];
+      for (const id of gone) delete d.menu[id];
+      return { kind: 'menu', text: names.join(', ') + ' prêt · de retour en vente' };
+    });
+  }, [expiredKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cols: { k: Status; title: string; sub: string; list: Ticket[]; empty: string; emptySub: string; icon: string }[] = [
     { k: 'new', title: 'Nouveaux', sub: 'Touchez ce qui manque', list: nw, empty: 'Aucune nouvelle commande', emptySub: 'Les bons des serveurs arrivent ici avec un signal sonore.', icon: 'notifications' },
@@ -185,9 +208,9 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
         <div className="kds-outs">
           <span className="kds-outs-label"><Icon name="remove_shopping_cart" />Retirés de la carte</span>
           <div className="kds-outs-list">
-            {outs.map(([id, x]) => (
-              <button key={id} type="button" className="kds-out" onClick={() => backOnSale(id)} aria-label={'Remettre en vente : ' + (x.name || refs.byId[id]?.name || id)}>
-                {x.name || refs.byId[id]?.name || id}<span className="at">depuis {hm(x.at)}</span><Icon name="close" />
+            {outs.map(({ ids, name, x }) => (
+              <button key={ids[0]} type="button" className={cx('kds-out', !!x.until && 'soon')} onClick={() => backOnSale(ids, name)} aria-label={'Remettre en vente : ' + name}>
+                {x.until && <Icon name="schedule" />}{name}<span className="at">{x.until ? outLabel(x).toLowerCase() : 'depuis ' + hm(x.at)}</span><Icon name="close" />
               </button>
             ))}
           </div>

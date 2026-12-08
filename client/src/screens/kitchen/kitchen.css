@@ -210,6 +210,26 @@
 .kds-so-state .ic { font-size: 18px; }
 .kds-so-item.out { border-color: var(--bad-line); background: var(--bad-bg); color: #8E2A24; }
 .kds-so-item.out .kds-so-state { background: var(--surface); color: var(--bad-ink); }
+.kds-so-item.soon { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn-ink); }
+.kds-so-item.soon .kds-so-state { background: var(--surface); color: var(--warn-ink); }
+.kds-so-tab { display: inline-flex; align-items: center; gap: 8px; }
+.kds-so-tab small { font-size: 12.5px; color: var(--muted); }
+.kds-so-back { width: 100%; justify-content: center; }
+.kds-so-modes { display: flex; flex-direction: column; gap: 10px; }
+.kds-so-mode {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1.5px solid var(--line-2); border-radius: 14px; background: var(--surface);
+  cursor: pointer; text-align: left; font-size: 16px;
+}
+.kds-so-mode > .ic { font-size: 28px; color: var(--muted); }
+.kds-so-mode span { display: flex; flex-direction: column; gap: 2px; }
+.kds-so-mode small { font-size: 13.5px; color: var(--muted); }
+.kds-so-mode.on { border-color: var(--ink); box-shadow: var(--ring); }
+.kds-so-mode.on > .ic { color: var(--ink); }
+.kds-so-time { display: flex; flex-direction: column; gap: 10px; }
+.kds-so-mins { display: flex; align-items: center; gap: 10px; }
+.kds-so-mins input { width: 96px; font-size: 20px; text-align: center; }
+.kds-out.soon { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn-ink); }
+.kds-out.soon .at { color: var(--warn-ink); }
 @media (max-width: 900px) { .kds-low { flex-wrap: wrap; } .kds-so-search { width: 140px; } }
 
 /* phone order: the waiter's order screen over the board (sheets still open above it) */

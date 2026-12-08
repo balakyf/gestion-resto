@@ -1,11 +1,13 @@
-// Taking an order: categories, items, the ticket being built and what was already sent.
-import { useMemo, useState } from 'react';
+// Taking an order: the whole menu on one long page (dishes, then drinks, one section per category, like the
+// customer QR page), the ticket being built and what was already sent. The category list jumps to a section.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getStore } from '../../lib/store';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { ago, fmt, hm, money, normalize, plural } from '../../lib/format';
 import { hasVariant, tableTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
+import { itemOut, outLabel } from '../../lib/soldout';
 import type { Item, Line } from '../../lib/types';
 import { Btn, Icon, cx } from '../../ui/ui';
 import { addLine, bumpLine, makeLine, markServed, sendDrafts, sendToTill } from './actions';
@@ -25,12 +27,11 @@ const STATUS: Record<string, [string, string]> = {
 export function OrderScreen({ me, tid, go, phone }: Props) {
   const st = useAppState(), refs = useRefs(), now = useNow(15000), store = getStore();
   const o = st.orders[tid];
-  const [cat, setCat] = useState<string>(() => sessionStorage.getItem('av-cat') || '');
+  const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
+  const itemsRef = useRef<HTMLDivElement>(null), navRef = useRef<HTMLElement>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [ticketOpen, setTicketOpen] = useState(false);
-  const pickCat = (id: string) => { setCat(id); setQ(''); try { sessionStorage.setItem('av-cat', id); } catch { /* ignore */ } };
-  const cur = refs.cats.find(c => c.id === cat) || refs.cats[0];
   const title = orderTitle(tid, o);
   const inboxN = phone ? 0 : (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me, st.orders)).length;
 
@@ -39,15 +40,52 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
   const qtyBy: Record<string, number> = {}, catN: Record<string, number> = {};
   for (const l of drafts) { qtyBy[l.id] = (qtyBy[l.id] || 0) + l.qty; const c = refs.byId[l.id]?.cat; if (c) catN[c] = (catN[c] || 0) + l.qty; }
   const nq = normalize(q.trim());
-  const list = useMemo(() => nq ? refs.items.filter(i => normalize(i.name).includes(nq)) : cur ? refs.items.filter(i => i.cat === cur.id) : [], [nq, refs.items, cur]);
+  const list = useMemo(() => nq ? refs.items.filter(i => normalize(i.name).includes(nq)) : [], [nq, refs.items]);
+  // the whole menu on one page: the dishes first, then the drinks. Categories with no item are left out.
+  const parts = useMemo(() => {
+    const by: Record<string, Item[]> = {};
+    for (const i of refs.items) (by[i.cat] ||= []).push(i);
+    return ([['cuisine', 'Les plats', 'restaurant'], ['bar', 'Les boissons', 'local_bar']] as const)
+      .map(([dest, title, icon]) => ({ dest, title, icon, cats: refs.cats.filter(c => c.dest === dest && by[c.id]).map(c => ({ ...c, items: by[c.id] })) }))
+      .filter(x => x.cats.length);
+  }, [refs.items, refs.cats]);
+  const order = useMemo(() => parts.flatMap(x => x.cats), [parts]);
+
+  // while the waiter scrolls, the category on screen lights up in the list
+  const spy = () => {
+    const box = itemsRef.current;
+    if (!box || nq || !order.length) return;
+    const top = box.getBoundingClientRect().top;
+    const end = box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+    let on = order[0].id;
+    for (const c of order) { const el = document.getElementById('ord-sec-' + c.id); if (el && el.getBoundingClientRect().top <= top + 16) on = c.id; }
+    setCat(end ? order[order.length - 1].id : on);
+  };
+  useEffect(spy, [nq, order]); // eslint-disable-line react-hooks/exhaustive-deps
+  // keep the lit category visible in the list, which scrolls sideways on smaller screens
+  useEffect(() => {
+    const nav = navRef.current, chip = nav?.querySelector<HTMLElement>('[data-cat="' + cat + '"]');
+    if (!nav || !chip) return;
+    const n = nav.getBoundingClientRect(), c = chip.getBoundingClientRect();
+    if (nav.scrollWidth > nav.clientWidth + 1) { if (c.left < n.left || c.right > n.right) nav.scrollTo({ left: nav.scrollLeft + c.left - n.left - 16, behavior: 'smooth' }); }
+    else if (c.top < n.top || c.bottom > n.bottom) nav.scrollTo({ top: nav.scrollTop + c.top - n.top - n.height / 2, behavior: 'smooth' });
+  }, [cat]);
+  const jump = (id: string) => {
+    setCat(id);
+    const go = () => {
+      const box = itemsRef.current, el = document.getElementById('ord-sec-' + id);
+      if (box && el) box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: 'smooth' });
+    };
+    if (nq) { setQ(''); setTimeout(go, 0); } else go();
+  };
   const photos = refs.items.some(i => i.photo);
   const dC = drafts.filter(l => l.dest === 'cuisine'), dB = drafts.filter(l => l.dest === 'bar');
   const nC = dC.reduce((a, l) => a + l.qty, 0), nB = dB.reduce((a, l) => a + l.qty, 0);
   const sendSub = [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(' · ');
 
   const tapItem = (it: Item) => {
-    const out = st.menu?.[it.id];
-    if (out && out.out) return toast(it.name + ' épuisé · signalé ' + (out.station === 'bar' ? 'par le bar' : 'par la cuisine') + ' à ' + hm(out.at));
+    const out = itemOut(st.menu, it.id, now);
+    if (out) return toast(it.name + (out.until ? ' pas encore prêt · ' + outLabel(out).toLowerCase() : ' épuisé · signalé ' + (out.station === 'bar' ? 'par le bar' : 'par la cuisine') + ' à ' + hm(out.at)));
     if (it.groups.length) return setSheet({ k: 'options', id: it.id });
     store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), 1, '', it.price, '')));
   };
@@ -60,8 +98,22 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
   const meta = o.kind
     ? [o.cust?.name, o.kind === 'take' ? 'retrait ' + (o.cust?.when || '') : o.cust?.addr, o.cust?.tel].filter(Boolean).join(' · ')
     : refs.zoneOfTable(tid) + ' · ouverte à ' + hm(o.at) + ' · ' + ago(o.at, now);
-  const cats = (dest: 'cuisine' | 'bar') => refs.cats.filter(c => c.dest === dest);
   const total = tableTotal(o);
+
+  const card = (it: Item) => {
+    const out = itemOut(st.menu, it.id, now), dest = refs.destOf(it.cat);
+    return (
+      <button key={it.id} type="button" className={cx('item', out && 'out', dest)} onClick={() => tapItem(it)}>
+        {photos && (it.photo ? <span className="item-ph" style={{ backgroundImage: `url("${it.photo}")` }} /> : <span className={cx('item-ph', 'none', dest)}><Icon name={dest === 'bar' ? 'local_bar' : 'restaurant'} size={26} /></span>)}
+        <span className="item-body">
+          <span className="item-name">{it.name}</span>
+          <span className="item-foot"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span>{it.groups.length > 0 && <span className="item-opt"><Icon name="tune" size={16} />Options</span>}</span>
+        </span>
+        {out && <span className={cx('item-out', !!out.until && 'soon')}><Icon name={out.until ? 'schedule' : 'block'} size={16} />{outLabel(out)}</span>}
+        {qtyBy[it.id] ? <span className="item-qty tnum">{qtyBy[it.id]}</span> : null}
+      </button>
+    );
+  };
 
   const ticket = (
     <>
@@ -109,17 +161,17 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
       </header>
 
       <div className="ord">
-        <nav className="ord-cats">
+        <nav className="ord-cats" ref={navRef}>
           <div className="search">
             <Icon name="search" size={21} />
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher un article" />
             {q && <button type="button" className="icon-btn plain" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button>}
           </div>
-          {(['cuisine', 'bar'] as const).map(dest => cats(dest).length > 0 && (
+          {parts.map(({ dest, cats }) => (
             <div key={dest} className="cat-group">
               <span className={cx('cat-dest', dest)}><span className={cx('dot', dest === 'cuisine' ? 'cui' : 'bar')} />{dest === 'cuisine' ? 'Cuisine' : 'Bar'}</span>
-              {cats(dest).map(c => (
-                <button key={c.id} type="button" className={cx('cat', !nq && cur && c.id === cur.id && 'on', dest)} onClick={() => pickCat(c.id)}>
+              {cats.map(c => (
+                <button key={c.id} type="button" data-cat={c.id} className={cx('cat', !nq && c.id === cat && 'on', dest)} onClick={() => jump(c.id)}>
                   <span className="ellipsis">{c.name}</span>{catN[c.id] ? <span className="tnum">{catN[c.id]}</span> : null}
                 </button>
               ))}
@@ -128,28 +180,27 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
         </nav>
 
         <section className="ord-grid">
-          <div className="grid-head">
-            <h2>{nq ? 'Résultats' : cur?.name || 'Carte'}</h2>
-            {!nq && cur && <span className={cx('pill', cur.dest === 'cuisine' ? 'cui' : 'bar')}><Icon name={cur.dest === 'cuisine' ? 'skillet' : 'local_bar'} size={17} />{cur.dest === 'cuisine' ? 'Part en cuisine' : 'Part au bar'}</span>}
-          </div>
-          <div className="items scroll">
-            <div className={cx('item-grid', photos && 'photos')}>
-              {list.map(it => {
-                const out = st.menu?.[it.id]?.out, dest = refs.destOf(it.cat);
-                return (
-                  <button key={it.id} type="button" className={cx('item', out && 'out', dest)} onClick={() => tapItem(it)}>
-                    {photos && (it.photo ? <span className="item-ph" style={{ backgroundImage: `url("${it.photo}")` }} /> : <span className={cx('item-ph', 'none', dest)}><Icon name={dest === 'bar' ? 'local_bar' : 'restaurant'} size={26} /></span>)}
-                    <span className="item-body">
-                      <span className="item-name">{it.name}</span>
-                      <span className="item-foot"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span>{it.groups.length > 0 && <span className="item-opt"><Icon name="tune" size={16} />Options</span>}</span>
-                    </span>
-                    {out && <span className="item-out"><Icon name="block" size={16} />Épuisé</span>}
-                    {qtyBy[it.id] ? <span className="item-qty tnum">{qtyBy[it.id]}</span> : null}
-                  </button>
-                );
-              })}
-            </div>
-            {!list.length && <p className="faint" style={{ margin: '24px 0' }}>{refs.items.length ? 'Aucun article ne correspond.' : 'La carte est vide : le manager l’ajoute dans le back-office (Carte & prix).'}</p>}
+          <div className="items scroll" ref={itemsRef} onScroll={spy}>
+            {nq ? (
+              <>
+                <h2 className="ord-part-head">Résultats</h2>
+                <div className={cx('item-grid', photos && 'photos')}>{list.map(card)}</div>
+                {!list.length && <p className="faint" style={{ margin: '24px 0' }}>Aucun article ne correspond.</p>}
+              </>
+            ) : parts.map(x => (
+              <div key={x.dest} className={cx('ord-part', x.dest)}>
+                <h2 className="ord-part-head"><Icon name={x.icon} size={24} />{x.title}
+                  <span className={cx('pill', x.dest === 'cuisine' ? 'cui' : 'bar')}><Icon name={x.dest === 'cuisine' ? 'skillet' : 'local_bar'} size={17} />{x.dest === 'cuisine' ? 'Part en cuisine' : 'Part au bar'}</span>
+                </h2>
+                {x.cats.map(c => (
+                  <section key={c.id} id={'ord-sec-' + c.id} className="ord-sec">
+                    <h3 className="ord-sec-head">{c.name}</h3>
+                    <div className={cx('item-grid', photos && 'photos')}>{c.items.map(card)}</div>
+                  </section>
+                ))}
+              </div>
+            ))}
+            {!nq && !parts.length && <p className="faint" style={{ margin: '24px 0' }}>La carte est vide : le manager l’ajoute dans le back-office (Carte & prix).</p>}
           </div>
         </section>
 

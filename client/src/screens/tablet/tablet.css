@@ -149,9 +149,14 @@
 .cat.on.bar { background: var(--bar-bg); color: var(--bar-ink); font-weight: 600; }
 .cat span.tnum { font-size: 12.5px; }
 .ord-grid { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-.grid-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 18px 20px 14px; }
-.grid-head h2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
 .items { flex: 1; min-height: 0; padding: 0 20px 20px; }
+.ord-part + .ord-part { margin-top: 18px; }
+.ord-part-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 18px 0 2px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.ord-part.cuisine .ord-part-head > .ic { color: var(--cui-note); }
+.ord-part.bar .ord-part-head > .ic { color: var(--bar-note); }
+.ord-part-head .pill { margin-left: auto; font-size: 13px; }
+.ord-sec { padding-top: 14px; }
+.ord-sec-head { font-size: 16px; font-weight: 600; color: var(--ink-2); margin: 0 0 10px; }
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
 .item {
   position: relative; display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); cursor: pointer;
@@ -172,6 +177,9 @@
 .item-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .item-opt { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .item-out { position: absolute; top: 8px; left: 8px; height: 28px; padding: 0 10px 0 7px; border-radius: 14px; background: var(--bad-ink); color: #FFFFFF; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.item-out.soon { background: var(--warn-ink); }
+.chip.chip-off { text-decoration: line-through; }
+.chip.chip-off .sub { color: var(--bad-ink); text-decoration: none; }
 .item-qty { position: absolute; top: 8px; right: 8px; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; background: var(--ink); color: #FFFFFF; font-size: 14px; font-weight: 600; display: grid; place-items: center; box-shadow: 0 0 0 2px #FFFFFF; }
 .ord-ticket { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .tk-drawer-head { display: none; }
@@ -229,7 +237,7 @@
   .cat { height: 44px; white-space: nowrap; flex: none; background: var(--soft); }
   .ord-grid { grid-row: 2; }
   .ord-ticket { grid-row: 2; }
-  .grid-head { padding: 14px 16px 10px; }
+  .ord-part-head { padding-top: 14px; }
   .items { padding: 0 16px 16px; }
   .item-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
   .plan { grid-template-columns: minmax(0, 1fr) 300px; }
