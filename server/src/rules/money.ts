@@ -98,9 +98,12 @@ export const paidRule: Rule = {
     const method = after.method === undefined ? (after.onTab ? 'tab' : 'cash') : after.method;
     if (method !== 'tab' && !(PAY_METHODS as readonly string[]).includes(method)) throw new HttpError(400, 'Mode de paiement invalide');
     // mobile money, card or tab: the amount the cashier confirmed must still be the bill's total
-    if (method !== 'cash' && after.amount !== undefined && Math.round(Number(after.amount)) !== total) {
-      throw new HttpError(400, 'L’addition a changé : elle est maintenant de ' + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F. Vérifiez avec le client et encaissez à nouveau');
-    }
+    const confirmed = () => {
+      if (after.amount === undefined || after.amount === null) throw new HttpError(400, 'Indiquez le montant confirmé avec le client');
+      if (Math.round(Number(after.amount)) !== total) {
+        throw new HttpError(400, 'L’addition a changé : elle est maintenant de ' + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F. Vérifiez avec le client et encaissez à nouveau');
+      }
+    };
     const client = typeof after.client === 'string' && after.client.trim() ? after.client.trim().slice(0, 80) : null;
     const base = { ...after, id: key.slice(5), lines, discount: order.value.discount || null, total, shiftId, cashier: ctx.user.short, status: 'paid', method, amount: undefined, ...(client ? { client } : { client: undefined }) };
     if (method === 'tab') {
@@ -109,10 +112,12 @@ export const paidRule: Rule = {
       const owner = await tabOwner(ctx.c, tab);
       if (!owner) throw new HttpError(400, 'Ardoise introuvable : choisissez un client ou un membre du personnel');
       if (!total) throw new HttpError(400, 'Rien à mettre sur l’ardoise');
+      confirmed();
       return { ...base, onTab: owner, ...(owner.kind === 'client' && !client ? { client: owner.id.slice(7) } : {}), recv: 0, change: 0, ref: '', op: '' };
     }
     if (method !== 'cash') {
       const { ref, op } = cleanRef(method, after.ref, after.op);
+      confirmed();
       return { ...base, onTab: undefined, recv: total, change: 0, ref, op };
     }
     const recv = Math.round(Number(after.recv) || 0);

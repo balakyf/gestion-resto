@@ -10,7 +10,8 @@ describe('mobile money, card and ardoises', () => {
   /** sends table `tid` with one 7 500 F chicken and pays it */
   const pay = async (extra: Record<string, unknown>, tid = 'E1') => {
     await post(app, manager, cs({ ['order:' + tid]: order([line({ qty: 1, unit: 7500 })], { bill: { mode: 'print', at: 1 } }) }, { ['order:' + tid]: null }));
-    const b = { id: tid + '-p' + (++n), src: tid, w: 'kossi', status: 'paid', recv: 0, doc: 'ticket', lines: [], ...extra };
+    // mobile money, card and tab carry the amount the cashier confirmed (here the 7 500 F bill)
+    const b = { id: tid + '-p' + (++n), src: tid, w: 'kossi', status: 'paid', recv: 0, doc: 'ticket', lines: [], ...(extra.method && extra.method !== 'cash' ? { amount: 7500 } : {}), ...extra };
     const rev = (await state(app, cashier)).revs['order:' + tid];
     const r = await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, ['order:' + tid]: rev }, { del: ['order:' + tid] }));
     return { r, b };
@@ -106,6 +107,7 @@ describe('mobile money, card and ardoises', () => {
   });
 
   it('a non-cash payment is refused when the bill changed after the cashier confirmed the amount', async () => {
+    expect((await pay({ method: 'card', amount: undefined })).r.json().error).toBe('Indiquez le montant confirmé avec le client');
     const changed = await pay({ method: 'card', amount: 7000 });
     expect(changed.r.json().error).toBe('L’addition a changé : elle est maintenant de 7 500 F. Vérifiez avec le client et encaissez à nouveau');
     const ok = await pay({ method: 'tab', onTab: { id: 'client:lawson' }, amount: 7500 }, 'E2');
