@@ -17,3 +17,46 @@
 - An online order is an `alert:<id>` of kind `web` until the till accepts it. The till code is `client/src/screens/cashier/online.ts` (pure actions, tested) and `OnlineOrders.tsx` (block, accept sheet, pause switch). Accepting makes an `L-00x` order with `web: <alertId>` and a bill mark, so it shows in « À encaisser ».
 - Hours are `settings.online` (back-office `Etab.tsx`); the pause is the shared record `online` (rule: caisse or admin).
 - On a Mac the disk ignores letter case: never put `Foo.tsx` and `foo.ts` in the same folder.
+
+## Sales typed in afterwards (« Ajouter une vente »)
+- For sales the till could not record (no internet). Back office, Ventes & rapports: button « Ajouter une vente » and the card « Ventes ajoutées après coup » (`client/src/screens/manager/LateSales.tsx`). Small rules and server calls: `client/src/lib/lateSales.ts`.
+- Server: `server/src/lateSales.ts`, routes `/api/late-sales` (admin only). A late sale is a normal row in `payments`: menu prices (`priced` from `qr.ts`), a ticket number, stock taken out, `paid_at` = the real hour of the sale, and `record.late = { by, at, note }`.
+- Cash: it joins the open till only if that till was already open at that hour. Otherwise `shift_id` is null (migration `008_late_sales.sql`), so no till count changes. Only tickets of the open till are pushed live to screens; a ticket with no till must never be pushed, or the till would list it.
+- The menu item picker is shared with live orders: `client/src/screens/manager/ItemPicker.tsx`.
+
+## Waiter alerts: sound, banner and phone notifications
+- On the tablet screen (`client/src/screens/tablet/Tablet.tsx`): a call, a bill request, a QR order, an unavailable item or a ready dish shows a red banner at the top (`.tab-alarm`). It rings with `ring()` from `client/src/lib/chime.ts` every 10 seconds, at most 6 times, until the waiter taps « Vu ». Other messages stay simple toasts.
+- Phone notifications (web push) reach a locked phone. The server part is `server/src/push.ts`. It listens to every saved change (`onApplied`) and compares it with `Applied.prev`, the values before the change, which `changes.ts` fills. `noticesOf()` decides what rings. The rule for who gets it matches `alertForMe` on the tablet: the table's waiter, or every waiter clocked in while the table is free (all waiters if nobody is clocked in).
+- Tables (migration `009_push.sql`): `push_subs` holds one row per phone, tied to its session, so locking the tablet stops its notifications. `push_keys` holds the server's key pair, made on first use. The environment variables `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` override it.
+- Routes: `/api/push/key`, `/api/push/sub`, `/api/push/unsub`, `/api/push/test`. Only the browsers' own push services are accepted as addresses (`okEndpoint`).
+- On by default: a phone never lets a page turn notifications on without asking, and it asks only after a tap. So `askOnTap()` (`notify.ts`, called on the first click in `Tablet.tsx`) asks once each time the app opens, while the phone has not decided yet. Once allowed, `syncPush()` keeps them on at every sign-in.
+- Phone side: `client/public/sw.js` shows the notification, and a tap opens `/tablette`. `client/src/lib/notify.ts` asks the phone and subscribes it. `client/src/screens/tablet/PushSetup.tsx` has the card on the floor plan and the « Notifications » card in Profil > Compte, with a test button.
+- Notifications need https. An iPhone needs iOS 16.4 or later, and the app must first be added to the home screen. The manifest `client/public/tablette.webmanifest` is added only by the tablet screen, so the customer pages keep none.
+- Tests replace the push service with `setSender()` (`server/test/push.test.ts`).
+
+## Phone orders taken in the kitchen (« Commande tél. »)
+- A customer phones the kitchen. The cook taps « Commande tél. » on the kitchen or bar screen, picks Livraison or À emporter, then uses the waiter's own forms and menu. The code is `client/src/screens/kitchen/PhoneOrder.tsx`. It reuses `NewDeliverySheet` (`Channels.tsx`), `NewTakeawaySheet` (`Sheets.tsx`) and `OrderScreen` with `phone` set. In that mode the screen hides Séparer and Addition.
+- The order belongs to the cook (`w` = the cook's id). Sending uses `sendToTill` (`tablet/actions.ts`). It also puts the bill mark `counter`, so the order waits in « À encaisser » at the till, like an online order. No waiter gets an alert.
+- Leaving before anything was sent deletes the order (`dropUnsent`). The server rule (`server/src/rules/order.ts`) lets the kitchen or bar delete only its own order, and only while every line is still a draft.
+
+## Sold out and « pas encore prêt » (kitchen and bar)
+- Rules shared by every screen: `client/src/lib/soldout.ts` (tested). A record `soldout:<id>` takes something off sale. An item uses its id. A supplement (a choice in an option group, not a size) uses `opt~<name>` from `optKey()`, so one mark covers every dish that offers it. The server builds the same key in `server/src/qr.ts`.
+- « Pas encore prêt » is the same record with `until`. Past that time `isOut()` says it is on sale again. The kitchen screen (`Kitchen.tsx`) then deletes the expired record.
+- Kitchen sheet: `SoldOutSheet` in `client/src/screens/kitchen/Tools.tsx`, with two tabs (Plats complets, Suppléments) and a choice sheet (épuisé, or pas encore prêt for N minutes). Items of a category named « Suppl… » or « Accomp… » go in the Suppléments tab, tied to the choice with the same name.
+- Customers: `menuItems()` sends `soldout` (ids, `opt~` included) and `soon` (id → ready time). `checkLines()` refuses an off-sale item or supplement.
+
+## Waiter screen on phones, and « À emporter » per dish
+- The waiter screen has no À emporter, Livraison or Réservations buttons any more. Reservations have no screen at all now. The old actions (`saveResa`, `resaToday`) stay in `tablet/actions.ts` only for the data. `NewTakeawaySheet` and `NewDeliverySheet` are still used by the kitchen's « Commande tél. ».
+- « À emporter » is a flag on one dish at a table: `Line.take`. The waiter sets it in `OptionsSheet` (at the top) or `LineSheet` (tap a dish on the ticket), with `setLineTake`. It is hidden for orders that are already takeaway or delivery (`o.kind`). Kitchen and bar show it (`TLine.take`, `Kitchen.tsx`), and the printed ticket says « ** À EMPORTER ** ».
+- Phones (600 px wide or less): `Plan.tsx` shows two panes, « Salle » and « Mes tables », switched by `.plan-nav` at the bottom. `FloorCanvas` draws tiles instead of the floor drawing when the floor is under 600 px wide. Header buttons with class `ic-btn-sm` keep only their icon under 560 px (their text is in a `.lbl` span).
+- No number of guests any more: tapping a free table opens it with `g = 0`. Show guests with `covers()` from `lib/format.ts`, which prints nothing for 0. The quick-note chips (« Sans piment »…) are gone; the free-text note stays.
+
+## Kitchen: one tick per dish
+- In « En préparation », tapping a dish saves it as `ready` at once (`tick` in `Kitchen.tsx`). That rings its waiter (tablet banner in `Tablet.tsx`, phone via `push.ts`). A tick is final: the server takes the stock out when a line becomes ready, so undoing would take it twice.
+- Each dish has its own timer (`LineTimer`), from `TLine.sentAt` to `TLine.readyAt` (`lib/tickets.ts`).
+
+## Till and bar on one screen
+- One person runs both. The till header has a « Encaisser | Bar » switch (`Cashier.tsx`). « Bar » shows `<Kitchen station="bar" embedded />`, which stays mounted while hidden so new drinks tickets still ring. The till's keypad keys only work in the « Encaisser » view.
+- The server lets `caisse` mark items sold out (`soldoutRule` in `rules/basic.ts`) and see the bar's stock (`stationLoc` in `stock.ts`).
+- On the bar, the sold-out sheet is one tap: épuisé, tap again to put it back (`SoldOutSheet` in `kitchen/Tools.tsx`). The kitchen keeps « pas encore prêt ».
+- The till's three totals sit at the top of the bills list (`.cash-kpis`), not in the header, so the header never overlaps.

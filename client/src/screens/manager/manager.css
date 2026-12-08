@@ -236,6 +236,7 @@
 .ord-res { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; text-align: left; font-size: 14px; min-width: 0; }
 .ord-res:hover:not(:disabled) { border-color: var(--ink); }
 .ord-res.out { opacity: .5; cursor: default; }
+.ord-panel .chip .dot { margin-right: 6px; }
 .ord-lines { display: flex; flex-direction: column; }
 .ord-line { border-bottom: 1px solid var(--line-3); }
 .ord-line:last-child { border-bottom: 0; }
@@ -492,3 +493,24 @@
 .qr-code-card .row-gap { display: flex; gap: 6px; flex-wrap: nowrap; }
 .qr-code-card a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .ok-ink { color: var(--ok-ink); }
+
+/* sales typed in afterwards (LateSales.tsx) */
+.late-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.late-cash { display: flex; align-items: center; gap: 8px; margin: -6px 0 0; }
+.late-pick { padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.late-lines { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.late-line { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.late-line:last-child { border-bottom: 0; }
+.late-line .grow, .late-row-main .grow { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.late-line.tot { background: var(--soft-3); font-weight: 700; }
+.late-line b.ellipsis { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.late-when .field .stepper { align-self: flex-start; }
+.late-amt { min-width: 84px; text-align: right; }
+.late-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line-3); }
+.late-row-main { display: flex; align-items: center; gap: 12px; }
+.late-row .lab { min-width: 50px; height: 40px; padding: 0 8px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; font-weight: 700; }
+.late-row.off { opacity: .7; }
+.late-card .strike { text-decoration: line-through; }
+.late-cancel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.late-cancel .input { flex: 1 1 220px; }
+@media (max-width: 640px) { .late-when { grid-template-columns: minmax(0, 1fr); } }

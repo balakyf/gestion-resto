@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { getStore } from '../../lib/store';
 import { useAppState, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
-import { fmt, money, plural } from '../../lib/format';
+import { covers, fmt, money, plural } from '../../lib/format';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Line } from '../../lib/types';
@@ -76,7 +76,7 @@ export function SplitSheet({ tid, me, onClose, go }: { tid: string; me: string; 
         <Btn variant="primary" size="lg" icon={tbl && st.orders[tbl] ? 'merge' : 'swap_horiz'} disabled={!tbl || !!o.discount || !!o.kind} onClick={doTable}>{tbl && st.orders[tbl] ? 'Regrouper' : 'Transférer'}</Btn></>;
 
   return (
-    <Sheet title={'Séparer ou transférer · ' + title} sub={money(total) + ' · ' + plural(o.g, 'couvert', 'couverts')} onClose={onClose} width="wide" className="split" foot={foot}>
+    <Sheet title={'Séparer ou transférer · ' + title} sub={[money(total), covers(o.g)].filter(Boolean).join(' · ')} onClose={onClose} width="wide" className="split" foot={foot}>
       <Seg<Mode> block value={mode} onChange={setMode} options={[['items', 'Par articles'], ['equal', 'Parts égales'], ['table', o.kind ? 'Commande entière' : 'Toute la table']]} />
 
       {mode === 'items' && (

@@ -3,7 +3,7 @@ import { getStore } from '../../lib/store';
 import { useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
-import { dateFr, fmt, hm, plural } from '../../lib/format';
+import { covers, dateFr, fmt, hm } from '../../lib/format';
 import { billTotal, billedLines } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import { Btn } from '../../ui/ui';
@@ -34,7 +34,7 @@ export function BillView({ tid, go, parts }: { me: string; tid: string; parts?: 
   return (
     <div className="tab-screen bv">
       <header className="tab-bar">
-        <Btn variant="soft" icon="arrow_back" onClick={() => go({ k: 'order', tid })}>Commande</Btn>
+        <Btn variant="soft" icon="arrow_back" className="ic-btn-sm" onClick={() => go({ k: 'order', tid })} aria-label="Commande"><span className="lbl">Commande</span></Btn>
         <span className="pill gray bv-tag">Vue client</span>
         <div className="grow" />
         <Btn variant="primary" size="lg" icon="check" onClick={done} disabled={sending}>{sending ? 'Envoi…' : 'Terminé'}</Btn>
@@ -44,7 +44,7 @@ export function BillView({ tid, go, parts }: { me: string; tid: string; parts?: 
           <div className="bv-brand"><span className="brand-mark">AV</span><b>{st.settings.name || 'Au Village'}</b></div>
           <div className="bv-meta">
             <b>{title}{o.kind ? '' : ' · ' + refs.zoneOfTable(tid)}</b>
-            <span className="muted">{plural(o.g, 'couvert', 'couverts')} · Serveur : {p?.short || '—'}</span>
+            <span className="muted">{[covers(o.g), 'Serveur : ' + (p?.short || '—')].filter(Boolean).join(' · ')}</span>
             <span className="faint tnum">{dateFr(now, { day: '2-digit', month: '2-digit', year: 'numeric' })} · {hm(now)}</span>
           </div>
           <div className="bv-lines">

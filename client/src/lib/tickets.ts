@@ -4,8 +4,10 @@ import type { Dest, State } from './types';
 
 export type Status = 'new' | 'prep' | 'ready';
 export interface TLine {
-  uid: string; id: string; name: string; qty: number; detail: string; note: string; variant?: string;
+  uid: string; id: string; name: string; qty: number; detail: string; note: string; variant?: string; take: boolean;
   cancelled: boolean; unavail: boolean; req: boolean; mgrAdd: boolean; mgrEdit: boolean; sent: boolean; ready: boolean;
+  /** each dish has its own timer: from when it was sent to when the cook ticked it ready */
+  sentAt: number; readyAt: number | null;
 }
 export interface Ticket {
   id: string; tid: string; status: Status; w: string | null; take: boolean; deliv: boolean; qr: boolean; cust: string;
@@ -28,10 +30,11 @@ export function tickets(st: State, station: Dest): Ticket[] {
       const sentAt = live[0].sentAt || o.at;
       out.push({
         id: tid + '|' + k, tid, status, w: o.w, take: o.kind === 'take' || o.kind === 'deliv', deliv: o.kind === 'deliv', qr: live.some(l => !!l.qr), cust: o.cust ? o.cust.name : '',
-        sentAt, acceptedAt: live.map(l => l.acceptedAt).find(Boolean) || sentAt, readyAt: live.map(l => l.readyAt).find(Boolean) || Date.now(),
+        sentAt, acceptedAt: live.map(l => l.acceptedAt).find(Boolean) || sentAt, readyAt: live.every(l => l.readyAt) ? Math.max(...live.map(l => l.readyAt || 0)) : Date.now(),
         lines: all.map(l => ({
-          uid: l.uid, id: l.id, name: l.name, qty: l.qty, detail: l.detail || '', note: l.note || '', variant: l.variant, cancelled: l.status === 'cancelled', unavail: !!l.unavail,
+          uid: l.uid, id: l.id, name: l.name, qty: l.qty, detail: l.detail || '', note: l.note || '', variant: l.variant, take: !!l.take, cancelled: l.status === 'cancelled', unavail: !!l.unavail,
           req: l.status === 'cancelReq', mgrAdd: !!l.mgrAdd, mgrEdit: !!l.mgrEdit, sent: l.status === 'sent', ready: l.status === 'ready',
+          sentAt: l.sentAt || sentAt, readyAt: l.status === 'ready' ? l.readyAt || null : null,
         })),
       });
     }

@@ -14,7 +14,7 @@ export function ClockInButton({ onOpenChange }: { onOpenChange?: (open: boolean)
   const show = (v: boolean) => { setOpen(v); onOpenChange?.(v); };
   return (
     <>
-      <Btn variant="outline" size="md" icon="badge" onClick={() => show(true)}><span className="lbl">Pointage</span></Btn>
+      <Btn variant="outline" size="md" icon="badge" className="cash-shift-btn sec" title="Pointage" onClick={() => show(true)}><span className="lbl">Pointage</span></Btn>
       {open && <ClockInSheet onClose={() => show(false)} />}
     </>
   );

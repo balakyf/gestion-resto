@@ -126,8 +126,8 @@ describe('cashier', () => {
   });
   it('prints the restaurant, the ticket number and the VAT', () => {
     const r = receipt({ src: 'E1', w: null, lines: [{ name: 'Pils', qty: 2, detail: '', unit: 1000 }], discount: null, total: 2000, recv: 5000, change: 3000, ticket: 7, doc: 'invoice', invName: 'Société L', status: 'paid' },
-      { name: 'Au Village', nif: 'NIF-1' }, 'Kossi A.', 'Akossiwa M.');
-    expect(r).toMatchObject({ name: 'AU VILLAGE', doc: 'FACTURE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', client: 'Client : Société L', change: fmt(3000) });
+      { name: 'Au Village', nif: 'NIF-1', website: ' restaurant-auvillage.com ' }, 'Kossi A.', 'Akossiwa M.');
+    expect(r).toMatchObject({ name: 'AU VILLAGE', site: 'restaurant-auvillage.com', doc: 'FACTURE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', client: 'Client : Société L', change: fmt(3000) });
   });
 });
 

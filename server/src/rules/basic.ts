@@ -7,9 +7,10 @@ export const alertRule: Rule = {
   async check() { /* any signed-in user */ },
 };
 
+/** the till runs the bar too (its « Bar » view), so it can take a drink off sale */
 export const soldoutRule: Rule = {
   prefix: 'soldout:',
-  async check(ctx) { if (!has(ctx.user, 'cuisine', 'bar', 'admin')) forbid(); },
+  async check(ctx) { if (!has(ctx.user, 'cuisine', 'bar', 'caisse', 'admin')) forbid(); },
 };
 
 const adminOnly = (prefix: string): Rule => ({

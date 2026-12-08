@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test d’impression · Au Village</title>
+<!-- A test page for the 80 mm thermal printer, printing on the full 80 mm width (2 mm kept on each side).
+     Same fonts as the real tickets and receipts (client/src/styles/base.css, #av-print).
+     Two strips come out, with a cut between them. Each strip gets its own exact paper length (script below),
+     so a PDF of it does not feed blank paper. -->
+<style>
+  body { margin: 0; padding: 24px 12px 48px; background: #EEEDE9; font-family: system-ui, sans-serif; color: #1B1F1D; }
+  .bar { max-width: 420px; margin: 0 auto 18px; text-align: center; }
+  .bar h1 { font-size: 20px; margin: 0 0 6px; }
+  .bar p { margin: 0 0 14px; color: #5B625E; font-size: 14px; line-height: 1.4; }
+  .bar button { font: 600 17px system-ui, sans-serif; height: 52px; padding: 0 28px; border: 0; border-radius: 14px; background: #1B1F1D; color: #fff; cursor: pointer; }
+  /* on screen: a preview of the paper */
+  .paper { box-sizing: border-box; width: 80mm; margin: 0 auto 14px; padding: 2mm 2mm 6mm; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  /* the ticket itself: the same rules as #av-print in the app */
+  .t { font: 400 11.5px/1.35 'Geist Mono', ui-monospace, Menlo, Consolas, monospace; color: #000; }
+  .t .c { text-align: center; }
+  .t .b { font-weight: 700; }
+  .t .big { font-size: 14px; font-weight: 700; }
+  .t .huge { font-size: 20px; font-weight: 700; }
+  .t .r { display: flex; justify-content: space-between; gap: 3mm; }
+  .t .r span:last-child { white-space: nowrap; }
+  .t .d { padding-left: 3mm; font-size: 10.5px; }
+  .t hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
+  .t .solid { height: 6mm; background: #000; margin: 2mm 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .t .edges { display: flex; justify-content: space-between; font-weight: 700; }
+  .t .ruler { white-space: nowrap; overflow: hidden; }
+  @media print {
+    @page { size: 80mm auto; margin: 0; }
+    html, body { background: #fff !important; margin: 0; padding: 0; height: auto; }
+    .bar { display: none; }
+    .paper { margin: 0; box-shadow: none; overflow: hidden; }
+    .paper + .paper { break-before: page; page-break-before: always; }
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <h1>Test de l’imprimante ticket</h1>
+    <p>Deux bandes sortent, avec une coupe entre les deux. Dans la fenêtre d’impression, choisissez l’imprimante ticket, le papier 80 mm, les marges « Aucune » et l’échelle 100 %.</p>
+    <button type="button" onclick="window.print()">Imprimer le test</button>
+  </div>
+
+  <div class="paper t">
+    <div class="c big">AU VILLAGE</div>
+    <div class="c b">TEST D’IMPRESSION</div>
+    <div class="c" id="when">—</div>
+    <hr>
+    <div class="b">1. Bords du papier</div>
+    <div class="edges"><span>|&lt; gauche</span><span>droite &gt;|</span></div>
+    <div class="d">Les deux traits doivent être visibles, sans être coupés.</div>
+    <div class="ruler">1234567890123456789012345678901234567890123456</div>
+    <div class="d">Dernier chiffre lisible = nombre de caractères par ligne.</div>
+    <hr>
+    <div class="b">2. Noirceur</div>
+    <div class="solid"></div>
+    <div class="d">Le bloc doit être bien noir, sans rayures blanches. Pâle : réglez la densité de l’imprimante.</div>
+    <hr>
+    <div class="b">3. Tailles du texte</div>
+    <div>Texte normal (lignes des tickets)</div>
+    <div class="b">Texte gras</div>
+    <div class="big">Grand texte (TOTAL)</div>
+    <div class="huge">TABLE E4</div>
+    <div class="d">Petit texte (détails, notes)</div>
+    <hr>
+    <div class="b">4. Accents et signes</div>
+    <div>é è ê ë à â ç ô û ù ï œ</div>
+    <div>É È À Ç Ô « guillemets » ’ − × €</div>
+    <div>Prix : 12 500 FCFA</div>
+    <hr>
+    <div class="c">Fin de la bande 1 · coupe ci-dessous</div>
+  </div>
+
+  <div class="paper t">
+    <div class="c b">CUISINE · BON</div>
+    <div class="c huge">LIVRAISON L-001</div>
+    <div class="c">M. Adjovi · Bè Kpota</div>
+    <div class="c" id="when2">—</div>
+    <hr>
+    <div class="big">2 × Poulet braisé</div>
+    <div class="d">Entier · Attiéké</div>
+    <div class="d b">« bien pimenté »</div>
+    <div class="big">1 × Riz sauce arachide</div>
+    <hr>
+    <div class="c big">AU VILLAGE</div>
+    <div class="c">Lomé · Tél. 90 00 00 00</div>
+    <div class="c">restaurant-auvillage.com</div>
+    <hr>
+    <div class="r b"><span>TICKET DE CAISSE</span><span>N° 000000</span></div>
+    <div class="r"><span id="when3">—</span><span>Livraison L-001</span></div>
+    <div>Serveur : Comptoir · Caisse : Test</div>
+    <hr>
+    <div class="r"><span>2 Poulet braisé</span><span>15 000</span></div>
+    <div class="d">Entier · Attiéké</div>
+    <div class="r"><span>1 Riz sauce arachide</span><span>3 500</span></div>
+    <div class="r"><span>1 Frais de livraison</span><span>1 000</span></div>
+    <hr>
+    <div class="r big b"><span>TOTAL TTC</span><span>19 500 FCFA</span></div>
+    <div class="r"><span>Espèces reçues</span><span>20 000</span></div>
+    <div class="r"><span>Monnaie rendue</span><span>500</span></div>
+    <hr>
+    <div class="c b">EXEMPLE · NE PAS ENCAISSER</div>
+    <div class="c">Si tout est lisible, l’imprimante est prête.</div>
+  </div>
+
+<script>
+  var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+  var s = p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  document.getElementById('when').textContent = s;
+  document.getElementById('when2').textContent = 'Imprimé le ' + s;
+  document.getElementById('when3').textContent = s;
+  // one paper length per strip: its measured height, in mm
+  var css = '', mm = 25.4 / 96;
+  Array.prototype.forEach.call(document.querySelectorAll('.paper'), function (el, i) {
+    var h = Math.ceil(el.getBoundingClientRect().height * mm);
+    el.id = 'strip' + i;
+    css += '@page strip' + i + ' { size: 80mm ' + h + 'mm; margin: 0; } #strip' + i + ' { page: strip' + i + '; height: ' + h + 'mm; }';
+  });
+  var st = document.createElement('style'); st.media = 'print'; st.textContent = css; document.head.appendChild(st);
+</script>
+</body>
+</html>

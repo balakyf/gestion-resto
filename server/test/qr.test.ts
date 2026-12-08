@@ -49,6 +49,29 @@ describe('menu QR', () => {
     expect(ph.body).toBe('jpeg!');
   });
 
+  it('refuses a supplement taken off sale, and an item not ready yet until its time', async () => {
+    const at = Date.now();
+    const mark = async (vals: Record<string, unknown>) => {
+      const s = await state(app, manager);
+      const r = await post(app, manager, cs(vals, Object.fromEntries(Object.keys(vals).map(key => [key, s.revs[key] ?? null]))));
+      expect(r.statusCode, r.body).toBe(200);
+    };
+    await mark({ 'soldout:opt~attieke': { out: true, at, by: 'Ama', station: 'cuisine', name: 'Attiéké', opt: true } });
+    let r = await send('/api/qr/order', { t: 'E1', k, lines: [pouletEntier] });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toContain('Attiéké est épuisé');
+    expect((await get('/api/qr/menu?t=E1&k=' + k)).json().soldout).toEqual(['opt~attieke']);
+    // « pas encore prêt »: refused before its time, sold again after it, with nothing to do
+    await mark({ 'soldout:opt~attieke': { out: true, at, by: 'Ama', station: 'cuisine', name: 'Attiéké', opt: true, until: at + 600000 } });
+    r = await send('/api/qr/order', { t: 'E1', k, lines: [pouletEntier] });
+    expect(r.json().error).toContain('pas encore prêt');
+    expect((await get('/api/qr/menu?t=E1&k=' + k)).json().soon).toEqual({ 'opt~attieke': at + 600000 });
+    await mark({ 'soldout:opt~attieke': { out: true, at, by: 'Ama', station: 'cuisine', name: 'Attiéké', opt: true, until: at - 1000 } });
+    r = await send('/api/qr/order', { t: 'E1', k, lines: [pouletEntier] });
+    expect(r.statusCode, r.body).toBe(200);
+    expect((await get('/api/qr/menu?t=E1&k=' + k)).json().soldout).toEqual([]);
+  });
+
   it('prices each line from the choices, never from what the phone sends', () => {
     const it = TEST_CARTE.items[0] as any;
     expect(priced(it, { 0: [1], 1: [0], 2: [0, 1] })).toEqual({ unit: 8800, detail: 'Entier · Attiéké · + Alloco · + Œuf', variant: 'Entier' });

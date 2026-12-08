@@ -10,6 +10,8 @@ export function ago(t: number, now = Date.now()): string {
   return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
 }
 export const plural = (n: number, one: string, many: string): string => n + ' ' + (n > 1 ? many : one);
+/** « 3 couverts », or nothing: tables are no longer opened with a number of guests */
+export const covers = (g: number | undefined): string => (g && g > 0 ? plural(g, 'couvert', 'couverts') : '');
 export const normalize = (t: string): string => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 export const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 export const dateFr = (t: number | Date, o: Intl.DateTimeFormatOptions): string => new Date(t).toLocaleDateString('fr-FR', o);

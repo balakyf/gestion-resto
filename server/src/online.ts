@@ -68,9 +68,9 @@ const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 
 export async function onlineMenu(now: Date) {
   const settings = (await read('settings')) || {};
-  const { cats, items, soldout } = await menuItems();
+  const { cats, items, soldout, soon } = await menuItems();
   const { open, reason, hours } = await onlineState(now);
-  return { name: settings.name || 'Au Village', phone: String(settings.phone || ''), cats, items, soldout, open, reason, hours };
+  return { name: settings.name || 'Au Village', phone: String(settings.phone || ''), cats, items, soldout, soon, open, reason, hours };
 }
 
 /** online orders waiting for the cashier's call, all phones together: a flood can never bury the till */

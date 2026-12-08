@@ -180,7 +180,9 @@ async function checkOrder(ctx: Ctx, key: string, before: Current, after: any): P
     const lines = (before?.value?.lines || []) as Line[];
     // a waiter closes a table that was never sent, or whose lines all went to another bill in this change
     const moves = await movesOf(ctx);
-    if (has(u, 'tablette') && !moves.error && lines.every(l => l.status === 'draft' || moves.ok.has(String(l.uid)))) return;
+    // the kitchen or bar drops a phone order it created and never sent
+    const mine = has(u, 'tablette') || (has(u, 'cuisine', 'bar') && before?.value?.w === u.id);
+    if (mine && !moves.error && lines.every(l => l.status === 'draft' || moves.ok.has(String(l.uid)))) return;
     forbid();
   }
   if (!after || typeof after !== 'object' || !Array.isArray(after.lines)) throw new HttpError(400, 'Commande invalide');
