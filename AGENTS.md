@@ -49,3 +49,14 @@
 - The waiter screen has no À emporter, Livraison or Réservations buttons any more. Reservations have no screen at all now. The old actions (`saveResa`, `resaToday`) stay in `tablet/actions.ts` only for the data. `NewTakeawaySheet` and `NewDeliverySheet` are still used by the kitchen's « Commande tél. ».
 - « À emporter » is a flag on one dish at a table: `Line.take`. The waiter sets it in `OptionsSheet` (at the top) or `LineSheet` (tap a dish on the ticket), with `setLineTake`. It is hidden for orders that are already takeaway or delivery (`o.kind`). Kitchen and bar show it (`TLine.take`, `Kitchen.tsx`), and the printed ticket says « ** À EMPORTER ** ».
 - Phones (600 px wide or less): `Plan.tsx` shows two panes, « Salle » and « Mes tables », switched by `.plan-nav` at the bottom. `FloorCanvas` draws tiles instead of the floor drawing when the floor is under 600 px wide. Header buttons with class `ic-btn-sm` keep only their icon under 560 px (their text is in a `.lbl` span).
+- No number of guests any more: tapping a free table opens it with `g = 0`. Show guests with `covers()` from `lib/format.ts`, which prints nothing for 0. The quick-note chips (« Sans piment »…) are gone; the free-text note stays.
+
+## Kitchen: one tick per dish
+- In « En préparation », tapping a dish saves it as `ready` at once (`tick` in `Kitchen.tsx`). That rings its waiter (tablet banner in `Tablet.tsx`, phone via `push.ts`). A tick is final: the server takes the stock out when a line becomes ready, so undoing would take it twice.
+- Each dish has its own timer (`LineTimer`), from `TLine.sentAt` to `TLine.readyAt` (`lib/tickets.ts`).
+
+## Till and bar on one screen
+- One person runs both. The till header has a « Encaisser | Bar » switch (`Cashier.tsx`). « Bar » shows `<Kitchen station="bar" embedded />`, which stays mounted while hidden so new drinks tickets still ring. The till's keypad keys only work in the « Encaisser » view.
+- The server lets `caisse` mark items sold out (`soldoutRule` in `rules/basic.ts`) and see the bar's stock (`stationLoc` in `stock.ts`).
+- On the bar, the sold-out sheet is one tap: épuisé, tap again to put it back (`SoldOutSheet` in `kitchen/Tools.tsx`). The kitchen keeps « pas encore prêt ».
+- The till's three totals sit at the top of the bills list (`.cash-kpis`), not in the header, so the header never overlaps.

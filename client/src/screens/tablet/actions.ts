@@ -10,7 +10,7 @@ export function makeLine(it: Item, dest: Dest, qty: number, detail: string, unit
   return { uid: newUid(), id: it.id, name: it.name, qty, status: 'draft', detail: detail || '', ...(variant !== undefined ? { variant } : {}), unit: unit || it.price, note: note || '', dest, ...(take ? { take: true } : {}) };
 }
 
-/** a free table: the waiter takes it with the number of guests */
+/** a free table: the waiter takes it (g, the number of guests, is no longer asked: 0) */
 export const openTable = (tid: string, w: string, g: number) => (d: State) => {
   if (d.orders[tid]) return;
   d.orders[tid] = { w, g, at: Date.now(), ready: false, bill: null, lines: [] };
@@ -36,7 +36,6 @@ const withOrder = (tid: string, fn: (o: Order, d: State) => void) => (d: State) 
 /** seen by the waiter: the "Prêt" flag on the floor plan goes away */
 export const markSeen = (tid: string) => withOrder(tid, o => { if (o.ready) o.ready = false; });
 
-export const setGuests = (tid: string, g: number) => withOrder(tid, o => { o.g = g; });
 
 /** adds to a draft line with the same item, options and note, or adds a new line */
 export const addLine = (tid: string, line: Line) => withOrder(tid, o => {

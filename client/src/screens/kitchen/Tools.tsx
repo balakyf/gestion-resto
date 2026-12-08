@@ -16,7 +16,8 @@ import { Btn, Chip, Empty, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
 // ---------- sold out ahead of time ----------
 // Two tabs: the dishes (or drinks) and the supplements (the choices offered with a dish, such as « Alloco »).
 // Tapping a row asks: « Marquer comme épuisé », or « Pas encore prêt » for a number of minutes. After that time it is
-// on sale again by itself (lib/soldout.ts).
+// on sale again by itself (lib/soldout.ts). The bar only marks drinks épuisé: one tap takes a drink off sale, a second
+// tap puts it back.
 type SoRow = { key: string; name: string; keys: string[]; opt: boolean };
 const SOON = [10, 15, 20, 30, 45, 60];
 
@@ -51,10 +52,11 @@ export function SoldOutSheet({ dest, onClose }: { dest: Dest; onClose: () => voi
 
   if (pick) return <SoldOutChoice row={pick} cur={state(pick)} onBack={() => setPick(null)} onSave={m => save(pick, m)} onClose={onClose} />;
 
+  const bar = dest === 'bar';
   const rowBtn = (r: SoRow) => {
     const x = state(r);
     return (
-      <button key={r.key} type="button" className={cx('kds-so-item', x && (x.until ? 'soon' : 'out'))} onClick={() => setPick(r)} aria-label={r.name + (x ? ' · ' + outLabel(x) : ' · en vente')}>
+      <button key={r.key} type="button" className={cx('kds-so-item', x && (x.until ? 'soon' : 'out'))} onClick={() => (bar ? save(r, x ? -1 : null) : setPick(r))} aria-label={r.name + (x ? ' · ' + outLabel(x) : ' · en vente')}>
         <span className="grow kds-so-name">{r.name}</span>
         <span className="kds-so-state"><Icon name={x ? (x.until ? 'schedule' : 'block') : 'check_circle'} />{x ? outLabel(x) : 'En vente'}</span>
       </button>
@@ -62,7 +64,7 @@ export function SoldOutSheet({ dest, onClose }: { dest: Dest; onClose: () => voi
   };
   const empty = tab === 'items' ? !items.length : !supList.length;
   return (
-    <Sheet title={dest === 'bar' ? 'Boissons épuisées' : 'Plats épuisés'} sub="Touchez un article : épuisé, ou pas encore prêt pendant quelques minutes."
+    <Sheet title={dest === 'bar' ? 'Boissons épuisées' : 'Plats épuisés'} sub={bar ? 'Touchez une boisson pour la marquer épuisée. Touchez-la encore pour la remettre en vente.' : 'Touchez un article : épuisé, ou pas encore prêt pendant quelques minutes.'}
       onClose={onClose} width="wide" headExtra={<TextInput size="sm" value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher" aria-label="Chercher un article" className="kds-so-search" />}
       foot={<><span className="grow faint">{outN ? plural(outN, 'article retiré', 'articles retirés') : 'Tout est en vente'}</span><Btn variant="primary" size="lg" onClick={onClose}>Terminé</Btn></>}>
       <Seg value={tab} onChange={setTab} block options={[

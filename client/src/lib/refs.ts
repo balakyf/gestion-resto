@@ -48,10 +48,6 @@ export const ROLES: Record<string, [string[], string[]]> = {
   'Caissière': [['caisse'], ['tiroir']], 'Caissier': [['caisse'], ['tiroir']], 'Magasinier': [['stock'], ['stockAdj']], 'Livreur': [[], []],
   'Gérant': [Object.keys(ACCESS), Object.keys(PERMS)],
 };
-export const NOTES: Record<Dest, string[]> = {
-  cuisine: ['Sans piment', 'Piment à part', 'Bien cuit', 'Peu de sel', 'Sans oignon', 'Sauce à part'],
-  bar: ['Bien glacé', 'Pas glacé', 'Sans glaçons', 'Avec paille'],
-};
 
 export interface Refs {
   cats: Category[];

@@ -4,7 +4,7 @@ import { getStore } from '../../lib/store';
 import { api } from '../../lib/api';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
-import { cap, dateFr, fmt, hm, money, plural } from '../../lib/format';
+import { cap, covers, dateFr, fmt, hm, money, plural } from '../../lib/format';
 import { Avatar, Btn, Empty, ErrorLine, Field, Icon, PasswordInput, cx } from '../../ui/ui';
 import { lock, type TabletScreen } from './Tablet';
 import { PushPanel } from './PushSetup';
@@ -106,7 +106,7 @@ function RowList({ title, rows, empty }: { title: string; rows: Row[]; empty: st
           <div key={r.key} className="pf-row-wrap">
             <button type="button" className="pf-row" onClick={() => setOpen(on ? null : r.key)}>
               <span className="mine-id">{r.table}</span>
-              <span className="grow"><b>{hm(r.at)}{r.end ? ' – ' + hm(r.end) : ' · en cours'}{r.zone ? ' · ' + r.zone : ''}</b><small className="muted">{plural(r.g, 'couvert', 'couverts')} · {plural(n, 'article', 'articles')}</small></span>
+              <span className="grow"><b>{hm(r.at)}{r.end ? ' – ' + hm(r.end) : ' · en cours'}{r.zone ? ' · ' + r.zone : ''}</b><small className="muted">{[covers(r.g), plural(n, 'article', 'articles')].filter(Boolean).join(' · ')}</small></span>
               <span className={cx('pill', pill[1])}>{pill[0]}</span>
               <b className="tnum pf-amt">{money(t)}</b>
               <Icon name={on ? 'expand_less' : 'expand_more'} className="faint" />

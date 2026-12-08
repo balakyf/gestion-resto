@@ -112,7 +112,11 @@ function TabletApp({ me }: { me: string }) {
       if (x.w && x.w !== me) { msgs.push(title(k) + ' vous est confiée par ' + (passed && y.passBy ? who(y.passBy) : 'le manager')); continue; }
       if (y.mgrAt && y.mgrAt !== x.mgrAt) msgs.push(title(k) + ' modifiée par le manager');
       const fresh = y.lines.filter(l => l.status === 'ready' && !x.lines.some(z => z.uid === l.uid && z.status === 'ready'));
-      if (fresh.length) alarms.push(title(k) + ' · ' + (fresh.some(l => l.dest === 'bar') ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
+      if (fresh.length) {
+        // each dish is ticked on its own in the kitchen: say which ones are ready
+        const what = fresh.map(l => (l.qty > 1 ? l.qty + ' × ' : '') + l.name).join(', ');
+        alarms.push(title(k) + ' · ' + what + (fresh.length > 1 || fresh[0].qty > 1 ? ' prêts' : ' prêt') + (fresh.every(l => l.dest === 'bar') ? ' au bar' : fresh.some(l => l.dest === 'bar') ? '' : ' en cuisine'));
+      }
     }
     // a table the manager moved: the new order says where it came from
     const mv: Record<string, string> = {};

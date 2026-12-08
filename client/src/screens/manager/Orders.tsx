@@ -2,7 +2,7 @@
 // another waiter or another table. Each change reaches the kitchen, the bar, the tablet and the cashier.
 import { useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
-import { ago, fmt, hm, money, plural } from '../../lib/format';
+import { ago, covers, fmt, hm, money } from '../../lib/format';
 import { choiceOut, itemOut } from '../../lib/soldout';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
@@ -52,7 +52,7 @@ export function Orders({ sel, onSel }: { sel: string | null; onSel: (tid: string
                 <span className="lab">{id}</span>
                 <span className="grow">
                   <span className="ord-row-top">
-                    <b className="ellipsis">{o.kind ? (o.kind === 'take' ? 'À emporter' : 'Livraison') + (o.cust ? ' · ' + o.cust.name : '') : refs.zoneOfTable(id) + ' · ' + plural(o.g, 'couvert', 'couverts')}</b>
+                    <b className="ellipsis">{o.kind ? (o.kind === 'take' ? 'À emporter' : 'Livraison') + (o.cust ? ' · ' + o.cust.name : '') : [refs.zoneOfTable(id), covers(o.g)].filter(Boolean).join(' · ')}</b>
                     <b className="tnum amt">{money(billTotal(o))}</b>
                   </span>
                   <span className="ord-row-bot">
@@ -81,7 +81,7 @@ function OrderDetail({ tid, o, onBack, onMoved }: { tid: string; o: Order; onBac
   const [reason, setReason] = useState('');
   const who = (id: string | null) => refs.person(id)?.short || '—';
   const isT = !o.kind;
-  const meta = [o.w ? 'Serveur : ' + who(o.w) : 'Sans serveur', isT ? plural(o.g, 'couvert', 'couverts') : o.cust ? o.cust.name + (o.cust.tel ? ' · ' + o.cust.tel : '') : '', 'ouverte à ' + hm(o.at) + ' · ' + ago(o.at, now)].filter(Boolean).join(' · ');
+  const meta = [o.w ? 'Serveur : ' + who(o.w) : 'Sans serveur', isT ? covers(o.g) : o.cust ? o.cust.name + (o.cust.tel ? ' · ' + o.cust.tel : '') : '', 'ouverte à ' + hm(o.at) + ' · ' + ago(o.at, now)].filter(Boolean).join(' · ');
   const re = new RegExp('(^|[^A-Za-z0-9-])' + tid.replace(/[-]/g, '\\-') + '($|[^0-9])');
   const log = (st.log || []).filter(e => e.tid === tid || re.test(e.text || '')).slice(-10).reverse();
   const toggle = (p: typeof panel) => setPanel(cur => (cur === p ? null : p));

@@ -12,7 +12,7 @@ export function ClockInButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Btn variant="outline" size="md" icon="badge" onClick={() => setOpen(true)}><span className="lbl">Pointage</span></Btn>
+      <Btn variant="outline" size="md" icon="badge" className="cash-shift-btn sec" title="Pointage" onClick={() => setOpen(true)}><span className="lbl">Pointage</span></Btn>
       {open && <ClockInSheet onClose={() => setOpen(false)} />}
     </>
   );

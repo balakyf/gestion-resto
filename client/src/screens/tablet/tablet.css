@@ -120,8 +120,6 @@
 .ord-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin-left: 4px; }
 .ord-title h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
 .ord-title span { font-size: 13px; }
-.guests-btn { height: 44px; padding: 0 14px 0 10px; border: 1px solid var(--line-2); border-radius: 22px; background: var(--surface); cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; flex: none; box-shadow: var(--shadow-xs); transition: border-color .15s, background .15s; }
-.guests-btn:hover { border-color: #B5B0A6; background: var(--soft-3); }
 .bill-btn.outline, .btn.outline.bill-btn { border-color: var(--bill); color: var(--bill-ink); }
 .bill-btn:hover { background: #F6F3FD !important; }
 .ord { flex: 1; min-height: 0; display: grid; grid-template-columns: 212px minmax(0, 1fr) 392px; position: relative; }
@@ -262,7 +260,6 @@
   .send-btn.compact { height: 60px; padding: 0 22px; justify-content: center; font-size: 17px; flex: none; }
   .search { width: 170px; }
   .ord-title h1 { font-size: 19px; }
-  .guests-btn { height: 40px; }
 }
 @media (max-width: 560px) {
   .tab-me-text { display: none; }
@@ -304,9 +301,8 @@
 /* header buttons that keep only their icon on a phone */
 @media (max-width: 560px) {
   .btn.ic-btn-sm { width: 48px; padding: 0; gap: 0; position: relative; }
-  .ic-btn-sm .lbl, .guests-btn .lbl { display: none; }
+  .ic-btn-sm .lbl { display: none; }
   .ic-btn-sm .badge { position: absolute; top: -6px; right: -6px; }
-  .guests-btn { padding: 0 12px 0 10px; }
   .ord-title h1 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; }
   .tab-bar { padding: 8px 10px; }
   .pf-title { font-size: 19px; }
@@ -320,8 +316,6 @@
 .take-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; width: fit-content; margin: 2px 0 1px; padding: 1px 8px 1px 5px; border-radius: 7px; background: var(--ink); color: #FFFFFF; font-size: 12px; font-weight: 600; line-height: 20px; }
 
 /* ---------- sheets ---------- */
-.guest-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.guest-grid .chip { height: 64px; font-size: 20px; font-weight: 600; }
 .info-waiter { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--canvas); }
 .info-waiter b { display: block; }
 .info-waiter small { display: block; font-size: 13px; }

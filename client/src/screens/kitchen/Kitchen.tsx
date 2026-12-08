@@ -1,5 +1,6 @@
 // Kitchen and bar display: the same screen for both, each showing only its own items.
 // A ticket is one round sent by a waiter. Nouveaux → Accepter → En préparation → Prêt → Prêts (until served).
+// While a ticket is in preparation, each dish is ticked ready on its own: its waiter is told and its timer stops.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chime, wakeAudio } from '../../lib/chime';
 import { getStore, logout } from '../../lib/store';
@@ -24,7 +25,9 @@ const mmss = (secs: number) => secs >= 3600
   ? Math.floor(secs / 3600) + ' h ' + String(Math.floor(secs / 60) % 60).padStart(2, '0')
   : String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
 
-export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
+/** `embedded`: shown inside the till (its « Bar » view). The till has its own header, sign-out and backup printing,
+ *  so this keeps only the ticket tools. It stays mounted while hidden, so a new ticket still rings. */
+export default function Kitchen({ station = 'cuisine', embedded = false }: { station?: string; embedded?: boolean }) {
   const dest: Dest = station === 'bar' ? 'bar' : 'cuisine';
   const cu = dest === 'cuisine';
   const st = useAppState();
@@ -32,7 +35,6 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   const now = useNow(1000);
   const store = getStore();
   const me = store.me!;
-  const [done, setDone] = useState<Record<string, boolean>>({});
   const [unav, setUnav] = useState<Record<string, boolean>>({});
   const [sound, setSound] = useState(() => localStorage.getItem('av-kds-sound') !== 'off');
   const [tab, setTab] = useState<Status>('new');
@@ -45,7 +47,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   const lineStock = useLineStock(stock.data);
   const ticketCtx = useTicketCtx();
   // bons imprimés: each new ticket comes out on this screen's printer while it is turned on
-  useAutoPrint(st, [dest], s => s === dest && printOn, ticketCtx);
+  useAutoPrint(st, [dest], s => s === dest && printOn && !embedded, ticketCtx);
 
   const all = useMemo(() => tickets(st, dest), [st, dest]);
   const by = (k: Status) => all.filter(t => t.status === k).sort((a, b) => a.sentAt - b.sentAt);
@@ -72,7 +74,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
     window.addEventListener('pointerdown', wake);
     return () => window.removeEventListener('pointerdown', wake);
   }, [sound]);
-  useEffect(() => { document.title = (nw.length ? '(' + nw.length + ') ' : '') + (cu ? 'Cuisine' : 'Bar') + ' · Au Village'; }, [nw.length, cu]);
+  useEffect(() => { if (!embedded) document.title = (nw.length ? '(' + nw.length + ') ' : '') + (cu ? 'Cuisine' : 'Bar') + ' · Au Village'; }, [nw.length, cu, embedded]);
 
   const toggleSound = () => {
     const on = !sound;
@@ -86,6 +88,20 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   const own = (t: Ticket) => t.w === me.id;
   const warned = (t: Ticket) => (own(t) ? 'à remettre à la caisse' : t.w ? (waiterOf(t) || 'Le serveur') + ' est prévenu' : 'le serveur est prévenu');
   const where = cu ? 'en cuisine' : 'au bar';
+
+  // one dish ticked ready: saved at once, so its waiter gets the banner, the sound and the phone notification
+  const tick = (t: Ticket, uid: string) => {
+    const at = Date.now(), lab = label(t), tl = t.lines.find(l => l.uid === uid);
+    if (!tl || tl.ready || tl.cancelled || tl.req) return;
+    store.update(d => {
+      const o = d.orders[t.tid], l = o?.lines.find(x => x.uid === uid);
+      if (!o || !l || l.status !== 'prep') return;
+      l.status = 'ready'; l.readyAt = at;
+      o.ready = true;
+      return { kind: 'kds', tid: t.tid, text: l.qty + ' × ' + l.name + ' prêt ' + where + ' · ' + lab };
+    });
+    toast(tl.qty + ' × ' + tl.name + ' prêt · ' + warned(t));
+  };
 
   const act = (t: Ticket) => {
     const now = Date.now(), lab = label(t), uids = t.lines.map(l => l.uid);
@@ -127,7 +143,6 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
         o.ready = true;
         return { kind: 'kds', tid: t.tid, text: lab + ' prête ' + where };
       });
-      setDone(d => { const n = { ...d }; uids.forEach(id => { delete n[id]; }); return n; });
       toast(lab + ' prête · ' + warned(t));
       return;
     }
@@ -168,12 +183,27 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
 
   const cols: { k: Status; title: string; sub: string; list: Ticket[]; empty: string; emptySub: string; icon: string }[] = [
     { k: 'new', title: 'Nouveaux', sub: 'Touchez ce qui manque', list: nw, empty: 'Aucune nouvelle commande', emptySub: 'Les bons des serveurs arrivent ici avec un signal sonore.', icon: 'notifications' },
-    { k: 'prep', title: 'En préparation', sub: 'Touchez un article pour le cocher', list: pr, empty: 'Rien en préparation', emptySub: 'Acceptez un bon pour commencer.', icon: cu ? 'skillet' : 'local_bar' },
+    { k: 'prep', title: 'En préparation', sub: 'Touchez un article quand il est prêt', list: pr, empty: 'Rien en préparation', emptySub: 'Acceptez un bon pour commencer.', icon: cu ? 'skillet' : 'local_bar' },
     { k: 'ready', title: 'Prêts', sub: 'En attente du serveur', list: rd, empty: 'Rien en attente', emptySub: 'Les bons prêts restent ici jusqu’au service.', icon: 'room_service' },
   ];
 
   return (
-    <div className={cx('kds', cu ? 'is-cui' : 'is-bar')}>
+    <div className={cx('kds', cu ? 'is-cui' : 'is-bar', embedded && 'embedded')}>
+      {embedded ? (
+        <header className="kds-head">
+          <span className="kds-counts tnum">{plural(nw.length, 'nouveau', 'nouveaux')} · {pr.length} en préparation · {plural(rd.length, 'prêt', 'prêts')}</span>
+          <div className="grow" />
+          <button type="button" className="kds-tool" onClick={() => setPhone(true)}>
+            <Icon name="add_call" /><span className="kds-tool-text">Commande tél.</span>
+          </button>
+          <button type="button" className="kds-tool" onClick={() => setSheet('soldout')}>
+            <Icon name="remove_shopping_cart" /><span className="kds-tool-text">Épuisés</span>
+          </button>
+          <button type="button" className="kds-tool" onClick={toggleSound} aria-pressed={sound}>
+            <Icon name={sound ? 'volume_up' : 'volume_off'} /><span className="kds-tool-text">{sound ? 'Son activé' : 'Son coupé'}</span>
+          </button>
+        </header>
+      ) : (
       <header className="kds-head">
         <span className="kds-mark"><Icon name={cu ? 'skillet' : 'local_bar'} /></span>
         <div className="kds-title">
@@ -201,6 +231,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
         <button type="button" className="kds-tool icon-only" onClick={() => void logout()} title="Se déconnecter" aria-label="Se déconnecter"><Icon name="logout" /></button>
         <Clock now={now} className="kds-clock" />
       </header>
+      )}
 
       {stock.data && <LowStockBar data={stock.data} cu={cu} onAsked={stock.reload} />}
 
@@ -229,10 +260,10 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
               {c.list.length ? (
                 <div className="kds-cards">
                   {c.list.map(t => (
-                    <TicketCard key={t.id} t={t} now={now} cu={cu} refs={refs} flash={!!flash[t.id]} done={done} unav={unav} lineStock={lineStock}
+                    <TicketCard key={t.id} t={t} now={now} cu={cu} refs={refs} flash={!!flash[t.id]} unav={unav} lineStock={lineStock}
                       onPrint={() => { printTickets([t], ticketCtx(dest)); markPrinted(dest, [t]); }}
                       onLine={uid => {
-                        if (t.status === 'prep') setDone(d => ({ ...d, [uid]: !d[uid] }));
+                        if (t.status === 'prep') tick(t, uid);
                         else if (t.status === 'new') setUnav(u => ({ ...u, [uid]: !u[uid] }));
                       }}
                       onAct={() => act(t)} />
@@ -260,8 +291,8 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   );
 }
 
-function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, onAct, onPrint }: {
-  t: Ticket; now: number; cu: boolean; refs: Refs; flash: boolean; done: Record<string, boolean>; unav: Record<string, boolean>;
+function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, onPrint }: {
+  t: Ticket; now: number; cu: boolean; refs: Refs; flash: boolean; unav: Record<string, boolean>;
   lineStock: (l: TLine) => { text: string; low: boolean } | null;
   onLine: (uid: string) => void; onAct: () => void; onPrint: () => void;
 }) {
@@ -271,7 +302,7 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, on
   const lvl = mins < thr[0] ? 'ok' : mins < thr[1] ? 'warn' : 'bad';
   const live = t.lines.filter(l => !l.cancelled);
   const isNew = t.status === 'new', isPrep = t.status === 'prep';
-  const ticked = live.filter(l => l.ready || done[l.uid]).length;
+  const ticked = live.filter(l => l.ready).length;
   const nOff = isNew ? live.filter(l => unav[l.uid]).length : 0;
   const w = t.w ? refs.person(t.w) : null;
   const zone = refs.zoneOfTable(t.tid);
@@ -295,15 +326,16 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, on
       <div className="kds-lines">
         {t.lines.map(l => {
           const pick = isNew && !l.cancelled && l.sent, off = pick && !!unav[l.uid];
-          const check = isPrep && !l.cancelled, isDone = l.ready || !!done[l.uid];
+          const check = isPrep && !l.cancelled && !l.req, isDone = l.ready;
+          const timed = !isNew && !l.cancelled;
           const flag = l.cancelled ? [l.unavail ? 'Indisponible · retiré de la commande' : 'Annulé par le manager · ne pas préparer', 'bad']
             : off ? ['Le serveur sera prévenu', 'bad']
             : l.req ? ['Annulation demandée · attendez le manager', 'warn']
             : l.mgrEdit ? ['Quantité modifiée par le manager', 'warn']
             : l.mgrAdd ? ['Ajouté par le manager', 'warn'] : null;
           return (
-            <button key={l.uid} type="button" className={cx('kds-line', (l.cancelled || off) && 'struck', check && isDone && 'checked', (pick || check) && 'tap')}
-              disabled={!pick && !check} onClick={() => onLine(l.uid)}>
+            <button key={l.uid} type="button" className={cx('kds-line', (l.cancelled || off) && 'struck', check && isDone && 'checked', (pick || (check && !isDone)) && 'tap')}
+              disabled={!pick && !(check && !isDone)} onClick={() => onLine(l.uid)}>
               <span className="q tnum">{l.qty}×</span>
               <span className="grow kds-line-text">
                 <span className="name">{l.name}</span>
@@ -314,7 +346,8 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, on
                 {flag && <span className={cx('flag', flag[1])}>{flag[0]}</span>}
               </span>
               {pick && <span className={cx('avail', off && 'off')}><Icon name={off ? 'block' : 'check_circle'} />{off ? 'Indisponible' : 'Disponible'}</span>}
-              {check && <span className={cx('tick', isDone && 'on')}>{isDone && <Icon name="check" />}</span>}
+              {timed && <LineTimer l={l} now={now} cu={cu} />}
+              {(check || (t.status === 'ready' && !l.cancelled)) && <span className={cx('tick', isDone && 'on')}>{isDone && <Icon name="check" />}</span>}
             </button>
           );
         })}
@@ -322,11 +355,23 @@ function TicketCard({ t, now, cu, refs, flash, done, unav, lineStock, onLine, on
       <div className="kds-card-foot">
         <span className="grow faint tnum kds-meta">
           {isNew ? 'Envoyé à ' + hm(t.sentAt) + (nOff ? ' · ' + nOff + ' retiré' + (nOff > 1 ? 's' : '') : '')
-            : isPrep ? 'Accepté à ' + hm(t.acceptedAt) + ' · ' + ticked + '/' + live.length + ' cochés'
+            : isPrep ? 'Accepté à ' + hm(t.acceptedAt) + ' · ' + ticked + '/' + live.length + ' prêts'
             : 'Prêt à ' + hm(t.readyAt)}
         </span>
         <button type="button" className={cx('kds-act', actCls)} onClick={onAct}>{actLabel}</button>
       </div>
     </article>
+  );
+}
+
+/** a dish's own timer: from when it was sent until the cook ticks it ready, then it stays still and turns green */
+function LineTimer({ l, now, cu }: { l: TLine; now: number; cu: boolean }) {
+  const secs = Math.max(0, Math.floor(((l.readyAt || now) - l.sentAt) / 1000)), mins = secs / 60;
+  const thr = cu ? [12, 20] : [4, 8];
+  const lvl = l.readyAt ? 'done' : mins < thr[0] ? 'ok' : mins < thr[1] ? 'warn' : 'bad';
+  return (
+    <span className={cx('kds-ltimer tnum', lvl)} title={l.readyAt ? 'Prêt à ' + hm(l.readyAt) + ' · en ' + mmss(secs) : 'En attente depuis ' + mmss(secs)}>
+      <Icon name={l.readyAt ? 'check_circle' : 'timer'} />{mmss(secs)}
+    </span>
   );
 }

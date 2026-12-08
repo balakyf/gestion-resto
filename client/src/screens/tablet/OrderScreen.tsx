@@ -12,12 +12,12 @@ import type { Item, Line } from '../../lib/types';
 import { Btn, Icon, cx } from '../../ui/ui';
 import { addLine, bumpLine, makeLine, markServed, sendDrafts, sendToTill } from './actions';
 import { alertForMe, type TabletScreen } from './Tablet';
-import { BillSheet, CancelSheet, GuestsSheet, LineSheet, OptionsSheet } from './Sheets';
+import { BillSheet, CancelSheet, LineSheet, OptionsSheet } from './Sheets';
 import { SplitSheet } from './Split';
 
 /** `phone`: a phone order taken on the kitchen or bar screen. It goes to the till when sent, with no waiter. */
 type Props = { me: string; tid: string; go: (s: TabletScreen) => void; phone?: boolean };
-type Sheet = { k: 'options'; id: string } | { k: 'line'; uid: string } | { k: 'guests' } | { k: 'cancel'; uid: string } | { k: 'bill' } | { k: 'split' } | null;
+type Sheet = { k: 'options'; id: string } | { k: 'line'; uid: string } | { k: 'cancel'; uid: string } | { k: 'bill' } | { k: 'split' } | null;
 
 const STATUS: Record<string, [string, string]> = {
   sent: ['Envoyé', 'dashed'], prep: ['En préparation', ''], ready: ['Prêt', 'ok'], served: ['Servi', 'plain'],
@@ -152,7 +152,6 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
           ? <Btn variant="soft" icon={sent.length ? 'arrow_back' : 'close'} onClick={() => go({ k: 'plan' })}>{sent.length ? 'Retour' : 'Abandonner'}</Btn>
           : <Btn variant="soft" icon="arrow_back" className="ic-btn-sm" onClick={() => go({ k: 'plan' })} aria-label="Plan"><span className="lbl">Plan</span>{inboxN > 0 && <span className="badge">{inboxN}</span>}</Btn>}
         <div className="ord-title"><h1>{title}</h1><span className="muted ellipsis">{meta}</span></div>
-        {!o.kind && <button type="button" className="guests-btn" onClick={() => setSheet({ k: 'guests' })} aria-label={plural(o.g, 'couvert', 'couverts')}><Icon name="group" size={20} /><span className="tnum">{o.g}</span><span className="lbl">{o.g > 1 ? 'couverts' : 'couvert'}</span></button>}
         <div className="grow" />
         {!phone && <>
           <Btn variant="outline" icon="call_split" className="split-btn" onClick={() => setSheet({ k: 'split' })}>Séparer</Btn>
@@ -225,7 +224,6 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
         setSheet(null);
       }} />}
       {sheet?.k === 'line' && <LineSheet tid={tid} uid={sheet.uid} onClose={() => setSheet(null)} />}
-      {sheet?.k === 'guests' && <GuestsSheet tid={tid} mode="edit" me={me} onClose={() => setSheet(null)} onPicked={() => setSheet(null)} />}
       {sheet?.k === 'cancel' && <CancelSheet tid={tid} uid={sheet.uid} onClose={() => setSheet(null)} />}
       {sheet?.k === 'split' && <SplitSheet tid={tid} me={me} go={go} onClose={() => setSheet(null)} />}
       {sheet?.k === 'bill' && <BillSheet tid={tid} onClose={() => setSheet(null)} onPrinted={() => { setSheet(null); go({ k: 'plan' }); }} onShow={() => { setSheet(null); go({ k: 'bill', tid }); }} />}

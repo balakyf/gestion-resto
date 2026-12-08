@@ -115,6 +115,13 @@
 }
 .kds-line .avail .ic { font-size: 22px; }
 .kds-line .avail.off { background: var(--bad-bg); color: var(--bad-ink); border-color: var(--bad-line); }
+/* each dish's own timer, stopped when it is ticked ready */
+.kds-ltimer { flex: none; align-self: center; height: 32px; padding: 0 9px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 600; }
+.kds-ltimer .ic { font-size: 18px; }
+.kds-ltimer.ok { background: var(--soft); color: var(--ink-2); }
+.kds-ltimer.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.kds-ltimer.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.kds-ltimer.done { background: var(--ok-bg); color: var(--ok-ink); }
 .kds-line .tick { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #FFFFFF; background: var(--surface); border: 2px solid var(--line-2); }
 .kds-line .tick.on { background: var(--ok); border-color: var(--ok); }
 .kds-line .tick .ic { font-size: 22px; font-weight: 600; }
@@ -139,6 +146,8 @@
   .kds-card-head { gap: 10px; padding: 12px 14px; }
   .kds-line { padding: 10px 14px; gap: 10px; }
   .kds-act { min-width: 0; padding: 0 18px; }
+  .kds-ltimer { padding: 0 7px; font-size: 15px; }
+  .kds-ltimer .ic { display: none; }
 }
 
 /* small laptop / tablet landscape */
@@ -237,3 +246,7 @@
 /* phone order: the waiter's order screen over the board (sheets still open above it) */
 .kds-phone { position: fixed; inset: 0; z-index: 300; }
 .kds-phone-pick { padding: 0; border-bottom: 0; }
+
+/* inside the till (its « Bar » view): a slim row of tools under the till's own header */
+.kds.embedded .kds-head { min-height: 60px; padding-top: 6px; padding-bottom: 6px; }
+@media (max-width: 1100px) and (min-width: 901px) { .kds.embedded .kds-counts { display: inline; } }

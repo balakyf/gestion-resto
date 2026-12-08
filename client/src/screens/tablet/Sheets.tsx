@@ -3,34 +3,13 @@ import { useState } from 'react';
 import { getStore } from '../../lib/store';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
-import { ago, fmt, hm, money, plural } from '../../lib/format';
+import { ago, covers, fmt, hm, money, plural } from '../../lib/format';
 import { billTotal, billedLines, hasVariant, unitFor } from '../../lib/money';
-import { NOTES, orderTitle } from '../../lib/refs';
+import { orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
 import { choiceOut, lineOut, outLabel } from '../../lib/soldout';
 import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
-import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote, setLineTake } from './actions';
-
-export function GuestsSheet({ tid, mode, me, onClose, onPicked }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void }) {
-  const st = useAppState(), refs = useRefs(), store = getStore();
-  const o = st.orders[tid], t = refs.tables.find(x => x.id === tid);
-  const cur = mode === 'edit' && o ? o.g : 0;
-  const pick = (n: number) => {
-    if (mode === 'edit') store.update(setGuests(tid, n));
-    else {
-      if (st.orders[tid]) { toast('Table ' + tid + ' vient d’être prise sur une autre tablette', true); onClose(); return; }
-      store.update(openTable(tid, me, n));
-    }
-    onPicked();
-  };
-  return (
-    <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} sub={mode === 'edit' ? 'Modifier le nombre de couverts' : (t ? t.seats + ' places · ' : '') + 'combien de personnes ?'} onClose={onClose} width="narrow">
-      <div className="guest-grid">
-        {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <Chip key={n} on={n === cur} onClick={() => pick(n)}>{String(n)}</Chip>)}
-      </div>
-    </Sheet>
-  );
-}
+import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, removeLine, requestCancel, setLineNote, setLineTake } from './actions';
 
 export function InfoSheet({ tid, onClose }: { tid: string; onClose: () => void }) {
   const st = useAppState(), refs = useRefs(), now = useNow();
@@ -41,7 +20,7 @@ export function InfoSheet({ tid, onClose }: { tid: string; onClose: () => void }
     <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} onClose={onClose} width="narrow" foot={<Btn variant="soft" size="lg" onClick={onClose}>Fermer</Btn>}>
       <div className="info-waiter">
         <Avatar ini={w?.ini || '?'} />
-        <div className="grow"><b>{w?.name || 'Sans serveur'}</b><small className="muted">{plural(o.g, 'couvert', 'couverts')} · ouverte à {hm(o.at)} · {ago(o.at, now)}</small></div>
+        <div className="grow"><b>{w?.name || 'Sans serveur'}</b><small className="muted">{[covers(o.g), 'ouverte à ' + hm(o.at), ago(o.at, now)].filter(Boolean).join(' · ')}</small></div>
         <b className="tnum">{money(billTotal(o))}</b>
       </div>
       {o.bill && <span className="pill bill" style={{ alignSelf: 'flex-start' }}><Icon name="receipt_long" size={16} />Addition demandée</span>}
@@ -100,7 +79,6 @@ export function OptionsSheet({ item: it, canTake, onClose, onAdd }: { item: Item
   // a supplement the kitchen took off sale cannot be picked; one picked before it went off is dropped
   const offC = (gi: number, ci: number) => (it.groups[gi].variant ? null : choiceOut(st.menu, it.groups[gi].choices[ci][0], now));
   const [sel0, setSel] = useState<Record<number, number[]>>({});
-  const [notes, setNotes] = useState<string[]>([]);
   const [text, setText] = useState('');
   const [qty, setQty] = useState(1);
   const [take, setTake] = useState(false);
@@ -115,7 +93,7 @@ export function OptionsSheet({ item: it, canTake, onClose, onAdd }: { item: Item
   const r = unitFor(it, sel);
   const add = () => {
     if (missing.length) return;
-    onAdd(qty, r.detail, r.unit, notes.concat(text.trim() ? [text.trim()] : []).join(', '), r.variant, canTake ? take : false);
+    onAdd(qty, r.detail, r.unit, text.trim(), r.variant, canTake ? take : false);
   };
   return (
     <Sheet title={it.name} sub={<span className="opt-sub"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span><span className={cx('pill', dest === 'cuisine' ? 'cui' : 'bar')}><Icon name={dest === 'cuisine' ? 'skillet' : 'local_bar'} size={16} />{dest === 'cuisine' ? 'Part en cuisine' : 'Part au bar'}</span></span>}
@@ -141,7 +119,6 @@ export function OptionsSheet({ item: it, canTake, onClose, onAdd }: { item: Item
       })}
       <div className="opt-group">
         <div className="opt-head"><b>Note</b><span className="faint">Facultatif</span></div>
-        <div className="chips">{NOTES[dest].map(n => <Chip key={n} size="sm" on={notes.includes(n)} onClick={() => setNotes(notes.includes(n) ? notes.filter(x => x !== n) : notes.concat(n))}>{n}</Chip>)}</div>
         <TextInput size="sm" value={text} onChange={e => setText(e.target.value)} placeholder="Autre précision pour la cuisine ou le bar" />
       </div>
     </Sheet>
@@ -170,8 +147,6 @@ export function LineSheet({ tid, uid, onClose }: { tid: string; uid: string; onC
   // a takeaway or delivery order is all to go already
   const canTake = !o.kind;
   const save = () => { store.update(setLineNote(tid, uid, text.trim())); if (canTake && take !== !!l.take) store.update(setLineTake(tid, uid, take)); onClose(); };
-  const parts = text.split(',').map(x => x.trim()).filter(Boolean);
-  const toggle = (n: string) => { const i = parts.indexOf(n); const p = parts.slice(); if (i >= 0) p.splice(i, 1); else p.push(n); setText(p.join(', ')); };
   return (
     <Sheet title={l.name} sub={l.detail || undefined} onClose={onClose}
       foot={<><Btn variant="danger-outline" size="lg" icon="delete" onClick={() => { store.update(removeLine(tid, uid, l)); onClose(); }}>Retirer</Btn><Btn variant="primary" size="lg" onClick={save}>Enregistrer</Btn></>}>
@@ -179,7 +154,6 @@ export function LineSheet({ tid, uid, onClose }: { tid: string; uid: string; onC
         <Stepper value={l.qty} min={0} onMinus={() => store.update(bumpLine(tid, uid, -1, l))} onPlus={() => store.update(bumpLine(tid, uid, 1, l))} label="Quantité" />
       </div>
       <Field label="Note">
-        <div className="chips">{NOTES[l.dest].map(n => <Chip key={n} size="sm" on={parts.includes(n)} onClick={() => toggle(n)}>{n}</Chip>)}</div>
         <TextInput size="sm" value={text} onChange={e => setText(e.target.value)} placeholder="Précision pour la cuisine ou le bar" />
       </Field>
       {canTake && <TakeChoice take={take} dest={l.dest} onChange={setTake} />}
@@ -217,7 +191,7 @@ export function BillSheet({ tid, onClose, onPrinted, onShow }: { tid: string; on
   const print = () => { if (nD) return; store.update(askBill(tid, 'print')); toast('Addition · ' + title + ' imprimée à la caisse'); onPrinted(); };
   return (
     <Sheet title={'Addition · ' + title} onClose={onClose}>
-      <div className="bill-sum"><span className="muted">{plural(n, 'article', 'articles')} · {plural(o.g, 'couvert', 'couverts')}</span><span className="bill-total tnum">{money(billTotal(o))}</span></div>
+      <div className="bill-sum"><span className="muted">{[plural(n, 'article', 'articles'), covers(o.g)].filter(Boolean).join(' · ')}</span><span className="bill-total tnum">{money(billTotal(o))}</span></div>
       {nD > 0 && <div className="note-box bad"><Icon name="error" size={19} />{nD > 1 ? nD + ' articles ne sont pas encore envoyés.' : '1 article n’est pas encore envoyé.'} Envoyez-les ou retirez-les avant de demander l’addition.</div>}
       {!nD && pend > 0 && <div className="note-box warn"><Icon name="schedule" size={19} />{pend > 1 ? pend + ' articles sont' : '1 article est'} encore en préparation. Ils figurent déjà sur l’addition.</div>}
       <div className={cx('bill-choices', nD > 0 && 'blocked')}>

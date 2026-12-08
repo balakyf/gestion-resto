@@ -10,14 +10,14 @@ import type { PlacedTable } from '../../lib/refs';
 import type { Alert, Order } from '../../lib/types';
 import { Avatar, Btn, Empty, Icon, cx } from '../../ui/ui';
 import { alertForMe, lock, type TabletScreen } from './Tablet';
-import { GuestsSheet, InfoSheet, QrSheet, UnavailSheet } from './Sheets';
+import { InfoSheet, QrSheet, UnavailSheet } from './Sheets';
 import { HandoverSheet } from './Split';
-import { inboxDone } from './actions';
+import { inboxDone, openTable } from './actions';
 import { toast } from '../../lib/toast';
 import { PushPrompt } from './PushSetup';
 
 type Props = { me: string; since: number; go: (s: TabletScreen) => void };
-type Sheet = { k: 'guests'; tid: string } | { k: 'info'; tid: string } | { k: 'unav'; id: string } | { k: 'qr'; id: string } | { k: 'hand' } | null;
+type Sheet = { k: 'info'; tid: string } | { k: 'unav'; id: string } | { k: 'qr'; id: string } | { k: 'hand' } | null;
 type Pane = 'floor' | 'mine';
 
 export function Plan({ me, since, go }: Props) {
@@ -43,7 +43,9 @@ export function Plan({ me, since, go }: Props) {
     const o = st.orders[t.id];
     if (o && o.w === me) return go({ k: 'order', tid: t.id });
     if (o) return setSheet({ k: 'info', tid: t.id });
-    setSheet({ k: 'guests', tid: t.id });
+    // a free table opens straight away: no number of guests to choose
+    getStore().update(openTable(t.id, me, 0));
+    go({ k: 'order', tid: t.id });
   };
   const openMine = (id: string) => { const t = refs.tables.find(x => x.id === id); if (t) pickZone(t.zone); go({ k: 'order', tid: id }); };
 
@@ -126,7 +128,6 @@ export function Plan({ me, since, go }: Props) {
         </button>
       </nav>
 
-      {sheet?.k === 'guests' && <GuestsSheet tid={sheet.tid} mode="new" onClose={() => setSheet(null)} onPicked={() => { const tid = sheet.tid; setSheet(null); go({ k: 'order', tid }); }} me={me} />}
       {sheet?.k === 'info' && <InfoSheet tid={sheet.tid} onClose={() => setSheet(null)} />}
       {sheet?.k === 'qr' && <QrSheet id={sheet.id} me={me} onClose={() => setSheet(null)} onSent={tid => { setSheet(null); const t = refs.tables.find(x => x.id === tid); if (t) pickZone(t.zone); }} />}
       {sheet?.k === 'hand' && <HandoverSheet me={me} onClose={() => setSheet(null)} />}
