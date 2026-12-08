@@ -436,7 +436,7 @@ export class Store {
 // ---------- other live messages ----------
 /** data kept outside the shared state (the stock) reloads on these: 'stock' when it changed, 'hello' after a reconnection */
 export type LiveType = 'stock' | 'hello' | 'people' | 'suppliers' | 'clients' | 'tabs';
-/** 'people': planning, clock, payroll · 'suppliers': orders, debts, deposits · 'clients': campaigns */
+/** 'people': planning, clock, payroll · 'suppliers': orders, debts, deposits · 'clients': campaigns, tickets of a client */
 const LIVE_TYPES: string[] = ['stock', 'people', 'suppliers', 'clients', 'tabs'];
 const liveSubs = new Set<(type: LiveType) => void>();
 export const onLive = (fn: (type: LiveType) => void): (() => void) => { liveSubs.add(fn); return () => { liveSubs.delete(fn); }; };

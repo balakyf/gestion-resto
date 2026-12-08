@@ -165,8 +165,32 @@ describe('mobile money, card and ardoises', () => {
     await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
     const del = () => post(app, manager, cs({}, { 'client:lawson': 1 }, { del: ['client:lawson'] }));
     expect((await del()).json().error).toBe('Ce client doit encore 7 500 F sur son ardoise : réglez-la avant de le supprimer');
+    // settled, the ticket could still be cancelled and give the client a credit: the account stays
     await settle({ tab: 'client:lawson', amount: 7500 });
-    expect((await del()).statusCode).toBe(200);
+    expect((await del()).json().error).toMatch(/^Ce client a des tickets passés sur son ardoise \(n° \d+…\) : il reste au répertoire/);
+  });
+
+  it('a client whose tab tickets were all cancelled can be deleted', async () => {
+    const { b } = await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    const s = await state(app, cashier);
+    const key = 'paid:' + b.id;
+    expect((await post(app, manager, cs({ [key]: { ...s.data.paid[0], status: 'cancelled', cancelReason: 'Erreur' } }, { [key]: s.revs[key] }))).statusCode).toBe(200);
+    expect((await post(app, manager, cs({}, { 'client:lawson': 1 }, { del: ['client:lawson'] }))).statusCode).toBe(200);
+  });
+
+  it('a bill cannot go on the tab of a client deleted in the same send', async () => {
+    await post(app, manager, cs({ 'order:E1': order([line({ qty: 1, unit: 7500 })], { bill: { mode: 'print', at: 1 } }) }, { 'order:E1': null }));
+    const rev = (await state(app, manager)).revs['order:E1'];
+    const b = { id: 'E1-px', src: 'E1', w: 'kossi', status: 'paid', recv: 0, doc: 'ticket', lines: [], method: 'tab', onTab: { id: 'client:lawson' }, amount: 7500 };
+    const r = await post(app, manager, cs({ 'paid:E1-px': b }, { 'paid:E1-px': null, 'order:E1': rev, 'client:lawson': 1 }, { del: ['order:E1', 'client:lawson'] }));
+    expect(r.json().error).toBe('Ce client est supprimé dans le même envoi : son ardoise ne peut plus recevoir d’addition');
+    expect(await tabs()).toEqual([]);
+  });
+
+  it('a cash settlement keeps no reference typed for another method', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    const { r, id } = await settle({ tab: 'client:lawson', amount: 1000, ref: 'TX1' });
+    expect(r.json().assigned['tabpay:' + id].ref).toBe('');
   });
 
   it('a waiter does not see tab settlements in the activity history', async () => {

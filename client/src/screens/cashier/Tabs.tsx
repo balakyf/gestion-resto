@@ -144,7 +144,7 @@ export function TabSheet({ id, open, onClose, onBack }: { id: string; open: bool
             </div>
           </Field>
           <Field label="Mode de paiement">
-            <Seg block value={method} onChange={m => { setMethod(m); setErr(''); }} options={[['cash', 'Espèces'], ['momo', 'Mobile money'], ['card', 'Carte']]} />
+            <Seg block value={method} onChange={m => { setMethod(m); setRef(''); setErr(''); }} options={[['cash', 'Espèces'], ['momo', 'Mobile money'], ['card', 'Carte']]} />
           </Field>
           {method === 'momo' && <div className="chips">{MOMO_OPS.map(o => <Chip key={o} size="sm" on={op === o} onClick={() => setOp(o)}>{o}</Chip>)}</div>}
           {method !== 'cash' && <TextInput value={ref} maxLength={60} onChange={e => { setRef(e.target.value); setErr(''); }} placeholder={method === 'momo' ? 'Référence de la transaction' : 'N° du reçu carte (facultatif)'} />}

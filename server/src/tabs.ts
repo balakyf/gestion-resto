@@ -26,7 +26,8 @@ export function cleanRef(method: string, ref: unknown, op: unknown): { ref: stri
   const r = String(ref ?? '').trim().slice(0, 60), o = String(op ?? '').trim();
   if (method === 'momo' && !r) bad('Indiquez la référence de la transaction mobile money');
   if (method === 'momo' && !MOMO_OPS.includes(o)) bad('Choisissez l’opérateur mobile money');
-  return { ref: r, op: method === 'momo' ? o : '' };
+  // cash has no reference: one typed before switching to cash is dropped
+  return { ref: method === 'cash' ? '' : r, op: method === 'momo' ? o : '' };
 }
 
 /** one tab at a time: a payment, a charge and a deduction on the same tab wait for each other */

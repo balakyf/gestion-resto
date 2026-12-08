@@ -63,6 +63,10 @@ export const shiftRule: Rule = {
   },
 };
 
+/** a ticket attached to a client changes their visits and spending in the back-office */
+// (loaded on use: rest.js reaches the live sockets, which load the rules)
+const clientsChanged = () => { void import('../rest.js').then(m => m.changed('clients')); };
+
 const paidValue = (row: any) => ({ ...row.record, status: row.status });
 
 export const paidRule: Rule = {
@@ -111,6 +115,8 @@ export const paidRule: Rule = {
       await lockTab(ctx.c, tab);
       const owner = await tabOwner(ctx.c, tab);
       if (!owner) throw new HttpError(400, 'Ardoise introuvable : choisissez un client ou un membre du personnel');
+      // a client deleted in the same send would leave a debt on an account nobody can open
+      if (ctx.next[owner.id]?.deleted) throw new HttpError(400, 'Ce client est supprimé dans le même envoi : son ardoise ne peut plus recevoir d’addition');
       if (!total) throw new HttpError(400, 'Rien à mettre sur l’ardoise');
       confirmed();
       return { ...base, onTab: owner, ...(owner.kind === 'client' && !client ? { client: owner.id.slice(7) } : {}), recv: 0, change: 0, ref: '', op: '' };
@@ -131,6 +137,7 @@ export const paidRule: Rule = {
       // a ticket that was on a tab comes off it
       if (v.method === 'tab' && v.onTab?.id) await addTabEntry(ctx.c, { tab: v.onTab.id, kind: 'cancel', amount: v.total, paymentId: id, who: ctx.user.short, staffId: ctx.user.id, note: 'Ticket n° ' + v.ticket + ' annulé' });
       if (v.method === 'tab') ctx.after.push(tabsChanged);
+      if (v.client) ctx.after.push(clientsChanged);
       return { value: v, rev: before.rev + 1 };
     }
     const t = await ctx.c.query(`SELECT nextval('ticket_seq')::int AS n, (extract(epoch from now())*1000)::bigint AS now`);
@@ -139,6 +146,7 @@ export const paidRule: Rule = {
       [id, value.ticket, v.shiftId, v.total, v.method === 'cash' ? v.total : 0, 'paid', value, v.cashier]);
     if (v.method === 'tab') await addTabEntry(ctx.c, { tab: v.onTab.id, kind: 'charge', amount: v.total, paymentId: id, shiftId: v.shiftId, method: 'tab', who: ctx.user.short, staffId: ctx.user.id, note: 'Ticket n° ' + value.ticket });
     if (v.method === 'tab') ctx.after.push(tabsChanged);
+    if (v.client) ctx.after.push(clientsChanged);
     // whatever the kitchen or the bar did not mark ready leaves their stock now, as sold
     const order = ctx.current['order:' + String(v.src || '')]?.value;
     if (order && await deductLines(ctx.c, order.lines || [], ctx.user, 'Ticket ' + value.ticket + ' · ' + orderRef(String(v.src), order))) ctx.after.push(stockChanged);

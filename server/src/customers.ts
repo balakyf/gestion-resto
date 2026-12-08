@@ -29,6 +29,10 @@ export const clientRule: Rule = {
       const f = String(Math.abs(owed)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F';
       if (owed > 0) throw new HttpError(400, 'Ce client doit encore ' + f + ' sur son ardoise : réglez-la avant de le supprimer');
       if (owed < 0) throw new HttpError(400, 'Ce client a un avoir de ' + f + ' sur son ardoise : soldez-le avant de le supprimer');
+      // a ticket still on their tab could be cancelled later: the credit it gives back needs the account
+      const open = await ctx.c.query(`SELECT p.ticket_no FROM tab_entries e JOIN payments p ON p.id = e.payment_id
+        WHERE e.tab_id = $1 AND e.kind = 'charge' AND p.status = 'paid' ORDER BY p.ticket_no LIMIT 1`, [tab]);
+      if (open.rows[0]) throw new HttpError(400, 'Ce client a des tickets passés sur son ardoise (n° ' + open.rows[0].ticket_no + '…) : il reste au répertoire pour qu’une annulation lui soit recréditée');
       return;
     }
     if (!after || typeof after !== 'object') throw new HttpError(400, 'Client invalide');
