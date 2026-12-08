@@ -8,12 +8,13 @@ import { hasVariant, tableTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Item, Line } from '../../lib/types';
 import { Btn, Icon, cx } from '../../ui/ui';
-import { addLine, bumpLine, makeLine, markServed, sendDrafts } from './actions';
+import { addLine, bumpLine, makeLine, markServed, sendDrafts, sendToTill } from './actions';
 import { alertForMe, type TabletScreen } from './Tablet';
 import { BillSheet, CancelSheet, GuestsSheet, LineSheet, OptionsSheet } from './Sheets';
 import { SplitSheet } from './Split';
 
-type Props = { me: string; tid: string; go: (s: TabletScreen) => void };
+/** `phone`: a phone order taken on the kitchen or bar screen. It goes to the till when sent, with no waiter. */
+type Props = { me: string; tid: string; go: (s: TabletScreen) => void; phone?: boolean };
 type Sheet = { k: 'options'; id: string } | { k: 'line'; uid: string } | { k: 'guests' } | { k: 'cancel'; uid: string } | { k: 'bill' } | { k: 'split' } | null;
 
 const STATUS: Record<string, [string, string]> = {
@@ -21,7 +22,7 @@ const STATUS: Record<string, [string, string]> = {
   cancelReq: ['Annulation demandée', 'bad'], cancelled: ['Annulé', 'bad-plain'], unavail: ['Indisponible', 'bad'],
 };
 
-export function OrderScreen({ me, tid, go }: Props) {
+export function OrderScreen({ me, tid, go, phone }: Props) {
   const st = useAppState(), refs = useRefs(), now = useNow(15000), store = getStore();
   const o = st.orders[tid];
   const [cat, setCat] = useState<string>(() => sessionStorage.getItem('av-cat') || '');
@@ -31,7 +32,7 @@ export function OrderScreen({ me, tid, go }: Props) {
   const pickCat = (id: string) => { setCat(id); setQ(''); try { sessionStorage.setItem('av-cat', id); } catch { /* ignore */ } };
   const cur = refs.cats.find(c => c.id === cat) || refs.cats[0];
   const title = orderTitle(tid, o);
-  const inboxN = (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me, st.orders)).length;
+  const inboxN = phone ? 0 : (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me, st.orders)).length;
 
   const drafts = o.lines.filter(l => l.status === 'draft');
   const sent = o.lines.filter(l => l.status !== 'draft');
@@ -52,8 +53,8 @@ export function OrderScreen({ me, tid, go }: Props) {
   };
   const send = () => {
     if (!drafts.length) return;
-    store.update(sendDrafts(tid, drafts.map(l => l.uid), title));
-    toast(title + ' envoyée · ' + [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(', '));
+    store.update((phone ? sendToTill : sendDrafts)(tid, drafts.map(l => l.uid), title));
+    toast(title + ' envoyée · ' + [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(', ') + (phone ? ' · à encaisser à la caisse' : ''));
     go({ k: 'plan' });
   };
   const meta = o.kind
@@ -67,7 +68,7 @@ export function OrderScreen({ me, tid, go }: Props) {
       <div className="tk-scroll scroll">
         {o.bill && (
           <div className="tk-bill"><Icon name="receipt_long" size={19} />
-            {o.bill.outdated ? 'Addition du ' + hm(o.bill.at) + ' dépassée · la commande a changé depuis. Redemandez l’addition pour la mettre à jour.' : 'Addition demandée à ' + hm(o.bill.at) + (o.bill.mode === 'print' ? ' · imprimée à la caisse' : ' · présentée sur la tablette')}
+            {o.bill.outdated ? 'Addition du ' + hm(o.bill.at) + ' dépassée · la commande a changé depuis. Redemandez l’addition pour la mettre à jour.' : 'Addition demandée à ' + hm(o.bill.at) + (o.bill.mode === 'print' ? ' · imprimée à la caisse' : o.bill.mode === 'counter' ? ' · à encaisser au comptoir' : ' · présentée sur la tablette')}
           </div>
         )}
         {sent.length > 0 && (
@@ -95,12 +96,16 @@ export function OrderScreen({ me, tid, go }: Props) {
   return (
     <div className="tab-screen">
       <header className="tab-bar">
-        <Btn variant="soft" icon="arrow_back" onClick={() => go({ k: 'plan' })}>Plan{inboxN > 0 && <span className="badge">{inboxN}</span>}</Btn>
+        {phone
+          ? <Btn variant="soft" icon={sent.length ? 'arrow_back' : 'close'} onClick={() => go({ k: 'plan' })}>{sent.length ? 'Retour' : 'Abandonner'}</Btn>
+          : <Btn variant="soft" icon="arrow_back" onClick={() => go({ k: 'plan' })}>Plan{inboxN > 0 && <span className="badge">{inboxN}</span>}</Btn>}
         <div className="ord-title"><h1>{title}</h1><span className="muted ellipsis">{meta}</span></div>
         {!o.kind && <button type="button" className="guests-btn" onClick={() => setSheet({ k: 'guests' })}><Icon name="group" size={20} />{plural(o.g, 'couvert', 'couverts')}</button>}
         <div className="grow" />
-        <Btn variant="outline" icon="call_split" className="split-btn" onClick={() => setSheet({ k: 'split' })}>Séparer</Btn>
-        <Btn variant="outline" icon="receipt_long" className="bill-btn" onClick={() => setSheet({ k: 'bill' })}>Addition</Btn>
+        {!phone && <>
+          <Btn variant="outline" icon="call_split" className="split-btn" onClick={() => setSheet({ k: 'split' })}>Séparer</Btn>
+          <Btn variant="outline" icon="receipt_long" className="bill-btn" onClick={() => setSheet({ k: 'bill' })}>Addition</Btn>
+        </>}
       </header>
 
       <div className="ord">

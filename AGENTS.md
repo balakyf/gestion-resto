@@ -33,3 +33,8 @@
 - Phone side: `client/public/sw.js` shows the notification, and a tap opens `/tablette`. `client/src/lib/notify.ts` asks the phone and subscribes it. `client/src/screens/tablet/PushSetup.tsx` has the card on the floor plan and the « Notifications » card in Profil > Compte, with a test button.
 - Notifications need https. An iPhone needs iOS 16.4 or later, and the app must first be added to the home screen. The manifest `client/public/tablette.webmanifest` is added only by the tablet screen, so the customer pages keep none.
 - Tests replace the push service with `setSender()` (`server/test/push.test.ts`).
+
+## Phone orders taken in the kitchen (« Commande tél. »)
+- A customer phones the kitchen. The cook taps « Commande tél. » on the kitchen or bar screen, picks Livraison or À emporter, then uses the waiter's own forms and menu. The code is `client/src/screens/kitchen/PhoneOrder.tsx`. It reuses `NewDeliverySheet` (`Channels.tsx`), `NewTakeawaySheet` (`Sheets.tsx`) and `OrderScreen` with `phone` set. In that mode the screen hides Séparer and Addition.
+- The order belongs to the cook (`w` = the cook's id). Sending uses `sendToTill` (`tablet/actions.ts`). It also puts the bill mark `counter`, so the order waits in « À encaisser » at the till, like an online order. No waiter gets an alert.
+- Leaving before anything was sent deletes the order (`dropUnsent`). The server rule (`server/src/rules/order.ts`) lets the kitchen or bar delete only its own order, and only while every line is still a draft.

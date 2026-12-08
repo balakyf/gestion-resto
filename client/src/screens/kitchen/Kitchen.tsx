@@ -1,6 +1,6 @@
 // Kitchen and bar display: the same screen for both, each showing only its own items.
 // A ticket is one round sent by a waiter. Nouveaux → Accepter → En préparation → Prêt → Prêts (until served).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chime, wakeAudio } from '../../lib/chime';
 import { getStore, logout } from '../../lib/store';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
@@ -9,6 +9,7 @@ import { hm, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
 import type { Dest } from '../../lib/types';
 import { autoPrintOn, markPrinted, printTickets, useAutoPrint } from '../../lib/ticketPrint';
+import { PhoneOrder } from './PhoneOrder';
 import { LowStockBar, PrintSheet, SoldOutSheet, StockNote, useLineStock, useStationStock, useTicketCtx } from './Tools';
 import { Avatar, Clock, Empty, Icon, cx } from '../../ui/ui';
 import './kitchen.css';
@@ -36,6 +37,8 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   const [tab, setTab] = useState<Status>('new');
   const [flash, setFlash] = useState<Record<string, boolean>>({});
   const [sheet, setSheet] = useState<'soldout' | 'print' | null>(null);
+  const [phone, setPhone] = useState(false);
+  const closePhone = useCallback(() => setPhone(false), []);
   const [printOn, setPrintOn] = useState(() => autoPrintOn(dest, 'kds'));
   const stock = useStationStock(cu ? 'cui' : 'bar');
   const lineStock = useLineStock(stock.data);
@@ -78,7 +81,9 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
   };
 
   const waiterOf = (t: Ticket) => (t.w ? refs.person(t.w)?.short || '' : '');
-  const warned = (t: Ticket) => (t.w ? (waiterOf(t) || 'Le serveur') + ' est prévenu' : 'le serveur est prévenu');
+  // a phone order taken on this screen has no waiter: the cook hands it to the till
+  const own = (t: Ticket) => t.w === me.id;
+  const warned = (t: Ticket) => (own(t) ? 'à remettre à la caisse' : t.w ? (waiterOf(t) || 'Le serveur') + ' est prévenu' : 'le serveur est prévenu');
   const where = cu ? 'en cuisine' : 'au bar';
 
   const act = (t: Ticket) => {
@@ -125,6 +130,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
       toast(lab + ' prête · ' + warned(t));
       return;
     }
+    if (own(t)) { toast(lab + ' · à remettre à la caisse'); return; }
     store.update(() => ({ kind: 'kds', tid: t.tid, text: 'Serveur rappelé · ' + lab }));
     toast((waiterOf(t) || 'Le serveur') + ' est rappelé pour ' + lab);
   };
@@ -153,6 +159,9 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
         </div>
         <span className="kds-counts tnum">{plural(nw.length, 'nouveau', 'nouveaux')} · {pr.length} en préparation · {plural(rd.length, 'prêt', 'prêts')}</span>
         <div className="grow" />
+        <button type="button" className="kds-tool" onClick={() => setPhone(true)}>
+          <Icon name="add_call" /><span className="kds-tool-text">Commande tél.</span>
+        </button>
         <button type="button" className="kds-tool" onClick={() => setSheet('soldout')}>
           <Icon name="remove_shopping_cart" /><span className="kds-tool-text">Épuisés</span>
         </button>
@@ -214,6 +223,7 @@ export default function Kitchen({ station = 'cuisine' }: { station?: string }) {
 
       {/* after the board so the column titles come first for screen readers; shown above it on narrow screens */}
       {sheet === 'soldout' && <SoldOutSheet dest={dest} onClose={() => setSheet(null)} />}
+      {phone && <PhoneOrder me={me.id} onClose={closePhone} />}
       {sheet === 'print' && <PrintSheet stations={[dest]} where="kds" onClose={() => setSheet(null)} onChange={() => setPrintOn(autoPrintOn(dest, 'kds'))} />}
 
       <nav className="kds-tabs" role="tablist">
