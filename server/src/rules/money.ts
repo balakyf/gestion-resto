@@ -45,6 +45,8 @@ export const shiftRule: Rule = {
     if (!after.closed && open) throw new HttpError(409, 'Une caisse est déjà ouverte');
     if (after.closed && !open) throw new HttpError(400, 'Aucune caisse ouverte');
     if (after.closed && !Number.isFinite(Number(after.counted))) throw new HttpError(400, 'Indiquez le montant compté');
+    // tab settlements are saved after the shift (keys in order): the closing would not count them
+    if (after.closed && Object.keys(ctx.cs.set).some(k => k.startsWith('tabpay:'))) throw new HttpError(400, 'Enregistrez le règlement d’ardoise avant de clôturer la caisse');
   },
   async save(ctx, _key, v, before) {
     const c = ctx.c;

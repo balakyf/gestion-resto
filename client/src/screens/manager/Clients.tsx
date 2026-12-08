@@ -75,7 +75,7 @@ export function Clients() {
               <span className="num tnum">{money(stats[c.id]?.spent || 0)}</span>
               <span className="muted">{lastText(c)}</span>
               {tabs
-                ? <span className={cx('num tnum', (owed.get('client:' + c.id) || 0) > 0 ? 'owed' : 'faint')}>{(owed.get('client:' + c.id) || 0) > 0 ? money(owed.get('client:' + c.id)!) : '—'}</span>
+                ? <TabCell bal={owed.get('client:' + c.id) || 0} />
                 : <span className="num faint" title={tabsError ? 'Ardoises indisponibles : ' + tabsError : 'Chargement'}>{tabsError ? 'indispo.' : '…'}</span>}
             </button>
           ))}
@@ -90,6 +90,13 @@ export function Clients() {
 }
 
 const TAGS = ['Fidèle', 'Entreprise', 'Réservations', 'À emporter', 'Livraison', 'VIP'];
+
+/** what the client owes; a negative balance is a credit (avoir), e.g. after a cancelled ticket already partly settled */
+function TabCell({ bal }: { bal: number }) {
+  if (bal > 0) return <span className="num tnum owed">{money(bal)}</span>;
+  if (bal < 0) return <span className="num tnum ok-ink" title="Avoir : la caisse doit cette somme au client">Avoir {money(-bal)}</span>;
+  return <span className="num tnum faint">—</span>;
+}
 
 export function ClientSheet({ id, onClose, onSaved }: { id: string | null; onClose: () => void; onSaved?: (c: Client) => void }) {
   const st = useAppState();

@@ -104,7 +104,7 @@ export function TabSheet({ id, open, onClose, onBack }: { id: string; open: bool
     const t: TabPay = { id: tid, tab: id, name, amount: n, method, ref: ref.trim(), ...(method === 'momo' ? { op } : {}), who: me.short, at: Date.now(), ...(store.state.shift?.id ? { shiftId: store.state.shift.id } : {}) };
     store.update(d => {
       d.tabpays = (d.tabpays || []).concat([t]);
-      return { kind: 'tab', text: 'Règlement d’ardoise · ' + name + ' · ' + money(n) + ' · ' + METHOD[method] };
+      return { kind: 'tabpay', text: 'Règlement d’ardoise · ' + name + ' · ' + money(n) + ' · ' + METHOD[method] };
     }, {
       onDone: data => {
         const a = data.assigned && data.assigned['tabpay:' + tid];

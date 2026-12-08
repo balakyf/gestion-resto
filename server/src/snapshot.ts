@@ -38,7 +38,9 @@ export async function buildSnapshot(user: User) {
     if (user.access.includes('admin') || user.access.includes('caisse')) for (const t of await tabPaysOf(pool, sid)) { data.tabpays.push(t); revs['tabpay:' + t.id] = 1; }
   }
   const log = await pool.query(`SELECT extract(epoch from at)*1000 AS at, who, kind, text, tid FROM activity_log WHERE ${sid ? 'shift_id = $1 OR at > now() - interval \'18 hours\'' : 'at > now() - interval \'18 hours\''} ORDER BY id DESC LIMIT 300`, sid ? [sid] : []);
-  data.log = log.rows.reverse().map(x => ({ at: Number(x.at), who: x.who, kind: x.kind, text: x.text, ...(x.tid ? { tid: x.tid } : {}) }));
+  // tab settlements say who owes what: the till and the back-office only (settlements carry no table)
+  const tills = user.access.includes('admin') || user.access.includes('caisse');
+  data.log = log.rows.reverse().filter(x => tills || !(x.kind === 'tabpay' || (x.kind === 'tab' && !x.tid))).map(x => ({ at: Number(x.at), who: x.who, kind: x.kind, text: x.text, ...(x.tid ? { tid: x.tid } : {}) }));
   return { me: user, revs, data };
 }
 

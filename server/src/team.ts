@@ -248,6 +248,10 @@ async function closePay(c: Client, u: User, b: any) {
   const src = b.src === 'caisse' ? 'caisse' : 'banque';
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pay:' + b.month]);
   await assertOpen(c, b.month);
+  // staff tabs are read then deducted: hold each tab's lock (the one the till takes to settle) until the pay is saved
+  if (await tableExists(c, 'tab_entries')) {
+    await c.query(`SELECT pg_advisory_xact_lock(hashtext('av:tab:' || t)) FROM (SELECT DISTINCT tab_id AS t FROM tab_entries WHERE tab_id LIKE 'staff:%' ORDER BY 1) x`);
+  }
   const rows = await payRows(c, b.month);
   if (!rows.length) bad('Aucun salaire à payer : indiquez le salaire de base dans la fiche de chaque membre.');
   let total = 0;

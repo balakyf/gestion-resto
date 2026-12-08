@@ -149,6 +149,45 @@ describe('mobile money, card and ardoises', () => {
       expect(done).toBe(false);
       await hold.query('COMMIT');
       expect((await cancel).statusCode).toBe(200);
-    } finally { hold.release(); }
+    } finally { await hold.query('ROLLBACK').catch(() => {}); hold.release(); }
+  });
+
+  it('closing the till and settling a tab in the same send is refused', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    const st = await state(app, cashier);
+    const r = await post(app, cashier, cs({ shift: { ...st.data.shift, closed: true, counted: 21000 }, 'tabpay:z1': { method: 'cash', tab: 'client:lawson', amount: 1000 } }, { shift: st.revs.shift, 'tabpay:z1': null }));
+    expect(r.json().error).toBe('Enregistrez le règlement d’ardoise avant de clôturer la caisse');
+  });
+
+  it('a client who still owes on their tab cannot be deleted', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    const del = () => post(app, manager, cs({}, { 'client:lawson': 1 }, { del: ['client:lawson'] }));
+    expect((await del()).json().error).toBe('Ce client doit encore 7 500 F sur son ardoise : réglez-la avant de le supprimer');
+    await settle({ tab: 'client:lawson', amount: 7500 });
+    expect((await del()).statusCode).toBe(200);
+  });
+
+  it('a waiter does not see tab settlements in the activity history', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    await post(app, cashier, cs({ 'tabpay:e1': { method: 'cash', tab: 'client:lawson', amount: 1000 } }, { 'tabpay:e1': null }, { events: [{ kind: 'tabpay', text: 'Règlement d’ardoise · M. Lawson · 1 000 F · Espèces' }] }));
+    const waiter = await login(app, 'kossi');
+    expect((await state(app, waiter)).data.log.some((l: any) => /Règlement/.test(l.text))).toBe(false);
+    expect((await state(app, cashier)).data.log.some((l: any) => /Règlement/.test(l.text))).toBe(true);
+  });
+
+  it('closing the payroll waits for a settlement in progress on a staff tab', async () => {
+    await pool.query(`UPDATE staff SET record = record || '{"base": 26000}'::jsonb WHERE id = 'kossi'`);
+    await pay({ method: 'tab', onTab: { id: 'staff:kossi' } });
+    const hold = await pool.connect();
+    try {
+      await hold.query('BEGIN');
+      await hold.query(`SELECT pg_advisory_xact_lock(hashtext('av:tab:' || 'staff:kossi'))`); // what a settlement holds
+      let done = false;
+      const close = app.inject({ method: 'POST', url: '/api/team/pay/close', headers: { cookie: manager }, payload: { month: '2026-10', src: 'banque' } }).then(r => { done = true; return r; });
+      await new Promise(r => setTimeout(r, 400));
+      expect(done).toBe(false);
+      await hold.query('COMMIT');
+      expect((await close).statusCode).toBe(200);
+    } finally { await hold.query('ROLLBACK').catch(() => {}); hold.release(); }
   });
 });

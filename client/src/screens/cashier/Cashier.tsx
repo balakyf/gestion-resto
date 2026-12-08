@@ -101,14 +101,15 @@ export default function Cashier() {
       return { kind: 'pay', tid: b.src, text: 'Encaissé · ' + billLabel(b.src) + ' · ' + money(t) + (method === 'momo' ? ' · mobile money' : method === 'card' ? ' · carte' : '') + (p ? ' · apporté par ' + p.short : '') };
     }, {
       onDone: () => setTimeout(() => printBill(pid), 30),
-      onError: () => { setSheet(s => (s && s.k === 'receipt' && s.id === pid ? null : s)); setSel(b.id); },
+      onError: () => { setSheet(s => (s && s.k === 'receipt' && s.id === pid ? null : s)); select(b.id); },
     });
     setSel(pid); setRecv(''); setSheet({ k: 'receipt', id: pid });
   };
 
   /** the bill goes on a client's or staff member's tab: a sale with nothing received now */
-  const putOnTab = (b: Bill, who: TabOwner) => {
-    if (!open) return toast('Ouvrez la caisse avant d’encaisser', true);
+  /** returns false when the bill could not go on the tab (nothing was sent) */
+  const putOnTab = (b: Bill, who: TabOwner): boolean => {
+    if (!open) { toast('Ouvrez la caisse avant d’encaisser', true); return false; }
     const pid = b.id + '-' + Date.now().toString(36), shown = totalOf(b);
     store.update(d => {
       const o = d.orders[b.id];
@@ -122,9 +123,10 @@ export default function Cashier() {
       return { kind: 'tab', tid: b.src, text: 'Ardoise · ' + who.name + ' · ' + billLabel(b.src) + ' · ' + money(t) };
     }, {
       onDone: () => { toast(money(totalOf(b)) + ' mis sur l’ardoise de ' + who.name + (who.kind === 'staff' ? ' · retenue sur la paie si non réglé' : '')); setTimeout(() => printBill(pid), 30); },
-      onError: () => { setSheet(s => (s && s.k === 'receipt' && s.id === pid ? null : s)); setSel(b.id); },
+      onError: () => { setSheet(s => (s && s.k === 'receipt' && s.id === pid ? null : s)); select(b.id); },
     });
     setSel(pid); setRecv(''); setSheet({ k: 'receipt', id: pid });
+    return true;
   };
 
   // a physical keyboard works too: digits, backspace, Enter to cash in
@@ -291,7 +293,8 @@ export default function Cashier() {
           clientSaved.current = true;
           if (sheet.pick) { setClient(c.id); setSheet(null); return; }
           const fb = sheet.forBill ? bills.find(x => x.id === sheet.forBill && x.status === 'pending') : null;
-          if (fb) putOnTab(fb, { id: 'client:' + c.id, name: c.name, kind: 'client' });
+          // when the bill cannot go on the tab, closing the form goes back to the list
+          if (fb) { if (!putOnTab(fb, { id: 'client:' + c.id, name: c.name, kind: 'client' })) clientSaved.current = false; }
           else setSheet({ k: 'tabs' });
         }} />}
       {sheet?.k === 'closed' && <ClosedSheet counted={sheet.counted} exp={sheet.exp} closedAt={shift?.closedAt} onClose={() => setSheet(null)} onReopen={() => setSheet({ k: 'open' })} />}
