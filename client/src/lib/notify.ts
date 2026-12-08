@@ -55,14 +55,28 @@ async function subscribe(reg: ServiceWorkerRegistration): Promise<boolean> {
 }
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+const watchers = new Set<(s: PushState) => void>();
+/** the cards on screen follow the state when it changes elsewhere (the automatic ask below) */
+export function onPushChange(f: (s: PushState) => void): () => void { watchers.add(f); return () => { watchers.delete(f); }; }
+
 /** asks the phone (call it from a tap: phones refuse to ask otherwise), then subscribes */
 export async function enablePush(): Promise<PushState> {
   if (!pushSupported()) return pushState();
+  // requestPermission must start inside the tap, before any other await
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
-  const reg = await registration();
-  if (!reg || !(await subscribe(reg).catch(() => false))) return 'off';
-  return 'on';
+  let s: PushState = perm === 'granted' ? 'on' : perm === 'denied' ? 'denied' : 'off';
+  if (s === 'on') { const reg = await registration(); if (!reg || !(await subscribe(reg).catch(() => false))) s = 'off'; }
+  watchers.forEach(f => f(s));
+  return s;
+}
+
+let asked = false;
+/** notifications are on by default: the waiter's first tap after the app opens asks the phone, once per opening.
+ *  A phone never lets a page turn them on without asking. After « Autoriser », syncPush keeps them on at each sign-in. */
+export function askOnTap(): void {
+  if (asked || !pushSupported() || Notification.permission !== 'default') return;
+  asked = true;
+  void enablePush();
 }
 
 /** after a sign-in on a phone that already said yes: links its notifications to the person now signed in */

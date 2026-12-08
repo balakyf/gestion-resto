@@ -4,17 +4,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { toast } from '../../lib/toast';
 import { wakeAudio, ring } from '../../lib/chime';
-import { enablePush, pushState, type PushState } from '../../lib/notify';
+import { enablePush, onPushChange, pushState, type PushState } from '../../lib/notify';
 import { Btn, Icon } from '../../ui/ui';
 
 function usePush(): [PushState | null, () => Promise<void>] {
   const [st, setSt] = useState<PushState | null>(null);
-  useEffect(() => { let live = true; void pushState().then(s => { if (live) setSt(s); }); return () => { live = false; }; }, []);
+  useEffect(() => {
+    let live = true;
+    void pushState().then(s => { if (live) setSt(s); });
+    const off = onPushChange(s => { setSt(s); if (s === 'on') toast('Notifications activées sur ce téléphone'); });
+    return () => { live = false; off(); };
+  }, []);
   const enable = useCallback(async () => {
     wakeAudio();
     const s = await enablePush();
-    setSt(s);
-    if (s === 'on') toast('Notifications activées sur ce téléphone');
+    if (s === 'on') return;
     else if (s === 'denied') toast('Notifications bloquées : autorisez-les dans les réglages du téléphone', true);
     else toast('Impossible d’activer les notifications, réessayez', true);
   }, []);
@@ -27,7 +31,7 @@ const HIDE = 'av-push-later';
 export function PushPrompt() {
   const [st, enable] = usePush();
   const [later, setLater] = useState(() => { try { return sessionStorage.getItem(HIDE) === '1'; } catch { return false; } });
-  if (later || (st !== 'off' && st !== 'install')) return null;
+  if (later || !st || st === 'on' || st === 'unsupported') return null;
   const hide = () => { setLater(true); try { sessionStorage.setItem(HIDE, '1'); } catch { /* private mode */ } };
   return (
     <div className="push-card">
@@ -36,7 +40,9 @@ export function PushPrompt() {
         <b>Alertes sur ce téléphone</b>
         <small>{st === 'install'
           ? 'Sur iPhone : bouton Partager, puis « Sur l’écran d’accueil ». Ouvrez l’app depuis l’icône, puis activez.'
-          : 'Appels, additions et plats prêts, même écran verrouillé.'}</small>
+          : st === 'denied'
+            ? 'Bloquées : autorisez les notifications pour ce site dans les réglages du téléphone.'
+            : 'Appels, additions et plats prêts, même écran verrouillé.'}</small>
       </span>
       {st === 'off' && <Btn variant="primary" size="sm" onClick={() => void enable()}>Activer</Btn>}
       <Btn variant="soft" size="sm" icon="close" aria-label="Plus tard" onClick={hide} />

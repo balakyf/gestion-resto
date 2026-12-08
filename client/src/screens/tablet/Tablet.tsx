@@ -4,7 +4,7 @@ import { getStore, logout } from '../../lib/store';
 import { useAppState, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { ring, wakeAudio } from '../../lib/chime';
-import { clearNotices, syncPush, tabletManifest } from '../../lib/notify';
+import { askOnTap, clearNotices, syncPush, tabletManifest } from '../../lib/notify';
 import { Icon } from '../../ui/ui';
 import { orderTitle } from '../../lib/refs';
 import type { Alert, Order, State } from '../../lib/types';
@@ -61,8 +61,11 @@ function TabletApp({ me }: { me: string }) {
     void syncPush();
     // phones play sound only after a touch on the page
     const wake = () => { wakeAudio(); };
+    // a click counts as a tap for the phone (a finger's pointerdown does not): it may ask for notifications there
+    const tap = () => { wakeAudio(); askOnTap(); };
     window.addEventListener('pointerdown', wake);
-    return () => window.removeEventListener('pointerdown', wake);
+    window.addEventListener('click', tap, true);
+    return () => { window.removeEventListener('pointerdown', wake); window.removeEventListener('click', tap, true); };
   }, []);
   useEffect(() => {
     if (!urgent.length) return;
