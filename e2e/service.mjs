@@ -11,11 +11,16 @@ const browser = await chromium.launch();
 const kitchenApi = await apiAs(browser, 'ama.k');
 const e1 = async () => (await kitchenApi.state()).data.orders.E1;
 
+/** taps « Vu » on the waiter's alert banners (ready dish, call…), which cover the header */
+async function seen(page) {
+  for (let i = 0; i < 10 && await page.locator('.tab-alarm').isVisible().catch(() => false); i++) { await page.locator('.tab-alarm').first().click(); await sleep(150); }
+}
+
 async function addItem(page, cat, item, choices = [], plus = 0) {
   await page.click(`text=${cat} >> nth=0`);
   await page.click(`text=${item} >> nth=0`);
   await sleep(300);
-  for (const c of choices) await page.getByRole('button', { name: c }).first().click();
+  for (const c of choices) await page.locator('.sheet').getByRole('button', { name: c }).first().click();
   for (let i = 0; i < plus; i++) await page.getByRole('button', { name: 'add' }).last().click();
   const add = page.getByRole('button', { name: /^Ajouter/ });
   if (await add.isVisible().catch(() => false)) await add.click();
@@ -30,7 +35,6 @@ try {
     const other = await tabletLogin(browser, 'afi.d');
     globalThis.tab = tab; globalThis.other = other;
     await tab.getByText('E1', { exact: true }).first().click();
-    await tab.getByRole('button', { name: '2', exact: true }).click();
     await addItem(tab, 'Grillades', 'Poulet braisé', ['Entier', 'Attiéké']);
     await addItem(tab, 'Bières', 'Pils', ['Grand 65 cl'], 1);
     await tab.getByRole('button', { name: /Envoyer/ }).click();
@@ -129,6 +133,7 @@ try {
     const askBill = async (page, tid) => {
       await page.getByText(tid, { exact: true }).first().click();
       await page.waitForSelector('text=Table ' + tid, { timeout: 5000 });
+      await seen(page);
       await page.getByRole('button', { name: /Addition/ }).first().click();
       await page.getByRole('button', { name: /Imprimer à la caisse/ }).click();
       await waitFor(async () => !!((await srv()).orders[tid] || {}).bill, 5000, tid + ' bill asked');
@@ -180,7 +185,6 @@ try {
 
     // VAT invoice on a second bill
     await other.getByText('E2', { exact: true }).first().click();
-    await other.getByRole('button', { name: '1', exact: true }).click();
     await addItem(other, 'Sucreries & eaux', 'Coca-Cola', ['Petit 33 cl']);
     await other.getByRole('button', { name: /Envoyer/ }).click();
     await waitFor(async () => ((await srv()).orders.E2 || { lines: [] }).lines.some(l => l.status === 'sent'), 5000, 'E2 sent');
@@ -338,7 +342,6 @@ try {
 
     // live order: the manager moves it and hands it to another waiter; both tablets are told
     await tab.getByText('E4', { exact: true }).first().click();
-    await tab.getByRole('button', { name: '2', exact: true }).click();
     await addItem(tab, 'Sucreries & eaux', 'Coca-Cola', ['Petit 33 cl']);
     await tab.getByRole('button', { name: /Envoyer/ }).click();
     await waitFor(async () => ((await srv()).orders.E4 || { lines: [] }).lines.some(l => l.status === 'sent'), 5000, 'E4 sent');
