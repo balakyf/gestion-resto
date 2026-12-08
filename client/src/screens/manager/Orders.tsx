@@ -2,12 +2,13 @@
 // another waiter or another table. Each change reaches the kitchen, the bar, the tablet and the cashier.
 import { useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
-import { ago, fmt, hm, money, normalize, plural } from '../../lib/format';
-import { billTotal, unitFor } from '../../lib/money';
+import { ago, fmt, hm, money, plural } from '../../lib/format';
+import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
-import type { Item, Line, Order } from '../../lib/types';
-import { Btn, Chip, Empty, Icon, Seg, Stepper, TextInput, cx } from '../../ui/ui';
+import type { Line, Order } from '../../lib/types';
+import { Btn, Chip, Empty, Icon, Seg, Stepper, cx } from '../../ui/ui';
 import { addItem, decide, lineOp, moveTable, setGuests, setWaiter } from './actions';
+import { ItemPicker } from './ItemPicker';
 
 type Filter = 'all' | 'req' | 'bill';
 const hasReq = (o: Order) => o.lines.some(l => l.status === 'cancelReq');
@@ -197,50 +198,5 @@ function LineRow({ l, o, tid, asking, reason, who, onAsk, onReason, onCancelAsk,
 function AddPanel({ tid }: { tid: string }) {
   const st = useAppState();
   const refs = useRefs();
-  const [q, setQ] = useState('');
-  const [it, setIt] = useState<Item | null>(null);
-  const [sel, setSel] = useState<Record<number, number[]>>({});
-  const nq = normalize(q.trim());
-  const res = nq ? refs.items.filter(i => normalize(i.name).includes(nq)).slice(0, 12) : refs.items.slice(0, 12);
-  const out = (id: string) => !!(st.menu[id] && st.menu[id].out);
-  const dest = (i: Item) => refs.destOf(i.cat);
-
-  if (it) {
-    const missing = it.groups.filter((g, gi) => g.req && !(sel[gi] || []).length);
-    const r = unitFor(it, sel);
-    const pick = (gi: number, ci: number) => {
-      const g = it.groups[gi], cur = sel[gi] || [];
-      setSel({ ...sel, [gi]: g.multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !g.req ? [] : [ci]) });
-    };
-    return (
-      <div className="ord-panel">
-        <div className="kv"><b>{it.name}</b><Btn variant="ghost" size="sm" icon="arrow_back" onClick={() => { setIt(null); setSel({}); }}>Autre article</Btn></div>
-        {it.groups.map((g, gi) => (
-          <div key={gi} className="ord-zone">
-            <span className="muted small">{g.label}{g.multi ? ' · plusieurs choix' : g.req ? '' : ' · facultatif'}</span>
-            <div className="chips">{g.choices.map((c, ci) => <Chip key={ci} size="sm" on={(sel[gi] || []).includes(ci)} onClick={() => pick(gi, ci)}>{c[0] + (g.variant ? ' · ' + fmt(c[1]) : c[1] ? ' +' + fmt(c[1]) : '')}</Chip>)}</div>
-          </div>
-        ))}
-        <Btn variant="primary" size="md" disabled={missing.length > 0} onClick={() => { addItem(tid, it, dest(it), r.detail, r.unit, r.variant); setIt(null); setSel({}); }}>
-          {missing.length ? 'Choisir : ' + missing.map(g => g.label.toLowerCase()).join(', ') : 'Ajouter · ' + money(r.unit)}
-        </Btn>
-      </div>
-    );
-  }
-  return (
-    <div className="ord-panel">
-      <TextInput size="sm" value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un plat ou une boisson" autoFocus />
-      <div className="ord-results">
-        {res.map(i => (
-          <button key={i.id} type="button" className={cx('ord-res', out(i.id) && 'out')} disabled={out(i.id)}
-            onClick={() => (i.groups.length ? (setIt(i), setSel({})) : addItem(tid, i, dest(i), '', i.price))}>
-            <i className={cx('dot', dest(i) === 'bar' ? 'bar' : 'cui')} />
-            <span className="grow ellipsis">{i.name}{out(i.id) ? ' · épuisé' : ''}</span>
-            <span className="tnum muted">{(i.groups.some(g => g.variant) ? 'dès ' : '') + money(i.price)}</span>
-          </button>
-        ))}
-        {!res.length && <span className="faint">Aucun article ne correspond.</span>}
-      </div>
-    </div>
-  );
+  return <ItemPicker out={id => !!(st.menu[id] && st.menu[id].out)} onPick={(it, _sel, r) => addItem(tid, it, refs.destOf(it.cat), r.detail, r.unit, r.variant)} />;
 }

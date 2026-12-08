@@ -17,3 +17,9 @@
 - An online order is an `alert:<id>` of kind `web` until the till accepts it. The till code is `client/src/screens/cashier/online.ts` (pure actions, tested) and `OnlineOrders.tsx` (block, accept sheet, pause switch). Accepting makes an `L-00x` order with `web: <alertId>` and a bill mark, so it shows in « À encaisser ».
 - Hours are `settings.online` (back-office `Etab.tsx`); the pause is the shared record `online` (rule: caisse or admin).
 - On a Mac the disk ignores letter case: never put `Foo.tsx` and `foo.ts` in the same folder.
+
+## Sales typed in afterwards (« Ajouter une vente »)
+- For sales the till could not record (no internet). Back office, Ventes & rapports: button « Ajouter une vente » and the card « Ventes ajoutées après coup » (`client/src/screens/manager/LateSales.tsx`). Small rules and server calls: `client/src/lib/lateSales.ts`.
+- Server: `server/src/lateSales.ts`, routes `/api/late-sales` (admin only). A late sale is a normal row in `payments`: menu prices (`priced` from `qr.ts`), a ticket number, stock taken out, `paid_at` = the real hour of the sale, and `record.late = { by, at, note }`.
+- Cash: it joins the open till only if that till was already open at that hour. Otherwise `shift_id` is null (migration `008_late_sales.sql`), so no till count changes. Only tickets of the open till are pushed live to screens; a ticket with no till must never be pushed, or the till would list it.
+- The menu item picker is shared with live orders: `client/src/screens/manager/ItemPicker.tsx`.

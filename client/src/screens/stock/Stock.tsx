@@ -129,8 +129,8 @@ function Articles({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: () =
                 const v = a.qty[l] || 0, low = isLow(a, l), none = !v && !a.min[l];
                 return <span key={l} className={cx('num tnum stk-q', low && 'low', v < 0 && 'neg', none && 'none')}>{none ? '—' : qtyText(a, v)}</span>;
               })}
-              <span className="num tnum muted">{fmt(a.cost)}</span>
-              <span className="num tnum"><b>{money(totalQty(a) * a.cost)}</b></span>
+              <span className="num tnum muted">{a.cost ? fmt(a.cost) : '—'}</span>
+              <span className="num tnum"><b>{a.cost ? money(totalQty(a) * a.cost) : '—'}</b></span>
             </button>
           ))}
           {!list.length && <Empty small icon="search_off">Aucun article ne correspond.</Empty>}
@@ -401,7 +401,7 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
   const [buyN, setBuyN] = useState(a0?.buy ? String(a0.buy.n) : '12');
   const [glass, setGlass] = useState(!!a0?.use);
   const [cl, setCl] = useState(a0?.use ? String(a0.use.n) : '70');
-  const [cost, setCost] = useState(a0 ? String(a0.cost) : '');
+  const [cost, setCost] = useState(a0?.cost ? String(a0.cost) : '');
   const [min, setMin] = useState<Record<Loc, string>>({ mag: S(a0?.min.mag), bar: S(a0?.min.bar), cui: S(a0?.min.cui) });
   const [track, setTrack] = useState<'v' | 'i'>(a0?.track || 'v');
   const [dep, setDep] = useState(a0?.dep ? String(a0.dep.n) : '');
@@ -423,7 +423,6 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
   const save = async () => {
     if (!name.trim()) return setErr('Indiquez le nom de l’article.');
     if (buyU && num(buyN) < 1) return setErr('Indiquez combien de ' + up + ' contient un ' + buyU + '.');
-    if (!c) return setErr('Indiquez le coût d’achat.');
     const body: Record<string, unknown> = { id: id || undefined, name: name.trim(), cat, sup: sup.trim(), unit, buy: draft.buy, use: draft.use, cost: Math.round(c), track, min: { mag: num(min.mag), bar: num(min.bar), cui: num(min.cui) }, dep: draft.buy && num(dep) > 0 ? { n: Math.round(num(dep)) } : null };
     if (!id) body.init = Object.fromEntries(LOCS.map(([l]) => [l, entryValue(draft, init[l]) || 0]));
     setBusy(true);
@@ -487,7 +486,7 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
         </div>
       )}
       <div className="grid-2">
-        <Field label={'Coût d’achat par ' + unit} hint={costHint || ' '}>
+        <Field label={'Coût d’achat par ' + unit + ' (facultatif)'} hint={costHint || ' '}>
           <div className="input-suffix"><TextInput inputMode="numeric" value={cost} onChange={e => { setCost(e.target.value.replace(/[^\d]/g, '')); clear(); }} placeholder="ex. 650" /><span>F</span></div>
         </Field>
         <Field label="Suivi" hint={track === 'v' ? 'Sort du stock à chaque vente, d’après la fiche technique du plat' : 'Sort par transfert ; vérifié par le comptage (riz, huile, épices…)'}>

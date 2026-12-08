@@ -1,0 +1,60 @@
+// Picks one menu item and its options (portion, side, extras), priced from the menu. Used to add an item to an open
+// order (Orders.tsx) and to type in a sale afterwards (LateSales.tsx).
+import { useState } from 'react';
+import { useRefs } from '../../lib/hooks';
+import { fmt, money, normalize } from '../../lib/format';
+import { unitFor } from '../../lib/money';
+import type { Item } from '../../lib/types';
+import { Btn, Chip, TextInput, cx } from '../../ui/ui';
+
+export type Picked = { unit: number; detail: string; variant?: string };
+
+export function ItemPicker({ out, onPick, className }: { out?: (id: string) => boolean; onPick: (it: Item, sel: Record<number, number[]>, p: Picked) => void; className?: string }) {
+  const refs = useRefs();
+  const [q, setQ] = useState('');
+  const [it, setIt] = useState<Item | null>(null);
+  const [sel, setSel] = useState<Record<number, number[]>>({});
+  const nq = normalize(q.trim());
+  const res = nq ? refs.items.filter(i => normalize(i.name).includes(nq)).slice(0, 12) : refs.items.slice(0, 12);
+  const isOut = (id: string) => !!out?.(id);
+  const dest = (i: Item) => refs.destOf(i.cat);
+
+  if (it) {
+    const missing = it.groups.filter((g, gi) => g.req && !(sel[gi] || []).length);
+    const r = unitFor(it, sel);
+    const pick = (gi: number, ci: number) => {
+      const g = it.groups[gi], cur = sel[gi] || [];
+      setSel({ ...sel, [gi]: g.multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !g.req ? [] : [ci]) });
+    };
+    return (
+      <div className={cx('ord-panel', className)}>
+        <div className="kv"><b>{it.name}</b><Btn variant="ghost" size="sm" icon="arrow_back" onClick={() => { setIt(null); setSel({}); }}>Autre article</Btn></div>
+        {it.groups.map((g, gi) => (
+          <div key={gi} className="ord-zone">
+            <span className="muted small">{g.label}{g.multi ? ' · plusieurs choix' : g.req ? '' : ' · facultatif'}</span>
+            <div className="chips">{g.choices.map((c, ci) => <Chip key={ci} size="sm" on={(sel[gi] || []).includes(ci)} onClick={() => pick(gi, ci)}>{c[0] + (g.variant ? ' · ' + fmt(c[1]) : c[1] ? ' +' + fmt(c[1]) : '')}</Chip>)}</div>
+          </div>
+        ))}
+        <Btn variant="primary" size="md" disabled={missing.length > 0} onClick={() => { onPick(it, sel, r); setIt(null); setSel({}); }}>
+          {missing.length ? 'Choisir : ' + missing.map(g => g.label.toLowerCase()).join(', ') : 'Ajouter · ' + money(r.unit)}
+        </Btn>
+      </div>
+    );
+  }
+  return (
+    <div className={cx('ord-panel', className)}>
+      <TextInput size="sm" value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un plat ou une boisson" autoFocus />
+      <div className="ord-results">
+        {res.map(i => (
+          <button key={i.id} type="button" className={cx('ord-res', isOut(i.id) && 'out')} disabled={isOut(i.id)}
+            onClick={() => (i.groups.length ? (setIt(i), setSel({})) : onPick(i, {}, unitFor(i, {})))}>
+            <i className={cx('dot', dest(i) === 'bar' ? 'bar' : 'cui')} />
+            <span className="grow ellipsis">{i.name}{isOut(i.id) ? ' · épuisé' : ''}</span>
+            <span className="tnum muted">{(i.groups.some(g => g.variant) ? 'dès ' : '') + money(i.price)}</span>
+          </button>
+        ))}
+        {!res.length && <span className="faint">Aucun article ne correspond.</span>}
+      </div>
+    </div>
+  );
+}

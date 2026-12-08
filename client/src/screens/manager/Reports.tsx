@@ -8,6 +8,8 @@ import { Btn, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { StackChart } from './charts';
 import { fetchExpenses } from '../../lib/expenses';
 import { exportXlsx, printReport, reportHtml } from './reportExport';
+import { fetchLateSales, type LateSale } from '../../lib/lateSales';
+import { LateSaleSheet, LateSalesCard } from './LateSales';
 
 const SHOWN_ITEMS = 12;
 
@@ -22,6 +24,12 @@ export function Reports() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState<'' | 'xlsx' | 'pdf'>('');
   const [allItems, setAllItems] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [late, setLate] = useState<LateSale[]>([]);
+  const [tick, setTick] = useState(0);
+
+  // sales typed in afterwards: listed below the report; adding or cancelling one recomputes the report
+  useEffect(() => { let gone = false; fetchLateSales().then(s => { if (!gone) setLate(s); }, () => {}); return () => { gone = true; }; }, [tick]);
 
   // a new or cancelled ticket refreshes a report that covers today
   const paidKey = (st.paid || []).map(b => b.id + b.status).join();
@@ -33,7 +41,7 @@ export function Reports() {
     }, rep ? 250 : 0);
     return () => { gone = true; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [range.from, range.to, live ? paidKey : '']);
+  }, [range.from, range.to, live ? paidKey : '', tick]);
 
   const pick = (p: Period) => { setPeriod(p); sessionStorage.setItem('av-rep-period', p); };
   const shown = rep && rep.from === range.from && rep.to === range.to ? rep : null;
@@ -73,6 +81,7 @@ export function Reports() {
         )}
         <span className="rep-range muted">{rangeLabel(range.from, range.to)}{daysBetween(range.from, range.to) > 1 ? ' · ' + daysBetween(range.from, range.to) + ' jours' : ''}</span>
         <div className="rep-exports">
+          <Btn variant="outline" size="sm" icon="add" onClick={() => setAdding(true)}>Ajouter une vente</Btn>
           <Btn variant="outline" size="sm" icon="table_view" onClick={onXlsx} disabled={!shown || !!busy}>{busy === 'xlsx' ? 'Export…' : 'Excel'}</Btn>
           <Btn variant="outline" size="sm" icon="picture_as_pdf" onClick={onPdf} disabled={!shown || !!busy}>PDF</Btn>
         </div>
@@ -83,6 +92,8 @@ export function Reports() {
       ) : !shown ? (
         <div className="card rep-loading"><Empty icon="hourglass_top" title="Calcul du rapport…" small /></div>
       ) : <ReportBody r={shown} allItems={allItems} onAllItems={() => setAllItems(x => !x)} />}
+      <LateSalesCard sales={late} onChanged={() => setTick(t => t + 1)} />
+      {adding && <LateSaleSheet onClose={() => setAdding(false)} onSaved={s => { setAdding(false); setTick(t => t + 1); toast('Vente enregistrée · ticket ' + (s.ticket || '') + ' · ' + money(s.total)); }} />}
     </div>
   );
 }

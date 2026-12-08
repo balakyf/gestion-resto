@@ -218,8 +218,9 @@ function cleanArticle(b: any) {
     if (!qtyOk(n, 1) || n > 1000) bad('Indiquez la contenance en cl.');
     use = { unit: 'cl', n };
   }
-  const cost = Math.round(num(b.cost));
-  if (!Number.isFinite(cost) || cost < 0 || cost > 1e8) bad('Indiquez le coût d’achat.');
+  // the purchase cost is optional: left empty, it is saved as 0 (not known yet)
+  const cost = b.cost == null || b.cost === '' ? 0 : Math.round(num(b.cost));
+  if (!Number.isFinite(cost) || cost < 0 || cost > 1e8) bad('Coût d’achat invalide.');
   const min = {} as Record<Loc, number>;
   for (const l of LOCS) { const v = num(b.min?.[l] ?? 0); min[l] = Number.isFinite(v) && v >= 0 ? r3(v) : bad('Seuil minimum invalide.'); }
   const track = b.track === 'i' ? 'i' : 'v';
