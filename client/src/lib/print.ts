@@ -1,11 +1,10 @@
 // Receipts and till reports, printed by the browser on the 80 mm thermal printer (#av-print, see base.css).
 import { fmt, hm } from './format';
-import { vatOf } from './money';
 import { toast } from './toast';
 import type { CashMove, Discount, Settings, Shift } from './types';
 
 export interface ReceiptBill {
-  src: string; w: string | null; lines: { name: string; qty: number; detail: string; unit: number }[];
+  src: string; w: string | null; lines: { name: string; qty: number; detail: string; variant?: string; unit: number }[];
   discount: Discount | null; total: number; recv?: number; change?: number; paidAt?: number; ticket?: number;
   doc?: 'ticket' | 'invoice'; invName?: string; invNif?: string; cashier?: string; status: string;
 }
@@ -16,24 +15,32 @@ export const billLabel = (src: string): string =>
 
 export const subTotal = (b: { lines: { qty: number; unit: number }[] }): number => b.lines.reduce((a, l) => a + l.qty * l.unit, 0);
 
+/** « Poulet braisé + Alloco + Piment »: the dish and its extras on one line, without the size (grand, petit) */
+export function lineText(l: { name: string; detail: string; variant?: string }): string {
+  const parts = (l.detail || '').split(' · ').map(x => x.trim()).filter(Boolean);
+  const i = l.variant ? parts.indexOf(l.variant) : -1;
+  if (i >= 0) parts.splice(i, 1);
+  return [l.name, ...parts].join(' + ');
+}
+
+/** what a customer's ticket shows: no VAT, only the total, the cash received and the change */
 export interface Receipt {
   name: string; addr: string; site: string; ids: string; footer: string; doc: string; no: string; date: string; table: string; who: string;
-  inv: boolean; client: string; clientNif: string; lines: { text: string; detail: string; total: string }[];
-  sub: string; disc: string; discLabel: string; total: string; ht: string; vat: string; recv: string; change: string; cancelled: boolean;
+  lines: { text: string; total: string }[];
+  sub: string; disc: string; discLabel: string; total: string; recv: string; change: string; cancelled: boolean;
 }
 
 export function receipt(b: ReceiptBill, st: Settings, waiter: string, cashier: string): Receipt {
-  const tot = b.total, d = new Date(b.paidAt || Date.now()), inv = b.doc === 'invoice', vat = vatOf(tot);
+  const tot = b.total, d = new Date(b.paidAt || Date.now());
   return {
     name: (st.name || 'Au Village').toUpperCase(), addr: [st.address, st.phone ? 'Tél. ' + st.phone : ''].filter(Boolean).join(' · '), site: (st.website || '').trim(),
     ids: [st.nif ? 'NIF : ' + st.nif : '', st.rccm ? 'RCCM : ' + st.rccm : ''].filter(Boolean).join(' · '), footer: st.footer || 'Merci de votre visite',
-    doc: inv ? 'FACTURE' : 'TICKET DE CAISSE', no: 'N° ' + (b.ticket ? String(b.ticket).padStart(6, '0') : '……'),
+    doc: 'TICKET DE CAISSE', no: 'N° ' + (b.ticket ? String(b.ticket).padStart(6, '0') : '……'),
     date: d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + hm(d), table: billLabel(b.src),
-    who: 'Serveur : ' + (waiter || 'Comptoir') + ' · Caisse : ' + (b.cashier || cashier), inv,
-    client: 'Client : ' + (b.invName || '—'), clientNif: 'NIF client : ' + (b.invNif || '—'),
-    lines: b.lines.map(l => ({ text: l.qty + ' ' + l.name, detail: l.detail || '', total: fmt(l.qty * l.unit) })),
+    who: 'Serveur : ' + (waiter || 'Comptoir') + ' · Caisse : ' + (b.cashier || cashier),
+    lines: b.lines.map(l => ({ text: l.qty + ' ' + lineText(l), total: fmt(l.qty * l.unit) })),
     sub: fmt(subTotal(b)), disc: b.discount ? '−' + fmt(b.discount.amount) : '', discLabel: b.discount ? 'Remise ' + b.discount.label : '',
-    total: fmt(tot) + ' FCFA', ht: fmt(tot - vat), vat: fmt(vat), recv: fmt(b.recv || 0), change: fmt(b.change || 0), cancelled: b.status === 'cancelled',
+    total: fmt(tot) + ' FCFA', recv: fmt(b.recv || 0), change: fmt(b.change || 0), cancelled: b.status === 'cancelled',
   };
 }
 
@@ -50,11 +57,11 @@ export function printHtml(html: string): void {
 export function printReceipt(r: Receipt, copy = false): void {
   let h = '<div class="c big">' + esc(r.name) + '</div>' + (r.addr ? '<div class="c">' + esc(r.addr) + '</div>' : '') + (r.site ? '<div class="c">' + esc(r.site) + '</div>' : '') + (r.ids ? '<div class="c">' + esc(r.ids) + '</div>' : '') + '<hr>';
   h += row(r.doc, r.no, 'b') + row(r.date, r.table) + '<div>' + esc(r.who) + '</div>';
-  if (r.inv) h += '<div>' + esc(r.client) + '</div><div>' + esc(r.clientNif) + '</div>';
   if (copy) h += '<div class="c b">COPIE</div>';
   if (r.cancelled) h += '<div class="c b">ANNULÉ</div>';
-  h += '<hr>' + r.lines.map(l => row(l.text, l.total) + (l.detail ? '<div class="d">' + esc(l.detail) + '</div>' : '')).join('') + '<hr>';
-  h += row('Sous-total', r.sub) + (r.disc ? row(r.discLabel, r.disc) : '') + row('TOTAL TTC', r.total, 'b big') + row('Total HT', r.ht) + row('TVA 18 %', r.vat);
+  h += '<hr>' + r.lines.map(l => row(l.text, l.total)).join('') + '<hr>';
+  // the sub-total only matters when a discount comes off it
+  h += (r.disc ? row('Sous-total', r.sub) + row(r.discLabel, r.disc) : '') + row('TOTAL', r.total, 'b big');
   h += row('Espèces reçues', r.recv) + row('Monnaie rendue', r.change) + '<hr><div class="c">' + esc(r.footer) + '</div>';
   printHtml(h);
 }

@@ -16,7 +16,7 @@ export function ReceiptSheet({ b, r, reprint, waiter, onClose }: { b: Bill; r: R
   const hint = reprint ? 'Copie du ticket n° ' + b.ticket
     : b.change ? 'Remettez le ticket et ' + fmt(b.change) + ' F de monnaie ' + to : 'Remettez le ticket ' + to + ' · aucune monnaie à rendre';
   return (
-    <Sheet title={billLabel(b.src)} sub={b.ticket ? (b.doc === 'invoice' ? 'Facture' : 'Ticket') + ' n° ' + b.ticket : 'Numéro attribué à l’envoi'} onClose={onClose} width="wide" className="cash-receipt-sheet">
+    <Sheet title={billLabel(b.src)} sub={b.ticket ? 'Ticket n° ' + b.ticket : 'Numéro attribué à l’envoi'} onClose={onClose} width="wide" className="cash-receipt-sheet">
       <div className="cash-receipt">
         <div className="paper">
           <div className="c"><b>{r.name}</b>{r.addr && <span>{r.addr}</span>}{r.site && <span>{r.site}</span>}{r.ids && <span>{r.ids}</span>}</div>
@@ -24,15 +24,11 @@ export function ReceiptSheet({ b, r, reprint, waiter, onClose }: { b: Bill; r: R
           <div className="r b"><span>{r.doc}</span><span>{r.no}</span></div>
           <div className="r"><span>{r.date}</span><span>{r.table}</span></div>
           <div>{r.who}</div>
-          {r.inv && <><div>{r.client}</div><div>{r.clientNif}</div></>}
           <hr />
-          {r.lines.map((l, i) => <div key={i}><div className="r"><span>{l.text}</span><span>{l.total}</span></div>{l.detail && <div className="d">{l.detail}</div>}</div>)}
+          {r.lines.map((l, i) => <div key={i} className="r"><span>{l.text}</span><span>{l.total}</span></div>)}
           <hr />
-          <div className="r"><span>Sous-total</span><span>{r.sub}</span></div>
-          {r.disc && <div className="r"><span>{r.discLabel}</span><span>{r.disc}</span></div>}
-          <div className="r b big"><span>TOTAL TTC</span><span>{r.total}</span></div>
-          <div className="r"><span>Total HT</span><span>{r.ht}</span></div>
-          <div className="r"><span>TVA 18 %</span><span>{r.vat}</span></div>
+          {r.disc && <><div className="r"><span>Sous-total</span><span>{r.sub}</span></div><div className="r"><span>{r.discLabel}</span><span>{r.disc}</span></div></>}
+          <div className="r b big"><span>TOTAL</span><span>{r.total}</span></div>
           <div className="r"><span>Espèces reçues</span><span>{r.recv}</span></div>
           <div className="r"><span>Monnaie rendue</span><span>{r.change}</span></div>
           <hr />

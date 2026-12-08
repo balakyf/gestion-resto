@@ -3,7 +3,7 @@ import { billTotal, unitFor, vatOf } from './money';
 import { Store, diff, entities, setKey } from './store';
 import { fmt, money } from './format';
 import { layout } from './refs';
-import { receipt } from './print';
+import { lineText, receipt } from './print';
 import { emptyState, type Line, type Order } from './types';
 import { tickets } from '../screens/kitchen/Kitchen';
 import { allBills, totalOf } from '../screens/cashier/bills';
@@ -124,10 +124,18 @@ describe('cashier', () => {
     const bills = allBills(s, () => 'Esplanade');
     expect(bills.map(b => [b.id, b.status, totalOf(b)])).toEqual([['E1', 'pending', 2500], ['b', 'paid', 700]]);
   });
-  it('prints the restaurant, the ticket number and the VAT', () => {
+  it('prints the restaurant, the ticket number, the cash and no VAT', () => {
     const r = receipt({ src: 'E1', w: null, lines: [{ name: 'Pils', qty: 2, detail: '', unit: 1000 }], discount: null, total: 2000, recv: 5000, change: 3000, ticket: 7, doc: 'invoice', invName: 'Société L', status: 'paid' },
       { name: 'Au Village', nif: 'NIF-1', website: ' restaurant-auvillage.com ' }, 'Kossi A.', 'Akossiwa M.');
-    expect(r).toMatchObject({ name: 'AU VILLAGE', site: 'restaurant-auvillage.com', doc: 'FACTURE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', client: 'Client : Société L', change: fmt(3000) });
+    expect(r).toMatchObject({ name: 'AU VILLAGE', site: 'restaurant-auvillage.com', doc: 'TICKET DE CAISSE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', recv: fmt(5000), change: fmt(3000) });
+    expect(r).not.toHaveProperty('vat');
+    expect(r.lines).toEqual([{ text: '2 Pils', total: fmt(2000) }]);
+  });
+  it('puts a dish and its sides on one line, without the size', () => {
+    expect(lineText({ name: 'Poulet braisé', detail: 'Grand · Alloco · Piment', variant: 'Grand' })).toBe('Poulet braisé + Alloco + Piment');
+    expect(lineText({ name: 'Poulet braisé', detail: 'Petit', variant: 'Petit' })).toBe('Poulet braisé');
+    expect(lineText({ name: 'Riz', detail: 'Sauce arachide', variant: undefined })).toBe('Riz + Sauce arachide');
+    expect(lineText({ name: 'Pils', detail: '' })).toBe('Pils');
   });
 });
 

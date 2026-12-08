@@ -21,7 +21,7 @@ export function billOf(tid: string, o: Order, zoneOf: (tid: string) => string): 
   return {
     id: tid, src: tid, w: o.w, g: o.g, at: o.bill!.at, mode: o.bill!.mode, outdated: o.bill!.outdated || 0, status: 'pending', discount: o.discount || null,
     zone: o.kind === 'take' ? 'À emporter · ' + (o.cust ? o.cust.name : '') : o.kind === 'deliv' ? 'Livraison · ' + (o.cust ? o.cust.name : '') : zoneOf(tid),
-    lines: o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled').map(l => ({ name: l.name, qty: l.qty, detail: l.detail || '', unit: l.unit }))
+    lines: o.lines.filter(l => l.status !== 'draft' && l.status !== 'cancelled').map(l => ({ name: l.name, qty: l.qty, detail: l.detail || '', ...(l.variant !== undefined ? { variant: l.variant } : {}), unit: l.unit }))
       .concat(o.fee ? [{ name: 'Frais de livraison', qty: 1, detail: '', unit: o.fee }] : []),
   };
 }

@@ -115,9 +115,6 @@
 .cash-change.blank { background: var(--canvas); color: var(--faint); }
 .cash-change.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .cash-change.bad { background: var(--bad-bg); color: var(--bad-ink); }
-.cash-doc button { height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
-.cash-doc .ic { font-size: 19px; }
-.cash-inv { display: flex; flex-direction: column; gap: 8px; }
 .cash-go { flex: none; height: 64px; border-radius: 16px; border: 0; background: var(--soft-2); color: var(--faint); font-size: 19px; font-weight: 600; cursor: pointer; }
 .cash-go.ready { background: var(--ink); color: #FFFFFF; }
 .cash-go.ready:hover { background: #24332C; }
@@ -271,7 +268,6 @@
   .cash-keys button { height: 46px; font-size: 20px; }
   .cash-change { padding: 9px 14px; }
   .cash-change b { font-size: 20px; }
-  .cash-doc button { height: 38px; }
   .cash-go { height: 56px; font-size: 17px; }
 }
 @media (max-width: 900px) {
