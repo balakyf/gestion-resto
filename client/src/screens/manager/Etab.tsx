@@ -11,15 +11,16 @@ import { Btn, Chip, ErrorLine, Field, TextInput } from '../../ui/ui';
 type TextKey = Exclude<keyof Settings, 'online'>;
 const FIELDS: [TextKey, string, string, string?][] = [
   ['name', 'Nom de l’établissement', 'Au Village'], ['address', 'Adresse', 'Quartier, ville'], ['phone', 'Téléphone', 'Téléphone'],
+  ['website', 'Site web', 'ex. restaurant-auvillage.com', 'Imprimé sous l’adresse, sur chaque ticket'],
   ['nif', 'NIF', 'NIF', 'Numéro d’identification fiscale'], ['rccm', 'RCCM', 'RCCM', 'Registre du commerce'], ['footer', 'Bas du ticket', 'Message en bas du ticket'],
 ];
 
 const GROUPS: { title: string; sub: string; keys: TextKey[] }[] = [
-  { title: 'Identité', sub: 'Le nom et les coordonnées en tête de chaque ticket.', keys: ['name', 'address', 'phone'] },
+  { title: 'Identité', sub: 'Le nom et les coordonnées en tête de chaque ticket.', keys: ['name', 'address', 'phone', 'website'] },
   { title: 'Mentions légales', sub: 'Obligatoires sur les tickets de caisse au Togo.', keys: ['nif', 'rccm'] },
   { title: 'Message', sub: 'Une phrase de remerciement en bas du ticket.', keys: ['footer'] },
 ];
-const WIDE: TextKey[] = ['name', 'footer'];
+const WIDE: TextKey[] = ['name', 'website', 'footer'];
 /** the week from Monday; the stored number is JavaScript's (0 = Sunday) */
 const DAYS: [string, number][] = [['Lun', 1], ['Mar', 2], ['Mer', 3], ['Jeu', 4], ['Ven', 5], ['Sam', 6], ['Dim', 0]];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -90,6 +91,7 @@ export function Etab() {
         <div className="etab-paper">
           <b>{(d.name || 'Au Village').toUpperCase()}</b>
           {(d.address || d.phone) && <span>{[d.address, d.phone ? 'Tél. ' + d.phone : ''].filter(Boolean).join(' · ')}</span>}
+          {d.website && <span>{d.website}</span>}
           {(d.nif || d.rccm) && <span>{[d.nif ? 'NIF : ' + d.nif : '', d.rccm ? 'RCCM : ' + d.rccm : ''].filter(Boolean).join(' · ')}</span>}
           <hr />
           <span className="row"><span>TICKET DE CAISSE</span><span>N° 000042</span></span>

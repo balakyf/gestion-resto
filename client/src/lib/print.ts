@@ -17,7 +17,7 @@ export const billLabel = (src: string): string =>
 export const subTotal = (b: { lines: { qty: number; unit: number }[] }): number => b.lines.reduce((a, l) => a + l.qty * l.unit, 0);
 
 export interface Receipt {
-  name: string; addr: string; ids: string; footer: string; doc: string; no: string; date: string; table: string; who: string;
+  name: string; addr: string; site: string; ids: string; footer: string; doc: string; no: string; date: string; table: string; who: string;
   inv: boolean; client: string; clientNif: string; lines: { text: string; detail: string; total: string }[];
   sub: string; disc: string; discLabel: string; total: string; ht: string; vat: string; recv: string; change: string; cancelled: boolean;
 }
@@ -25,7 +25,7 @@ export interface Receipt {
 export function receipt(b: ReceiptBill, st: Settings, waiter: string, cashier: string): Receipt {
   const tot = b.total, d = new Date(b.paidAt || Date.now()), inv = b.doc === 'invoice', vat = vatOf(tot);
   return {
-    name: (st.name || 'Au Village').toUpperCase(), addr: [st.address, st.phone ? 'Tél. ' + st.phone : ''].filter(Boolean).join(' · '),
+    name: (st.name || 'Au Village').toUpperCase(), addr: [st.address, st.phone ? 'Tél. ' + st.phone : ''].filter(Boolean).join(' · '), site: (st.website || '').trim(),
     ids: [st.nif ? 'NIF : ' + st.nif : '', st.rccm ? 'RCCM : ' + st.rccm : ''].filter(Boolean).join(' · '), footer: st.footer || 'Merci de votre visite',
     doc: inv ? 'FACTURE' : 'TICKET DE CAISSE', no: 'N° ' + (b.ticket ? String(b.ticket).padStart(6, '0') : '……'),
     date: d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + hm(d), table: billLabel(b.src),
@@ -48,7 +48,7 @@ export function printHtml(html: string): void {
 }
 
 export function printReceipt(r: Receipt, copy = false): void {
-  let h = '<div class="c big">' + esc(r.name) + '</div>' + (r.addr ? '<div class="c">' + esc(r.addr) + '</div>' : '') + (r.ids ? '<div class="c">' + esc(r.ids) + '</div>' : '') + '<hr>';
+  let h = '<div class="c big">' + esc(r.name) + '</div>' + (r.addr ? '<div class="c">' + esc(r.addr) + '</div>' : '') + (r.site ? '<div class="c">' + esc(r.site) + '</div>' : '') + (r.ids ? '<div class="c">' + esc(r.ids) + '</div>' : '') + '<hr>';
   h += row(r.doc, r.no, 'b') + row(r.date, r.table) + '<div>' + esc(r.who) + '</div>';
   if (r.inv) h += '<div>' + esc(r.client) + '</div><div>' + esc(r.clientNif) + '</div>';
   if (copy) h += '<div class="c b">COPIE</div>';
