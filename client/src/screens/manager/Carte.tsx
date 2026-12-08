@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { useAppState } from '../../lib/hooks';
 import { fmt, money, slug } from '../../lib/format';
+import { itemOut, outLabel } from '../../lib/soldout';
 import { toast } from '../../lib/toast';
 import type { Dest, Group } from '../../lib/types';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
@@ -65,7 +66,7 @@ export function Carte() {
                         <span className="muted small ellipsis">{it.groups.length ? it.groups.map(g => g.label + ' (' + g.choices.length + ')').join(' · ') : 'Sans option'}</span>
                         <span className="dish-foot">
                           <b className="tnum">{(vg ? 'dès ' : '') + money(price)}</b>
-                          <span className={cx('pill', off ? 'gray' : st.menu[it.id]?.out ? 'bad' : 'ok')}>{off ? 'Masqué' : st.menu[it.id]?.out ? 'Épuisé' : 'En vente'}</span>
+                          {(() => { const so = itemOut(st.menu, it.id); return <span className={cx('pill', off ? 'gray' : so ? (so.until ? 'warn' : 'bad') : 'ok')}>{off ? 'Masqué' : so ? outLabel(so) : 'En vente'}</span>; })()}
                         </span>
                       </span>
                     </button>

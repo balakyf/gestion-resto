@@ -2,7 +2,8 @@
 // another waiter or another table. Each change reaches the kitchen, the bar, the tablet and the cashier.
 import { useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
-import { ago, fmt, hm, money, plural } from '../../lib/format';
+import { ago, covers, fmt, hm, money } from '../../lib/format';
+import { choiceOut, itemOut } from '../../lib/soldout';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Line, Order } from '../../lib/types';
@@ -51,7 +52,7 @@ export function Orders({ sel, onSel }: { sel: string | null; onSel: (tid: string
                 <span className="lab">{id}</span>
                 <span className="grow">
                   <span className="ord-row-top">
-                    <b className="ellipsis">{o.kind ? (o.kind === 'take' ? 'À emporter' : 'Livraison') + (o.cust ? ' · ' + o.cust.name : '') : refs.zoneOfTable(id) + ' · ' + plural(o.g, 'couvert', 'couverts')}</b>
+                    <b className="ellipsis">{o.kind ? (o.kind === 'take' ? 'À emporter' : 'Livraison') + (o.cust ? ' · ' + o.cust.name : '') : [refs.zoneOfTable(id), covers(o.g)].filter(Boolean).join(' · ')}</b>
                     <b className="tnum amt">{money(billTotal(o))}</b>
                   </span>
                   <span className="ord-row-bot">
@@ -80,7 +81,7 @@ function OrderDetail({ tid, o, onBack, onMoved }: { tid: string; o: Order; onBac
   const [reason, setReason] = useState('');
   const who = (id: string | null) => refs.person(id)?.short || '—';
   const isT = !o.kind;
-  const meta = [o.w ? 'Serveur : ' + who(o.w) : 'Sans serveur', isT ? plural(o.g, 'couvert', 'couverts') : o.cust ? o.cust.name + (o.cust.tel ? ' · ' + o.cust.tel : '') : '', 'ouverte à ' + hm(o.at) + ' · ' + ago(o.at, now)].filter(Boolean).join(' · ');
+  const meta = [o.w ? 'Serveur : ' + who(o.w) : 'Sans serveur', isT ? covers(o.g) : o.cust ? o.cust.name + (o.cust.tel ? ' · ' + o.cust.tel : '') : '', 'ouverte à ' + hm(o.at) + ' · ' + ago(o.at, now)].filter(Boolean).join(' · ');
   const re = new RegExp('(^|[^A-Za-z0-9-])' + tid.replace(/[-]/g, '\\-') + '($|[^0-9])');
   const log = (st.log || []).filter(e => e.tid === tid || re.test(e.text || '')).slice(-10).reverse();
   const toggle = (p: typeof panel) => setPanel(cur => (cur === p ? null : p));
@@ -157,7 +158,7 @@ function LineRow({ l, o, tid, asking, reason, who, onAsk, onReason, onCancelAsk,
 }) {
   const [pl, pc] = PS[l.status === 'cancelled' && l.unavail ? 'unavail' : l.status] || PS.sent;
   const can = ['sent', 'prep', 'ready', 'served'].includes(l.status), gone = l.status === 'cancelled';
-  const sub = [l.detail, l.note && '« ' + l.note + ' »', gone && l.reason ? l.reason + (l.by ? ' · ' + l.by : '') : '', l.mgrAdd && !gone ? 'Ajouté par le manager' : ''].filter(Boolean).join(' · ');
+  const sub = [l.take ? 'À emporter' : '', l.detail, l.note && '« ' + l.note + ' »', gone && l.reason ? l.reason + (l.by ? ' · ' + l.by : '') : '', l.mgrAdd && !gone ? 'Ajouté par le manager' : ''].filter(Boolean).join(' · ');
   return (
     <div className={cx('ord-line', gone && 'gone', l.status === 'draft' && 'draft', asking && 'asking')}>
       <div className="ord-line-main">
@@ -198,5 +199,5 @@ function LineRow({ l, o, tid, asking, reason, who, onAsk, onReason, onCancelAsk,
 function AddPanel({ tid }: { tid: string }) {
   const st = useAppState();
   const refs = useRefs();
-  return <ItemPicker out={id => !!(st.menu[id] && st.menu[id].out)} onPick={(it, _sel, r) => addItem(tid, it, refs.destOf(it.cat), r.detail, r.unit, r.variant)} />;
+  return <ItemPicker out={id => !!itemOut(st.menu, id)} outChoice={name => !!choiceOut(st.menu, name)} onPick={(it, _sel, r) => addItem(tid, it, refs.destOf(it.cat), r.detail, r.unit, r.variant)} />;
 }

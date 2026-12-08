@@ -9,7 +9,8 @@ import { Btn, Chip, TextInput, cx } from '../../ui/ui';
 
 export type Picked = { unit: number; detail: string; variant?: string };
 
-export function ItemPicker({ out, onPick, className }: { out?: (id: string) => boolean; onPick: (it: Item, sel: Record<number, number[]>, p: Picked) => void; className?: string }) {
+/** `outChoice`: a supplement the kitchen took off sale, which cannot be picked (live orders only, not late sales) */
+export function ItemPicker({ out, outChoice, onPick, className }: { out?: (id: string) => boolean; outChoice?: (name: string) => boolean; onPick: (it: Item, sel: Record<number, number[]>, p: Picked) => void; className?: string }) {
   const refs = useRefs();
   const [q, setQ] = useState('');
   const [it, setIt] = useState<Item | null>(null);
@@ -24,10 +25,12 @@ export function ItemPicker({ out, onPick, className }: { out?: (id: string) => b
   const dest = (i: Item) => refs.destOf(i.cat);
 
   if (it) {
+    const offC = (gi: number, ci: number) => !it.groups[gi].variant && !!outChoice?.(it.groups[gi].choices[ci][0]);
     const missing = it.groups.filter((g, gi) => g.req && !(sel[gi] || []).length);
     const r = unitFor(it, sel);
     const pick = (gi: number, ci: number) => {
       const g = it.groups[gi], cur = sel[gi] || [];
+      if (offC(gi, ci)) return;
       setSel({ ...sel, [gi]: g.multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !g.req ? [] : [ci]) });
     };
     return (
@@ -36,7 +39,7 @@ export function ItemPicker({ out, onPick, className }: { out?: (id: string) => b
         {it.groups.map((g, gi) => (
           <div key={gi} className="ord-zone">
             <span className="muted small">{g.label}{g.multi ? ' · plusieurs choix' : g.req ? '' : ' · facultatif'}</span>
-            <div className="chips">{g.choices.map((c, ci) => <Chip key={ci} size="sm" on={(sel[gi] || []).includes(ci)} onClick={() => pick(gi, ci)}>{c[0] + (g.variant ? ' · ' + fmt(c[1]) : c[1] ? ' +' + fmt(c[1]) : '')}</Chip>)}</div>
+            <div className="chips">{g.choices.map((c, ci) => <Chip key={ci} size="sm" on={(sel[gi] || []).includes(ci)} disabled={offC(gi, ci)} onClick={() => pick(gi, ci)}>{c[0] + (offC(gi, ci) ? ' · épuisé' : g.variant ? ' · ' + fmt(c[1]) : c[1] ? ' +' + fmt(c[1]) : '')}</Chip>)}</div>
           </div>
         ))}
         <Btn variant="primary" size="md" disabled={missing.length > 0} onClick={() => { onPick(it, sel, r); setIt(null); setSel({}); }}>

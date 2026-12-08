@@ -240,7 +240,7 @@ try {
 
     // close with an exact count
     const expected = 20000 + total1 - 5000 + 1000;
-    check((await caisse.textContent('header')).includes(fmt(expected) + ' F'), `the header expects ${fmt(expected)} F in the drawer`);
+    check((await caisse.textContent('.cash-kpis')).includes(fmt(expected) + ' F'), `the till expects ${fmt(expected)} F in the drawer`);
     await caisse.getByRole('button', { name: /Clôturer la caisse/ }).click();
     const denoms = [10000, 5000, 2000, 1000, 500, 500, 250, 200, 100, 50, 25];
     let left = expected; const inputs = caisse.locator('input[inputmode="numeric"]');

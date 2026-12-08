@@ -377,7 +377,8 @@ async function validateCount(c: Client, u: User, b: any) {
 function stationLoc(u: User, raw: unknown): 'bar' | 'cui' | null {
   const loc = raw === 'bar' ? 'bar' : raw === 'cui' ? 'cui' : null;
   if (!loc) return null;
-  return canSee(u) || has(u, loc === 'bar' ? 'bar' : 'cuisine') ? loc : null;
+  // the till runs the bar too (its « Bar » view): it sees and asks for the bar's stock
+  return canSee(u) || (loc === 'bar' ? has(u, 'bar', 'caisse') : has(u, 'cuisine')) ? loc : null;
 }
 const isLowAt = (a: Article, loc: Loc) => a.active && (a.min[loc] || 0) > 0 && (a.qty[loc] || 0) < a.min[loc];
 /** what the station asks for: enough to reach twice its minimum, by whole crates for what comes in crates */

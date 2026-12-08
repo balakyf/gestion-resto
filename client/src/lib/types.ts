@@ -30,6 +30,8 @@ export interface Line {
   mgrAdd?: boolean;
   mgrEdit?: boolean;
   qr?: string | null;
+  /** « à emporter »: a dish at a table that the kitchen or bar packs to go */
+  take?: boolean;
 }
 
 export interface Discount { label: string; amount: number; reason: string; by: string }
@@ -228,7 +230,8 @@ export interface Alert {
   lines: { id: string; qty: number; name: string; detail?: string; unit?: number; note?: string; dest?: Dest; variant?: string }[];
 }
 
-export interface SoldOut { out: boolean; at: number; by: string; station: Dest; name: string }
+/** `until`: « pas encore prêt », on sale again at that time. `opt`: a supplement (key `opt~name`), not an item. */
+export interface SoldOut { out: boolean; at: number; by: string; station: Dest; name: string; until?: number; opt?: boolean }
 
 export type ResaStatus = 'upcoming' | 'seated' | 'noshow' | 'cancelled';
 /** a table booked for a day and time; `day` is AAAA-MM-JJ */

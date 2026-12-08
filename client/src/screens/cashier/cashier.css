@@ -2,17 +2,34 @@
 .cash { height: 100%; display: flex; flex-direction: column; background: var(--surface); overflow: hidden; }
 
 /* header */
-.cash-head { flex: none; display: flex; align-items: center; gap: clamp(12px, 1.4vw, 24px); min-height: 72px; padding: 10px clamp(14px, 1.4vw, 24px); border-bottom: 1px solid var(--line); background: var(--surface); }
+.cash-head { flex: none; display: flex; align-items: center; gap: clamp(10px, 1.2vw, 20px); min-height: 72px; padding: 10px clamp(14px, 1.4vw, 24px); border-bottom: 1px solid var(--line); background: var(--surface); }
+/* nothing in the header may shrink under its content (texts used to run over each other): only the title gives way */
+.cash-head > * { flex-shrink: 0; }
+.cash-head > .cash-title { flex: 0 1 auto; min-width: 84px; max-width: 280px; }
+.cash-head > .grow { flex: 1 1 0; min-width: 0; }
 .cash-mark { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--bill-bg); color: var(--bill-ink); flex: none; }
 .cash-mark .ic { font-size: 27px; }
 .cash-title { display: flex; flex-direction: column; min-width: 0; }
 .cash-title h1 { font-size: 23px; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; }
 .cash-title span { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cash-title span.closed { color: var(--bad-ink); font-weight: 500; }
-.cash-kpis { display: flex; gap: clamp(14px, 1.6vw, 28px); margin-left: clamp(4px, 1vw, 20px); min-width: 0; }
-.cash-kpis > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.cash-kpis small { font-size: 12px; color: var(--faint); white-space: nowrap; }
-.cash-kpis b { font-size: clamp(16px, 1.1vw, 20px); font-weight: 600; white-space: nowrap; }
+/* « Encaisser » or « Bar »: one person runs both */
+.cash-view { flex: none; }
+.cash-view button { height: 46px; padding: 0 16px; gap: 8px; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; }
+.cash-view .n { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--soft-2); color: var(--ink-2); }
+.cash-view .n.hot { background: var(--bad); color: #FFFFFF; animation: cash-hot 1.6s ease-in-out infinite; }
+@keyframes cash-hot { 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .cash-view .n.hot { animation: none; } }
+/* the bar's tickets, inside the till */
+.cash-barview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cash-barview.off { display: none; }
+.cash-barview > .kds { flex: 1; height: auto; min-height: 0; }
+
+/* the till's three totals, at the top of the bill list */
+.cash-kpis { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 14px 0; }
+.cash-kpis > span { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--soft-3); border: 1px solid var(--line-3); }
+.cash-kpis small { font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+.cash-kpis b { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cash-me { display: flex; align-items: center; gap: 10px; }
 .cash-me-text { display: flex; flex-direction: column; line-height: 1.25; }
 .cash-me-text b { font-size: 14.5px; white-space: nowrap; }
@@ -222,9 +239,16 @@
   .cash-me-text { display: none; }
   .cash-body { grid-template-columns: minmax(280px, 320px) minmax(0, 1fr) minmax(340px, 380px); }
 }
+/* secondary header buttons keep only their icon first, then all of them */
+@media (max-width: 1800px) {
+  .cash-shift-btn.sec .lbl { display: none; }
+  .cash-shift-btn.sec { width: 44px; padding: 0; justify-content: center; }
+}
 @media (max-width: 1180px) {
-  .cash-kpis small { font-size: 11px; }
-  .cash-kpis b { font-size: 15px; }
+  .cash-kpis { padding: 12px 10px 0; gap: 6px; }
+  .cash-kpis > span { padding: 7px 8px; }
+  .cash-kpis b { font-size: 14px; }
+  .cash-view button { padding: 0 12px; }
   .cash-shift-btn .lbl { display: none; }
   .cash-shift-btn { width: 44px; padding: 0; justify-content: center; }
   .cash-body { grid-template-columns: 290px minmax(0, 1fr) 340px; }
@@ -236,7 +260,6 @@
   .cash-recv-val > span { font-size: 34px; }
 }
 @media (max-width: 1050px) {
-  .cash-kpis > span:nth-child(2) { display: none; }
   .cash-body { grid-template-columns: 260px minmax(0, 1fr) 320px; }
   .cash-line.th span:nth-child(3), .cash-line > span:nth-child(3) { display: none; }
   .cash-line { grid-template-columns: 30px minmax(0, 1fr) 80px; }
@@ -245,8 +268,8 @@
 /* tablet portrait: the list, then the chosen bill and its payment on one page */
 @media (max-width: 900px) {
   .cash-head { flex-wrap: wrap; row-gap: 8px; }
-  .cash-kpis { order: 5; width: 100%; margin: 0; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line-3); }
-  .cash-kpis > span:nth-child(2) { display: flex; }
+  .cash-view { order: 5; width: 100%; display: flex; }
+  .cash-view button { flex: 1; justify-content: center; }
   .cash-clock { font-size: 22px; }
   .cash-body { display: flex; flex-direction: column; overflow-y: auto; }
   .cash-list { border-right: 0; flex: 1; }

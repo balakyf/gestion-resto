@@ -97,7 +97,7 @@ try {
 
   console.log('Closing');
   const expected = 10000 + part;
-  check((await text(caisse, 'header')).includes(fmt(expected) + ' F'), 'the drawer expects the float plus the cash settlement only (' + fmt(expected) + ' F)');
+  check((await text(caisse, '.cash-kpis')).includes(fmt(expected) + ' F'), 'the drawer expects the float plus the cash settlement only (' + fmt(expected) + ' F)');
   await caisse.getByRole('button', { name: /Clôturer la caisse/ }).click();
   check(await caisse.isVisible('text=Hors tiroir'), 'the closing shows mobile money, card and tab sales apart');
   await shot(caisse, 'close');

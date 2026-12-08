@@ -1,11 +1,12 @@
 // Cashier: bills waiting by waiter, cash payment with change, ticket or VAT invoice, discounts and
 // cancellations signed by the manager, till opening and closing with a count by note and coin.
+// One person runs the till and the bar: the « Bar » view in the header shows the bar's tickets (the bar screen itself).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore, logout } from '../../lib/store';
 import { ClockInButton } from './ClockIn';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
-import { ago, fmt, hm, money, plural } from '../../lib/format';
+import { ago, covers, fmt, hm, money, plural } from '../../lib/format';
 import { vatOf } from '../../lib/money';
 import { billLabel, printReceipt, printZ, receipt, subTotal } from '../../lib/print';
 import { allBills, billOf, methodOf, movesSum, tillMoves, tillSums, tillTabPays, totalOf, type Bill, type CashSheet } from './bills';
@@ -21,6 +22,8 @@ import './cashier.css';
 import { PrintSheet, useTicketCtx } from '../kitchen/Tools';
 import { autoPrintOn, useAutoPrint } from '../../lib/ticketPrint';
 import type { Dest } from '../../lib/types';
+import { tickets } from '../../lib/tickets';
+import Kitchen from '../kitchen/Kitchen';
 
 const MODE: Record<string, string> = { print: 'imprimée', tablet: 'montrée sur tablette', counter: 'au comptoir' };
 
@@ -44,6 +47,9 @@ export default function Cashier() {
   /** a client just created from the tabs: its sheet closes after it chose what comes next */
   const clientSaved = useRef(false);
   const [sheet, setSheet] = useState<CashSheet | null>(null);
+  // « Caisse » or « Bar »: the bar view stays mounted while hidden, so a new drinks ticket still rings
+  const [view, setView] = useState<'till' | 'bar'>(() => { try { return sessionStorage.getItem('av-cash-view') === 'bar' ? 'bar' : 'till'; } catch { return 'till'; } });
+  const pickView = (v: 'till' | 'bar') => { setView(v); try { sessionStorage.setItem('av-cash-view', v); } catch { /* private mode */ } };
   // bons de secours: the cashier prints the tickets of a kitchen or bar screen that is down
   const [backup, setBackup] = useState(false);
   const [printing, setPrinting] = useState(() => (['cuisine', 'bar'] as Dest[]).filter(d => autoPrintOn(d, 'caisse')));
@@ -63,6 +69,20 @@ export default function Cashier() {
   const withWaiters = pend.filter(b => b.w).reduce((a, b) => a + totalOf(b), 0);
   const settings = st.settings || {};
   const person = refs.person;
+
+  const bar = useMemo(() => tickets(st, 'bar'), [st]);
+  const barNew = bar.filter(t => t.status === 'new'), barOpen = bar.filter(t => t.status !== 'ready').length;
+  // a new drinks ticket while the till is shown: a message too, on top of the bar's own sound
+  const barSeen = useRef<Set<string> | null>(null);
+  const barKey = barNew.map(t => t.id).join(',');
+  useEffect(() => {
+    const ids = barNew.map(t => t.id);
+    if (barSeen.current && view === 'till') {
+      const fresh = barNew.filter(t => !barSeen.current!.has(t.id));
+      if (fresh.length) toast('Nouveau bon au bar · ' + fresh.map(t => (t.take ? 'Commande ' : 'Table ') + t.tid).join(', '));
+    }
+    barSeen.current = new Set(ids);
+  }, [barKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const select = (id: string | null) => { setSel(id); setRecv(''); setDoc('ticket'); setInvName(''); setInvNif(''); setMethod('cash'); setRef(''); setOp(MOMO_OPS[0]); setClient(null); };
 
@@ -131,7 +151,8 @@ export default function Cashier() {
 
   // a physical keyboard works too: digits, backspace, Enter to cash in
   useEffect(() => {
-    if (!cur || cur.status !== 'pending' || sheet || method !== 'cash') return;
+    // the keys belong to the bill only while the till is shown, not the bar, and only for a cash payment
+    if (!cur || cur.status !== 'pending' || sheet || view !== 'till' || method !== 'cash') return;
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -163,20 +184,23 @@ export default function Cashier() {
     <div className={cx('cash', cur && 'has-cur')}>
       <header className="cash-head">
         <span className="cash-mark"><Icon name="point_of_sale" /></span>
-        <div className="cash-title"><h1>Caisse</h1><span className={cx(!open && 'closed')}>{shiftLine}</span></div>
-        <div className="cash-kpis">
-          <span><small>Encaissé (espèces)</small><b className="tnum">{money(cashIn)}</b></span>
-          <span><small>Attendu dans le tiroir</small><b className="tnum">{money(expected)}</b></span>
-          <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
+        <div className="cash-title"><h1>Caisse</h1><span className={cx(!open && 'closed')} title={shiftLine}>{shiftLine}</span></div>
+        <div className="seg cash-view" role="tablist" aria-label="Vue">
+          <button type="button" role="tab" aria-selected={view === 'till'} className={cx(view === 'till' && 'on')} onClick={() => pickView('till')}>
+            <Icon name="point_of_sale" size={20} />Encaisser{pend.length > 0 && <span className="n tnum">{pend.length}</span>}
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'bar'} className={cx(view === 'bar' && 'on')} onClick={() => pickView('bar')}>
+            <Icon name="local_bar" size={20} />Bar{barNew.length > 0 ? <span className="n hot tnum">{barNew.length}</span> : barOpen > 0 && <span className="n tnum">{barOpen}</span>}
+          </button>
         </div>
         <div className="grow" />
-        <Btn variant={printing.length ? 'ok' : 'outline'} size="md" icon="print" className="cash-shift-btn" onClick={() => setBackup(true)}
+        <Btn variant={printing.length ? 'ok' : 'outline'} size="md" icon="print" className="cash-shift-btn sec" onClick={() => setBackup(true)}
           title="Imprimer les bons de la cuisine ou du bar si leur écran est en panne">
           <span className="lbl">{printing.length ? 'Bons ' + printing.map(d => (d === 'bar' ? 'bar' : 'cuisine')).join(' + ') : 'Bons de secours'}</span>
         </Btn>
         <Btn variant="outline" size="md" icon="menu_book" className="cash-shift-btn" onClick={() => setSheet({ k: 'tabs' })} title="Ardoises"><span className="lbl">Ardoises</span></Btn>
         {open && (
-          <Btn variant="outline" size="md" icon="swap_vert" className="cash-shift-btn" onClick={() => setSheet({ k: 'moves' })}
+          <Btn variant="outline" size="md" icon="swap_vert" className="cash-shift-btn sec" onClick={() => setSheet({ k: 'moves' })}
             title="Retraits et apports"><span className="lbl">Retrait / apport</span></Btn>
         )}
         <OnlineSwitch short={me.short} />
@@ -191,8 +215,15 @@ export default function Cashier() {
         <Clock now={now} className="cash-clock" />
       </header>
 
-      <div className="cash-body">
+      <div className={cx('cash-barview', view !== 'bar' && 'off')}><Kitchen station="bar" embedded /></div>
+
+      {view === 'till' && <div className="cash-body">
         <aside className="cash-list">
+          <div className="cash-kpis">
+            <span><small>Encaissé (espèces)</small><b className="tnum">{money(cashIn)}</b></span>
+            <span><small>Attendu dans le tiroir</small><b className="tnum">{money(expected)}</b></span>
+            <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
+          </div>
           <OnlineOrders me={me.id} short={me.short} />
           <div className="cash-tabs">
             <Seg block value={tab} onChange={setTab} options={[['pending', 'À encaisser · ' + pend.length], ['paid', 'Encaissées · ' + paid.length]]} />
@@ -255,7 +286,7 @@ export default function Cashier() {
             </Empty>
           </section>
         )}
-      </div>
+      </div>}
 
       {sheet?.k === 'receipt' && (() => {
         const b = bills.find(x => x.id === sheet.id);
@@ -309,7 +340,7 @@ function BillPanel({ b, onBack, onDiscount, onTab, onReprint, onCancel }: { b: B
   const web = b.status === 'pending' ? st.orders[b.id] : undefined;
   const tot = totalOf(b), p = refs.person(b.w), take = b.src.indexOf('A-') === 0 || b.src.indexOf('L-') === 0;
   const pend = b.status === 'pending', canc = b.status === 'cancelled';
-  const meta = [take ? b.zone.replace(/^(À emporter|Livraison) · /, 'Client : ') : b.zone, plural(b.g, 'couvert', 'couverts'), p ? 'Serveur : ' + p.short : 'Comptoir', 'demandée à ' + hm(b.at)].filter(Boolean).join(' · ');
+  const meta = [take ? b.zone.replace(/^(À emporter|Livraison) · /, 'Client : ') : b.zone, covers(b.g), p ? 'Serveur : ' + p.short : 'Comptoir', 'demandée à ' + hm(b.at)].filter(Boolean).join(' · ');
   return (
     <section className="cash-bill">
       <button type="button" className="cash-back" onClick={onBack}><Icon name="arrow_back" />Additions</button>

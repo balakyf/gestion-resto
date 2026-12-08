@@ -6,11 +6,11 @@ let seq = 0;
 const prefix = Math.random().toString(36).slice(2, 6);
 export const newUid = (): string => prefix + Date.now().toString(36).slice(-4) + (++seq);
 
-export function makeLine(it: Item, dest: Dest, qty: number, detail: string, unit: number, note: string, variant?: string): Line {
-  return { uid: newUid(), id: it.id, name: it.name, qty, status: 'draft', detail: detail || '', ...(variant !== undefined ? { variant } : {}), unit: unit || it.price, note: note || '', dest };
+export function makeLine(it: Item, dest: Dest, qty: number, detail: string, unit: number, note: string, variant?: string, take?: boolean): Line {
+  return { uid: newUid(), id: it.id, name: it.name, qty, status: 'draft', detail: detail || '', ...(variant !== undefined ? { variant } : {}), unit: unit || it.price, note: note || '', dest, ...(take ? { take: true } : {}) };
 }
 
-/** a free table: the waiter takes it with the number of guests */
+/** a free table: the waiter takes it (g, the number of guests, is no longer asked: 0) */
 export const openTable = (tid: string, w: string, g: number) => (d: State) => {
   if (d.orders[tid]) return;
   d.orders[tid] = { w, g, at: Date.now(), ready: false, bill: null, lines: [] };
@@ -36,7 +36,6 @@ const withOrder = (tid: string, fn: (o: Order, d: State) => void) => (d: State) 
 /** seen by the waiter: the "Prêt" flag on the floor plan goes away */
 export const markSeen = (tid: string) => withOrder(tid, o => { if (o.ready) o.ready = false; });
 
-export const setGuests = (tid: string, g: number) => withOrder(tid, o => { o.g = g; });
 
 /** adds to a draft line with the same item, options and note, or adds a new line */
 export const addLine = (tid: string, line: Line) => withOrder(tid, o => {
@@ -45,8 +44,8 @@ export const addLine = (tid: string, line: Line) => withOrder(tid, o => {
   if (same) same.qty += line.qty; else o.lines.push({ ...line });
 });
 
-type Like = Pick<Line, 'id' | 'detail' | 'variant' | 'note' | 'unit'> & { qty?: number };
-const sameDraft = (l: Line, x: Like) => l.status === 'draft' && l.id === x.id && l.detail === x.detail && l.variant === x.variant && l.note === x.note && l.unit === x.unit;
+type Like = Pick<Line, 'id' | 'detail' | 'variant' | 'note' | 'unit' | 'take'> & { qty?: number };
+const sameDraft = (l: Line, x: Like) => l.status === 'draft' && l.id === x.id && l.detail === x.detail && l.variant === x.variant && l.note === x.note && l.unit === x.unit && !!l.take === !!x.take;
 /** the draft line `uid`, or, when an add made on another screen at the same time was merged into an identical
  *  draft line that kept its own uid, that line */
 function draftOf(o: Order, uid: string, like?: Like): { l: Line; merged: boolean } | null {
@@ -66,6 +65,13 @@ export const bumpLine = (tid: string, uid: string, delta: number, like?: Like) =
 export const setLineNote = (tid: string, uid: string, note: string) => withOrder(tid, o => {
   const l = o.lines.find(x => x.uid === uid);
   if (l && l.status === 'draft') l.note = note;
+});
+
+/** « à emporter » on a draft line: the kitchen or bar packs it to go */
+export const setLineTake = (tid: string, uid: string, take: boolean) => withOrder(tid, o => {
+  const l = o.lines.find(x => x.uid === uid);
+  if (!l || l.status !== 'draft') return;
+  if (take) l.take = true; else delete l.take;
 });
 
 export const removeLine = (tid: string, uid: string, like?: Like) => withOrder(tid, o => {

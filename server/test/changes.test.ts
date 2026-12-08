@@ -133,6 +133,14 @@ describe('snapshot and changesets', () => {
     expect(w.statusCode).toBe(403);
   });
 
+  it('the till runs the bar: it can mark a drink sold out', async () => {
+    await mkStaff('afi', ['caisse']);
+    const till = await login(app, 'afi');
+    const r = await post(app, till, cs({ 'soldout:pils': { out: true, at: 1, by: 'Afi', station: 'bar', name: 'Pils' } }, { 'soldout:pils': null }));
+    expect(r.statusCode).toBe(200);
+    expect((await post(app, till, cs({}, { 'soldout:pils': 1 }, { del: ['soldout:pils'] }))).statusCode).toBe(200);
+  });
+
   it('alerts are writable by anyone and listed in the inbox', async () => {
     const r = await post(app, kitchen, cs({ 'alert:u1': { id: 'u1', kind: 'unavail', table: 'E1', status: 'new' } }, { 'alert:u1': null }));
     expect(r.statusCode).toBe(200);

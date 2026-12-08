@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { hm, money, plural } from '../../lib/format';
+import { isOut, outLabel } from '../../lib/soldout';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Line, Order, Paid, State } from '../../lib/types';
@@ -60,7 +61,15 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
     const g = shift.gap || 0;
     alerts.push({ icon: 'lock', text: 'Caisse clôturée à ' + hm(shift.closedAt || 0) + ' par ' + (shift.closedBy || ''), meta: 'Attendu ' + money(shift.expected || 0) + ' · compté ' + money(shift.counted || 0) + ' · écart ' + (g > 0 ? '+' : g < 0 ? '−' : '') + money(Math.abs(g)), tone: g ? 'red' : 'gray' });
   } else alerts.push({ icon: 'point_of_sale', text: 'Caisse ouverte à ' + hm(shift.openedAt || 0) + ' par ' + (shift.openedBy || ''), meta: 'Fond de caisse ' + money(shift.float), tone: 'gray' });
-  for (const [id, x] of Object.entries(st.menu || {})) if (x && x.out) alerts.push({ icon: 'block', text: (x.name || refs.byId[id]?.name || id) + ' épuisé', meta: (x.at ? hm(x.at) + ' · ' : '') + (x.by ? 'signalé par ' + x.by : '') + ' · la cuisine ou le bar le remet en vente', tone: 'red' });
+  const seen = new Set<string>();
+  for (const [id, x] of Object.entries(st.menu || {})) {
+    const name = x?.name || refs.byId[id]?.name || id;
+    if (!isOut(x) || seen.has(name)) continue;
+    seen.add(name);
+    alerts.push(x.until
+      ? { icon: 'schedule', text: name + ' pas encore prêt', meta: outLabel(x) + (x.by ? ' · signalé par ' + x.by : '') + ' · revient en vente tout seul', tone: 'amber' }
+      : { icon: 'block', text: name + ' épuisé', meta: (x.at ? hm(x.at) + ' · ' : '') + (x.by ? 'signalé par ' + x.by : '') + ' · la cuisine ou le bar le remet en vente', tone: 'red' });
+  }
   for (const [k, o] of Object.entries(st.orders || {})) if (o.bill && o.bill.outdated) alerts.push({ icon: 'receipt_long', text: 'Addition modifiée · ' + orderTitle(k, o), meta: 'À réimprimer avant l’encaissement', tone: 'amber', tid: k });
   for (const b of canc) alerts.push({ icon: 'receipt_long', text: 'Ticket n° ' + b.ticket + ' annulé · ' + money(b.total || 0), meta: (b.cancelReason || '') + (b.cancelledBy ? ' · ' + b.cancelledBy : ''), tone: 'amber' });
 

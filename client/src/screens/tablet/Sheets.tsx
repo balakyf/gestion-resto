@@ -3,35 +3,13 @@ import { useState } from 'react';
 import { getStore } from '../../lib/store';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
-import { ago, fmt, hm, money, plural } from '../../lib/format';
+import { ago, covers, fmt, hm, money, plural } from '../../lib/format';
 import { billTotal, billedLines, hasVariant, unitFor } from '../../lib/money';
-import { NOTES, orderTitle } from '../../lib/refs';
+import { orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
+import { choiceOut, lineOut, outLabel } from '../../lib/soldout';
 import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
-import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, openTable, removeLine, requestCancel, setGuests, setLineNote, setResaStatus } from './actions';
-
-export function GuestsSheet({ tid, mode, me, onClose, onPicked, resaId }: { tid: string; mode: 'new' | 'edit'; me: string; onClose: () => void; onPicked: () => void; resaId?: string }) {
-  const st = useAppState(), refs = useRefs(), store = getStore();
-  const o = st.orders[tid], t = refs.tables.find(x => x.id === tid);
-  const resa = resaId ? st.resa?.[resaId] : undefined;
-  const cur = mode === 'edit' && o ? o.g : resa ? resa.n : 0;
-  const pick = (n: number) => {
-    if (mode === 'edit') store.update(setGuests(tid, n));
-    else {
-      if (st.orders[tid]) { toast('Table ' + tid + ' vient d’être prise sur une autre tablette', true); onClose(); return; }
-      store.update(openTable(tid, me, n));
-      if (resa) store.update(setResaStatus(resa.id, 'seated'));
-    }
-    onPicked();
-  };
-  return (
-    <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} sub={mode === 'edit' ? 'Modifier le nombre de couverts' : resa ? 'Réservation ' + resa.name + ' · ' + resa.n + ' attendus' : (t ? t.seats + ' places · ' : '') + 'combien de personnes ?'} onClose={onClose} width="narrow">
-      <div className="guest-grid">
-        {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <Chip key={n} on={n === cur} onClick={() => pick(n)}>{String(n)}</Chip>)}
-      </div>
-    </Sheet>
-  );
-}
+import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, removeLine, requestCancel, setLineNote, setLineTake } from './actions';
 
 export function InfoSheet({ tid, onClose }: { tid: string; onClose: () => void }) {
   const st = useAppState(), refs = useRefs(), now = useNow();
@@ -42,7 +20,7 @@ export function InfoSheet({ tid, onClose }: { tid: string; onClose: () => void }
     <Sheet title={'Table ' + tid + ' · ' + refs.zoneOfTable(tid)} onClose={onClose} width="narrow" foot={<Btn variant="soft" size="lg" onClick={onClose}>Fermer</Btn>}>
       <div className="info-waiter">
         <Avatar ini={w?.ini || '?'} />
-        <div className="grow"><b>{w?.name || 'Sans serveur'}</b><small className="muted">{plural(o.g, 'couvert', 'couverts')} · ouverte à {hm(o.at)} · {ago(o.at, now)}</small></div>
+        <div className="grow"><b>{w?.name || 'Sans serveur'}</b><small className="muted">{[covers(o.g), 'ouverte à ' + hm(o.at), ago(o.at, now)].filter(Boolean).join(' · ')}</small></div>
         <b className="tnum">{money(billTotal(o))}</b>
       </div>
       {o.bill && <span className="pill bill" style={{ alignSelf: 'flex-start' }}><Icon name="receipt_long" size={16} />Addition demandée</span>}
@@ -94,22 +72,28 @@ export function UnavailSheet({ id, me, onClose, onOpen }: { id: string; me: stri
   );
 }
 
-export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose: () => void; onAdd: (qty: number, detail: string, unit: number, note: string, variant?: string) => void }) {
-  const refs = useRefs();
+/** `canTake`: a dish at a table, which the waiter may mark « à emporter » */
+export function OptionsSheet({ item: it, canTake, onClose, onAdd }: { item: Item; canTake?: boolean; onClose: () => void; onAdd: (qty: number, detail: string, unit: number, note: string, variant: string | undefined, take: boolean) => void }) {
+  const refs = useRefs(), st = useAppState(), now = useNow(15000);
   const dest = refs.destOf(it.cat);
-  const [sel, setSel] = useState<Record<number, number[]>>({});
-  const [notes, setNotes] = useState<string[]>([]);
+  // a supplement the kitchen took off sale cannot be picked; one picked before it went off is dropped
+  const offC = (gi: number, ci: number) => (it.groups[gi].variant ? null : choiceOut(st.menu, it.groups[gi].choices[ci][0], now));
+  const [sel0, setSel] = useState<Record<number, number[]>>({});
   const [text, setText] = useState('');
   const [qty, setQty] = useState(1);
+  const [take, setTake] = useState(false);
+  const sel: Record<number, number[]> = {};
+  for (const k of Object.keys(sel0)) sel[+k] = sel0[+k].filter(ci => !offC(+k, ci));
   const pick = (gi: number, ci: number) => {
     const g = it.groups[gi], cur = sel[gi] || [];
+    if (offC(gi, ci)) return;
     setSel({ ...sel, [gi]: g.multi ? (cur.includes(ci) ? cur.filter(x => x !== ci) : cur.concat(ci)) : (cur.includes(ci) && !g.req ? [] : [ci]) });
   };
   const missing = it.groups.filter((g, gi) => g.req && !(sel[gi] || []).length).map(g => g.label.toLowerCase());
   const r = unitFor(it, sel);
   const add = () => {
     if (missing.length) return;
-    onAdd(qty, r.detail, r.unit, notes.concat(text.trim() ? [text.trim()] : []).join(', '), r.variant);
+    onAdd(qty, r.detail, r.unit, text.trim(), r.variant, canTake ? take : false);
   };
   return (
     <Sheet title={it.name} sub={<span className="opt-sub"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span><span className={cx('pill', dest === 'cuisine' ? 'cui' : 'bar')}><Icon name={dest === 'cuisine' ? 'skillet' : 'local_bar'} size={16} />{dest === 'cuisine' ? 'Part en cuisine' : 'Part au bar'}</span></span>}
@@ -118,43 +102,61 @@ export function OptionsSheet({ item: it, onClose, onAdd }: { item: Item; onClose
         <Stepper value={qty} onMinus={() => setQty(Math.max(1, qty - 1))} onPlus={() => setQty(qty + 1)} label="Quantité" />
         <Btn variant={missing.length ? 'soft' : 'primary'} size="xl" onClick={add} disabled={missing.length > 0}>{missing.length ? 'Choisir : ' + missing.join(', ') : 'Ajouter · ' + money(r.unit * qty)}</Btn>
       </>}>
+      {canTake && <TakeChoice take={take} dest={dest} onChange={setTake} />}
       {it.groups.map((g, gi) => {
         const picked = sel[gi] || [];
         return (
           <div key={gi} className="opt-group">
             <div className="opt-head"><b>{g.label}</b><span className={cx(g.req && !picked.length ? 'req' : 'faint')}>{g.multi ? 'Plusieurs choix possibles' : g.req ? 'Obligatoire' : 'Facultatif'}</span></div>
             <div className="chips">
-              {g.choices.map((c, ci) => <Chip key={ci} on={picked.includes(ci)} onClick={() => pick(gi, ci)} sub={g.variant ? money(c[1]) : c[1] ? '+' + fmt(c[1]) : ''}>{c[0]}</Chip>)}
+              {g.choices.map((c, ci) => {
+                const off = offC(gi, ci);
+                return <Chip key={ci} on={picked.includes(ci)} disabled={!!off} className={cx(off && 'chip-off')} onClick={() => pick(gi, ci)} sub={off ? outLabel(off) : g.variant ? money(c[1]) : c[1] ? '+' + fmt(c[1]) : ''}>{c[0]}</Chip>;
+              })}
             </div>
           </div>
         );
       })}
       <div className="opt-group">
         <div className="opt-head"><b>Note</b><span className="faint">Facultatif</span></div>
-        <div className="chips">{NOTES[dest].map(n => <Chip key={n} size="sm" on={notes.includes(n)} onClick={() => setNotes(notes.includes(n) ? notes.filter(x => x !== n) : notes.concat(n))}>{n}</Chip>)}</div>
         <TextInput size="sm" value={text} onChange={e => setText(e.target.value)} placeholder="Autre précision pour la cuisine ou le bar" />
       </div>
     </Sheet>
   );
 }
 
+/** sur place or « à emporter »: the kitchen or bar packs a dish to go for a guest at the table */
+function TakeChoice({ take, dest, onChange }: { take: boolean; dest: 'cuisine' | 'bar'; onChange: (take: boolean) => void }) {
+  return (
+    <div className="opt-group" role="group" aria-label="Service">
+      <div className="opt-head"><b>Service</b><span className="faint">{take ? (dest === 'bar' ? 'Le bar l’emballe' : 'La cuisine l’emballe') : 'Servi à table'}</span></div>
+      <div className="chips">
+        <Chip on={!take} onClick={() => onChange(false)}>Sur place</Chip>
+        <Chip on={take} onClick={() => onChange(true)}><Icon name="takeout_dining" size={19} />À emporter</Chip>
+      </div>
+    </div>
+  );
+}
+
 export function LineSheet({ tid, uid, onClose }: { tid: string; uid: string; onClose: () => void }) {
   const st = useAppState(), store = getStore();
-  const l = st.orders[tid]?.lines.find(x => x.uid === uid);
+  const o = st.orders[tid], l = o?.lines.find(x => x.uid === uid);
   const [text, setText] = useState(l?.note || '');
+  const [take, setTake] = useState(!!l?.take);
   if (!l || l.status !== 'draft') return null;
-  const parts = text.split(',').map(x => x.trim()).filter(Boolean);
-  const toggle = (n: string) => { const i = parts.indexOf(n); const p = parts.slice(); if (i >= 0) p.splice(i, 1); else p.push(n); setText(p.join(', ')); };
+  // a takeaway or delivery order is all to go already
+  const canTake = !o.kind;
+  const save = () => { store.update(setLineNote(tid, uid, text.trim())); if (canTake && take !== !!l.take) store.update(setLineTake(tid, uid, take)); onClose(); };
   return (
     <Sheet title={l.name} sub={l.detail || undefined} onClose={onClose}
-      foot={<><Btn variant="danger-outline" size="lg" icon="delete" onClick={() => { store.update(removeLine(tid, uid, l)); onClose(); }}>Retirer</Btn><Btn variant="primary" size="lg" onClick={() => { store.update(setLineNote(tid, uid, text.trim())); onClose(); }}>Enregistrer</Btn></>}>
+      foot={<><Btn variant="danger-outline" size="lg" icon="delete" onClick={() => { store.update(removeLine(tid, uid, l)); onClose(); }}>Retirer</Btn><Btn variant="primary" size="lg" onClick={save}>Enregistrer</Btn></>}>
       <div className="kv"><span className="muted">Quantité</span>
         <Stepper value={l.qty} min={0} onMinus={() => store.update(bumpLine(tid, uid, -1, l))} onPlus={() => store.update(bumpLine(tid, uid, 1, l))} label="Quantité" />
       </div>
       <Field label="Note">
-        <div className="chips">{NOTES[l.dest].map(n => <Chip key={n} size="sm" on={parts.includes(n)} onClick={() => toggle(n)}>{n}</Chip>)}</div>
         <TextInput size="sm" value={text} onChange={e => setText(e.target.value)} placeholder="Précision pour la cuisine ou le bar" />
       </Field>
+      {canTake && <TakeChoice take={take} dest={l.dest} onChange={setTake} />}
     </Sheet>
   );
 }
@@ -189,7 +191,7 @@ export function BillSheet({ tid, onClose, onPrinted, onShow }: { tid: string; on
   const print = () => { if (nD) return; store.update(askBill(tid, 'print')); toast('Addition · ' + title + ' imprimée à la caisse'); onPrinted(); };
   return (
     <Sheet title={'Addition · ' + title} onClose={onClose}>
-      <div className="bill-sum"><span className="muted">{plural(n, 'article', 'articles')} · {plural(o.g, 'couvert', 'couverts')}</span><span className="bill-total tnum">{money(billTotal(o))}</span></div>
+      <div className="bill-sum"><span className="muted">{[plural(n, 'article', 'articles'), covers(o.g)].filter(Boolean).join(' · ')}</span><span className="bill-total tnum">{money(billTotal(o))}</span></div>
       {nD > 0 && <div className="note-box bad"><Icon name="error" size={19} />{nD > 1 ? nD + ' articles ne sont pas encore envoyés.' : '1 article n’est pas encore envoyé.'} Envoyez-les ou retirez-les avant de demander l’addition.</div>}
       {!nD && pend > 0 && <div className="note-box warn"><Icon name="schedule" size={19} />{pend > 1 ? pend + ' articles sont' : '1 article est'} encore en préparation. Ils figurent déjà sur l’addition.</div>}
       <div className={cx('bill-choices', nD > 0 && 'blocked')}>
@@ -211,7 +213,7 @@ export function QrSheet({ id, me, onClose, onSent }: { id: string; me: string; o
   const x = (st.inbox || []).find(y => y.id === id);
   const [skip, setSkip] = useState<Record<number, boolean>>(() => {
     const k: Record<number, boolean> = {};
-    (x?.lines || []).forEach((l, i) => { if (st.menu[l.id]?.out) k[i] = true; });
+    (x?.lines || []).forEach((l, i) => { if (lineOut(st.menu, l)) k[i] = true; });
     return k;
   });
   const [g, setG] = useState(2);
@@ -236,7 +238,7 @@ export function QrSheet({ id, me, onClose, onSent }: { id: string; me: string; o
       </>}>
       <div className="qr-lines">
         {x.lines.map((l, i) => {
-          const off = !!skip[i], out = !!st.menu[l.id]?.out;
+          const off = !!skip[i], out = lineOut(st.menu, l, now);
           return (
             <button key={i} type="button" className={cx('qr-line', off && 'off')} onClick={() => setSkip(s => ({ ...s, [i]: !off }))} aria-pressed={!off}>
               <span className={cx('qr-check', !off && 'on')}>{!off && <Icon name="check" size={18} />}</span>
@@ -244,7 +246,7 @@ export function QrSheet({ id, me, onClose, onSent }: { id: string; me: string; o
               <span className="grow">
                 <b>{l.qty} × {l.name}</b>
                 {(l.detail || l.note) && <small className="muted">{[l.detail, l.note && '« ' + l.note + ' »'].filter(Boolean).join(' · ')}</small>}
-                {(out || off) && <small className="qr-warn">{out ? 'Épuisé · prévenez le client' : 'Retiré · ne partira pas'}</small>}
+                {(out || off) && <small className="qr-warn">{out ? (out.name || l.name) + (out.until ? ' pas encore prêt (' + outLabel(out).toLowerCase() + ')' : ' épuisé') + ' · prévenez le client' : 'Retiré · ne partira pas'}</small>}
               </span>
               <span className="tnum">{off ? '—' : fmt(l.qty * (l.unit || 0)) + ' F'}</span>
             </button>
