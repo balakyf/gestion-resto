@@ -88,7 +88,24 @@ export const sendDrafts = (tid: string, uids: string[], title: string) => (d: St
   return { kind: 'send', tid, text: 'Commande envoyée · ' + title };
 };
 
-export const markServed = (tid: string) => withOrder(tid, o => {
+/** a phone order taken by the kitchen or bar: sent like a waiter's round, and marked for the till at once,
+ *  so it waits in « À encaisser » (like an online order) without a waiter */
+export const sendToTill = (tid: string, uids: string[], title: string) => (d: State) => {
+  const was = d.orders[tid]?.bill;
+  const ev = sendDrafts(tid, uids, title)(d);
+  const o = d.orders[tid];
+  // the till adds up the order when it is paid: a later round does not make its counter mark out of date
+  if (ev && o && (!was || was.mode === 'counter')) o.bill = was || { mode: 'counter', at: Date.now() };
+  return ev;
+};
+
+/** a phone order left before anything was sent: it disappears (only its creator's, and only while nothing left) */
+export const dropUnsent = (tid: string, w: string) => (d: State) => {
+  const o = d.orders[tid];
+  if (o && o.w === w && o.lines.every(l => l.status === 'draft')) delete d.orders[tid];
+};
+
+export const markServed =(tid: string) => withOrder(tid, o => {
   for (const l of o.lines) if (l.status === 'ready') l.status = 'served';
   o.ready = false;
 });

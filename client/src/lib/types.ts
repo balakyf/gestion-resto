@@ -97,7 +97,7 @@ export interface Floor { zones: Zone[]; tables: TableDef[] }
 
 /** online ordering hours: 'HH:MM', and the days open (0 = Sunday). A closing time before the opening time closes after midnight. */
 export interface Hours { from: string; to: string; days: number[] }
-export interface Settings { name?: string; address?: string; phone?: string; nif?: string; rccm?: string; footer?: string; online?: Hours }
+export interface Settings { name?: string; address?: string; phone?: string; website?: string; nif?: string; rccm?: string; footer?: string; online?: Hours }
 /** the till's switch that pauses online orders */
 export interface OnlineSwitch { paused: boolean; by: string; at: number }
 

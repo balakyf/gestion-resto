@@ -14,8 +14,12 @@ export function ItemPicker({ out, onPick, className }: { out?: (id: string) => b
   const [q, setQ] = useState('');
   const [it, setIt] = useState<Item | null>(null);
   const [sel, setSel] = useState<Record<number, number[]>>({});
+  // one chip per menu category that has items on sale (kitchen first, then the bar), so drinks are one tap away
+  const cats = refs.cats.filter(c => refs.items.some(i => i.cat === c.id)).sort((a, b) => (a.dest === b.dest ? 0 : a.dest === 'bar' ? 1 : -1));
+  const [cat, setCat] = useState(() => cats[0]?.id || '');
   const nq = normalize(q.trim());
-  const res = nq ? refs.items.filter(i => normalize(i.name).includes(nq)).slice(0, 12) : refs.items.slice(0, 12);
+  // a search looks through the whole menu; otherwise the chosen category is shown in full
+  const res = nq ? refs.items.filter(i => normalize(i.name).includes(nq)).slice(0, 24) : refs.items.filter(i => i.cat === (cats.some(c => c.id === cat) ? cat : cats[0]?.id));
   const isOut = (id: string) => !!out?.(id);
   const dest = (i: Item) => refs.destOf(i.cat);
 
@@ -44,6 +48,15 @@ export function ItemPicker({ out, onPick, className }: { out?: (id: string) => b
   return (
     <div className={cx('ord-panel', className)}>
       <TextInput size="sm" value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un plat ou une boisson" autoFocus />
+      {!nq && cats.length > 1 && (
+        <div className="chips">
+          {cats.map(c => (
+            <Chip key={c.id} size="sm" on={c.id === (cats.some(x => x.id === cat) ? cat : cats[0].id)} onClick={() => setCat(c.id)}>
+              <i className={cx('dot', c.dest === 'bar' ? 'bar' : 'cui')} />{c.name}
+            </Chip>
+          ))}
+        </div>
+      )}
       <div className="ord-results">
         {res.map(i => (
           <button key={i.id} type="button" className={cx('ord-res', isOut(i.id) && 'out')} disabled={isOut(i.id)}

@@ -211,3 +211,7 @@
 .kds-so-item.out { border-color: var(--bad-line); background: var(--bad-bg); color: #8E2A24; }
 .kds-so-item.out .kds-so-state { background: var(--surface); color: var(--bad-ink); }
 @media (max-width: 900px) { .kds-low { flex-wrap: wrap; } .kds-so-search { width: 140px; } }
+
+/* phone order: the waiter's order screen over the board (sheets still open above it) */
+.kds-phone { position: fixed; inset: 0; z-index: 300; }
+.kds-phone-pick { padding: 0; border-bottom: 0; }

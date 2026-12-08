@@ -236,6 +236,7 @@
 .ord-res { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; text-align: left; font-size: 14px; min-width: 0; }
 .ord-res:hover:not(:disabled) { border-color: var(--ink); }
 .ord-res.out { opacity: .5; cursor: default; }
+.ord-panel .chip .dot { margin-right: 6px; }
 .ord-lines { display: flex; flex-direction: column; }
 .ord-line { border-bottom: 1px solid var(--line-3); }
 .ord-line:last-child { border-bottom: 0; }

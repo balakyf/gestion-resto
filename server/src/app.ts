@@ -17,6 +17,7 @@ import { supplierRoutes } from './suppliers.js';
 import { customerRoutes } from './customers.js';
 import { tabRoutes } from './tabs.js';
 import { lateSaleRoutes } from './lateSales.js';
+import { pushRoutes } from './push.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   // trust only proxies on this machine or the Docker network (Apache): the client address is the one Apache adds,
@@ -46,6 +47,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   customerRoutes(app);
   tabRoutes(app);
   lateSaleRoutes(app);
+  pushRoutes(app);
   await liveRoutes(app);
   await webRoutes(app);
   app.get('/api/health', async () => ({ ok: true }));

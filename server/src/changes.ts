@@ -61,7 +61,7 @@ export async function applyChangeset(user: User, raw: unknown, ip?: string): Pro
       values[k] = replaced === undefined ? after : replaced;
     }
 
-    const out: Applied = { set: {}, del: [] };
+    const out: Applied = { set: {}, del: [], prev: Object.fromEntries(keys.map(k => [k, current[k]?.value ?? null])) };
     const revs: Record<string, number> = {};
     for (const k of keys) {
       const rule = ruleFor(k)!, v = values[k];
