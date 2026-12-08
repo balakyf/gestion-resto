@@ -143,6 +143,8 @@ export interface Paid {
   cashier?: string;
   cancelReason?: string;
   cancelledBy?: string;
+  /** typed in afterwards by the manager (server/src/lateSales.ts) */
+  late?: { by: string; at: number; note?: string };
   cancelledAt?: number;
 }
 
