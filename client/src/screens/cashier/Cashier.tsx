@@ -64,7 +64,7 @@ export default function Cashier() {
   const settings = st.settings || {};
   const person = refs.person;
 
-  const select = (id: string | null) => { setSel(id); setRecv(''); setDoc('ticket'); setInvName(''); setInvNif(''); setMethod('cash'); setRef(''); setClient(null); };
+  const select = (id: string | null) => { setSel(id); setRecv(''); setDoc('ticket'); setInvName(''); setInvNif(''); setMethod('cash'); setRef(''); setOp(MOMO_OPS[0]); setClient(null); };
 
   const receiptOf = useCallback((b: Bill) => receipt({ ...b, total: totalOf(b) }, settings, person(b.w)?.short || '', me.short), [settings, person, me.short]);
   const printBill = (id: string, copy = false) => {

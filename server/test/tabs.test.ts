@@ -177,9 +177,9 @@ describe('mobile money, card and ardoises', () => {
     expect((await state(app, cashier)).data.log.some((l: any) => /Règlement/.test(l.text))).toBe(true);
   });
 
-  it('closing the payroll waits for a settlement in progress on a staff tab', async () => {
+  it('closing the payroll waits for a charge or settlement in progress on a staff tab, even a first one', async () => {
     await pool.query(`UPDATE staff SET record = record || '{"base": 26000}'::jsonb WHERE id = 'kossi'`);
-    await pay({ method: 'tab', onTab: { id: 'staff:kossi' } });
+    // kossi has no tab entry yet: the lock held below is what a first charge takes
     const hold = await pool.connect();
     try {
       await hold.query('BEGIN');
