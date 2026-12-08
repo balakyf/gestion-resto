@@ -116,11 +116,13 @@ describe('snapshot and changesets', () => {
     expect((await post(app, kitchen, cs({ 'order:A-001': take }, { 'order:A-001': null }))).statusCode).toBe(200);
     // a draft-only order of a waiter stays the waiter's
     await post(app, waiter, cs({ 'order:E1': order([line({ status: 'draft' })]) }, { 'order:E1': null }));
-    expect((await post(app, kitchen, cs({}, { 'order:E1': 1 }, { del: ['order:E1'] }))).statusCode).toBe(403);
+    const e1 = (await state(app, waiter)).revs['order:E1'];
+    expect((await post(app, kitchen, cs({}, { 'order:E1': e1 }, { del: ['order:E1'] }))).statusCode).toBe(403);
     expect((await post(app, kitchen, cs({}, { 'order:A-001': 1 }, { del: ['order:A-001'] }))).statusCode).toBe(200);
     const deliv = order([line({ status: 'sent' })], { w: 'ama', kind: 'deliv', fee: 1000, cust: { name: 'Koffi', tel: '90', addr: 'Bè' }, bill: { mode: 'counter', at: Date.now() } });
     expect((await post(app, kitchen, cs({ 'order:L-001': deliv }, { 'order:L-001': null }))).statusCode).toBe(200);
-    expect((await post(app, kitchen, cs({}, { 'order:L-001': 1 }, { del: ['order:L-001'] }))).statusCode).toBe(403);
+    const l1 = (await state(app, kitchen)).revs['order:L-001'];
+    expect((await post(app, kitchen, cs({}, { 'order:L-001': l1 }, { del: ['order:L-001'] }))).statusCode).toBe(403);
   });
 
   it('the kitchen can mark an item sold out; the waiter cannot', async () => {
