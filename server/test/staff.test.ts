@@ -30,6 +30,21 @@ describe('staff accounts', () => {
     expect(raw).not.toMatch(/"pin"/);
   });
 
+  it('every account gets its own 3-digit receipt code, made by the server and kept on edits', async () => {
+    const r = await post(app, manager, cs({ 'staff:mnew': rec({ code: '000' }) }, { 'staff:mnew': null }));
+    const code = r.json().assigned['staff:mnew'].code;
+    expect(code).toMatch(/^[1-9]\d{2}$/);
+    const s = await state(app, manager);
+    const codes = s.data.staff.map((x: any) => x.code);
+    expect(codes).toContain(code);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(codes.every((c: string) => /^[1-9]\d{2}$/.test(c))).toBe(true);
+    const { pw, pin, ...keep } = rec();
+    const edit = await post(app, manager, cs({ 'staff:mnew': { ...keep, role: 'Caissière', code: '111' } }, { 'staff:mnew': r.json().revs['staff:mnew'] }));
+    expect(edit.statusCode).toBe(200);
+    expect((await state(app, manager)).data.staff.find((x: any) => x.id === 'mnew').code).toBe(code);
+  });
+
   it('[RF 4] a waiter cannot create or change accounts', async () => {
     const r = await post(app, waiter, cs({ 'staff:mnew': rec() }, { 'staff:mnew': null }));
     expect(r.statusCode).toBe(403);

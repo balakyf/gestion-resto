@@ -30,7 +30,7 @@ export async function buildSnapshot(user: User) {
   const sid = shift.rows[0]?.id ?? null;
   if (sid) {
     data.shift = shiftValue(shift.rows[0]); revs.shift = shiftRev(shift.rows[0]);
-    const pay = await pool.query('SELECT id, record, status, rev FROM payments WHERE shift_id = $1 ORDER BY ticket_no', [sid]);
+    const pay = await pool.query('SELECT id, record, status, rev FROM payments WHERE shift_id = $1 ORDER BY paid_at, id', [sid]);
     for (const row of pay.rows) { data.paid.push({ ...row.record, status: row.status }); revs['paid:' + row.id] = row.rev; }
     for (const row of await movesOf(pool, sid)) { data.moves.push(moveValue(row)); revs['move:' + row.id] = row.rev; }
   }

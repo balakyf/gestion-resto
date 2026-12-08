@@ -5,6 +5,7 @@ import type { Client } from '../db.js';
 import { deductLines, stockChanged } from '../stock.js';
 import { orderRef } from './order.js';
 import { tillSums } from '../cash.js';
+import { newTicketNo } from '../codes.js';
 
 type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; variant?: unknown; unit: number; status?: string };
 
@@ -98,8 +99,8 @@ export const paidRule: Rule = {
       await ctx.c.query(`UPDATE payments SET status = 'cancelled', record = $2, rev = rev + 1 WHERE id = $1`, [id, v]);
       return { value: v, rev: before.rev + 1 };
     }
-    const t = await ctx.c.query(`SELECT nextval('ticket_seq')::int AS n, (extract(epoch from now())*1000)::bigint AS now`);
-    const value = { ...v, ticket: t.rows[0].n, paidAt: Number(t.rows[0].now) };
+    const t = await ctx.c.query(`SELECT (extract(epoch from now())*1000)::bigint AS now`);
+    const value = { ...v, ticket: await newTicketNo(ctx.c), paidAt: Number(t.rows[0].now) };
     await ctx.c.query('INSERT INTO payments(id, ticket_no, shift_id, total, cash, status, record, cashier) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [id, value.ticket, v.shiftId, v.total, v.total, 'paid', value, v.cashier]);
     // whatever the kitchen or the bar did not mark ready leaves their stock now, as sold

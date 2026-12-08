@@ -2,6 +2,7 @@ import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { pool, type Client } from './db.js';
+import { newStaffCode } from './codes.js';
 import { isLocked, recordFailure, recordSuccess, TOO_MANY } from './throttle.js';
 
 export const MIN_PASSWORD = 8;
@@ -51,7 +52,7 @@ export function toUser(rec: StaffRecord): User {
 
 export async function createStaff(rec: Partial<StaffRecord> & { id: string; user: string; name: string }, password: string, pin?: string, c: Client | typeof pool = pool): Promise<StaffRecord> {
   const status = String(rec.status || 'active');
-  const pub = publicRecord({ role: '', access: [], perms: [], ...rec }, status);
+  const pub = publicRecord({ role: '', access: [], perms: [], ...rec, code: rec.code || await newStaffCode(c) }, status);
   await c.query('INSERT INTO staff(id, username, password_hash, pin_hash, record, status) VALUES ($1,$2,$3,$4,$5,$6)',
     [rec.id, rec.user.trim().toLowerCase(), await hashSecret(password), pin ? await hashSecret(pin) : null, pub, status]);
   return pub;

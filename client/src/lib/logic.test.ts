@@ -124,10 +124,12 @@ describe('cashier', () => {
     const bills = allBills(s, () => 'Esplanade');
     expect(bills.map(b => [b.id, b.status, totalOf(b)])).toEqual([['E1', 'pending', 2500], ['b', 'paid', 700]]);
   });
-  it('prints the restaurant, the ticket number, the cash and no VAT', () => {
-    const r = receipt({ src: 'E1', w: null, lines: [{ name: 'Pils', qty: 2, detail: '', unit: 1000 }], discount: null, total: 2000, recv: 5000, change: 3000, ticket: 7, doc: 'invoice', invName: 'Société L', status: 'paid' },
-      { name: 'Au Village', nif: 'NIF-1', website: ' restaurant-auvillage.com ' }, 'Kossi A.', 'Akossiwa M.');
-    expect(r).toMatchObject({ name: 'AU VILLAGE', site: 'restaurant-auvillage.com', doc: 'TICKET DE CAISSE', no: 'N° 000007', ids: 'NIF : NIF-1', table: 'Table E1', recv: fmt(5000), change: fmt(3000) });
+  it('prints the restaurant, the ticket number, the waiter code, the cash and no VAT', () => {
+    const r = receipt({ src: 'E1', w: 'k', lines: [{ name: 'Pils', qty: 2, detail: '', unit: 1000 }], discount: null, total: 2000, recv: 5000, change: 3000, ticket: 482913, doc: 'invoice', invName: 'Société L', cashier: 'Akossiwa M.', status: 'paid' },
+      { name: 'Au Village', nif: 'NIF-1', website: ' restaurant-auvillage.com ' }, '427');
+    expect(r).toMatchObject({ name: 'AU VILLAGE', site: 'restaurant-auvillage.com', doc: 'TICKET DE CAISSE', no: 'N° 482913', ids: 'NIF : NIF-1', table: 'Table E1', who: 'Serveur : 427', recv: fmt(5000), change: fmt(3000) });
+    expect(JSON.stringify(r)).not.toContain('Akossiwa');
+    expect(receipt({ src: 'A-001', w: null, lines: [], discount: null, total: 0, status: 'paid' }, {}, '').who).toBe('');
     expect(r).not.toHaveProperty('vat');
     expect(r.lines).toEqual([{ text: '2 Pils', total: fmt(2000) }]);
   });

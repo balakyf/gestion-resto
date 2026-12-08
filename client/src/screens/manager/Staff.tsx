@@ -26,7 +26,7 @@ export function Staff() {
           const acc = (p.access || []).filter(a => SHOWN_ACCESS.includes(a)), susp = p.status === 'suspended';
           return (
             <button key={p.id} type="button" className={cx('staff-row', susp && 'susp')} onClick={() => setOpen({ id: p.id })}>
-              <span className="staff-name"><Avatar ini={p.ini} size="sm" /><span className="grow"><b className="ellipsis">{p.name}</b><span className="faint small">{p.user}</span></span></span>
+              <span className="staff-name"><Avatar ini={p.ini} size="sm" /><span className="grow"><b className="ellipsis">{p.name}</b><span className="faint small">{p.user}{p.code ? ' · code ' + p.code : ''}</span></span></span>
               <span className="staff-role">{p.role}<span className="faint small">{p.since ? 'depuis ' + dateFr(new Date(p.since), { month: 'short', year: 'numeric' }) : ''}</span></span>
               <span className="staff-acc">{acc.length === SHOWN_ACCESS.length ? <span className="pill gray">Tous les écrans</span> : acc.length ? acc.map(a => <span key={a} className="pill gray">{ACCESS[a]}</span>) : <span className="faint small">Aucun écran</span>}</span>
               <span className="staff-tel tnum muted">{p.tel || '—'}</span>

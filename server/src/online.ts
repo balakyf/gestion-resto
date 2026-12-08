@@ -141,7 +141,7 @@ export async function onlineStatus(q: { id?: unknown }) {
   const p = (await pool.query(
     `SELECT record, status FROM payments WHERE (record->>'paidAt')::bigint > $2
        AND EXISTS (SELECT 1 FROM jsonb_array_elements(record->'lines') l WHERE left(l->>'uid', length($1)) = $1)
-     ORDER BY ticket_no DESC LIMIT 1`, [id + '-', Date.now() - 24 * 3600000])).rows[0];
+     ORDER BY paid_at DESC LIMIT 1`, [id + '-', Date.now() - 24 * 3600000])).rows[0];
   if (p && p.status === 'paid') return out('delivered', Number(p.record.total) || 0, (p.record.lines || []).map((l: any) => String(l.uid || '')));
   return out('cancelled', null);
 }

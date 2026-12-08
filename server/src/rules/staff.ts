@@ -1,6 +1,7 @@
 import { HttpError, has, type Rule } from './types.js';
 import { forbid } from './basic.js';
 import { hashSecret, publicRecord, MIN_PASSWORD } from '../auth.js';
+import { newStaffCode } from '../codes.js';
 
 export const staffRule: Rule = {
   prefix: 'staff:',
@@ -21,7 +22,10 @@ export const staffRule: Rule = {
     const dupe = await ctx.c.query('SELECT 1 FROM staff WHERE username = $1 AND id <> $2', [username, id]);
     if (dupe.rows[0]) throw new HttpError(400, 'Identifiant déjà utilisé');
     const status = v.status === 'suspended' ? 'suspended' : 'active';
-    const pub = publicRecord({ ...v, id, user: username }, status);
+    // the receipt code is the server's: kept for life, never taken from the screen
+    const code = String(before?.value?.code || '') || await newStaffCode(ctx.c);
+    ctx.assigned[key] = { code };
+    const pub = publicRecord({ ...v, id, user: username, code }, status);
     const pw = v.pw ? await hashSecret(String(v.pw)) : null, pin = v.pin ? await hashSecret(String(v.pin)) : null;
     if (!before) {
       if (!pw) throw new HttpError(400, 'Mot de passe obligatoire');

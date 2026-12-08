@@ -60,3 +60,9 @@
 - The server lets `caisse` mark items sold out (`soldoutRule` in `rules/basic.ts`) and see the bar's stock (`stationLoc` in `stock.ts`).
 - On the bar, the sold-out sheet is one tap: épuisé, tap again to put it back (`SoldOutSheet` in `kitchen/Tools.tsx`). The kitchen keeps « pas encore prêt ».
 - The till's three totals sit at the top of the bills list (`.cash-kpis`), not in the header, so the header never overlaps.
+
+## Receipt: no names, no VAT, random numbers
+- The receipt (`receipt()` and `printReceipt()` in `client/src/lib/print.ts`) shows no VAT and no « Facture TVA » any more. It keeps TOTAL, « Espèces reçues » and « Monnaie rendue ». The sub-total shows only with a discount.
+- A dish and its sides print on one line, without the size: `lineText()` drops the `variant` (« Grand », « Petit ») from `detail`.
+- No staff names on the receipt. It prints « Serveur : 427 », the waiter's `code`. Each staff member has a 3-digit code made by the server (`newStaffCode` in `server/src/codes.ts`, called by `rules/staff.ts` and `createStaff`). The screen never sets it. Migration `010_codes.sql` gave codes to existing staff. The team screen shows it under the username.
+- Ticket numbers are random 6-digit numbers (`newTicketNo`, used by `rules/money.ts` and `lateSales.ts`), unique by the index `payments_ticket_no`. `ticket_seq` is no longer used. Never sort tickets by `ticket_no`: sort by `paid_at`.

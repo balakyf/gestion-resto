@@ -113,6 +113,8 @@ export interface Staff {
   access: string[];
   perms: string[];
   status?: 'active' | 'suspended';
+  /** 3-digit code printed on the receipt instead of the waiter's name; the server makes it (codes.ts) */
+  code?: string;
   tel?: string;
   since?: string;
   base?: number;

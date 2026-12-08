@@ -8,6 +8,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { pool, tx, type Client } from './db.js';
 import { requireUser, type User } from './auth.js';
+import { newTicketNo } from './codes.js';
 import { HttpError, has } from './rules/types.js';
 import { announce } from './applied.js';
 import { deductLines, stockChanged } from './stock.js';
@@ -73,7 +74,7 @@ export async function addLateSale(c: Client, u: User, b: any): Promise<Out> {
   const s = (await c.query('SELECT id, opened_at FROM shifts WHERE closed_at IS NULL ORDER BY id DESC LIMIT 1 FOR UPDATE')).rows[0];
   const shiftId: number | null = s && at >= new Date(s.opened_at).getTime() ? s.id : null;
 
-  const n = (await c.query(`SELECT nextval('ticket_seq')::int AS n`)).rows[0].n;
+  const n = await newTicketNo(c);
   const ticket = {
     id, src: '', zone: 'Saisie après coup', w, g: g || 1, at, mode: 'print', lines, discount: null,
     recv: total, total, change: 0, shiftId, cashier: u.short, status: 'paid', ticket: n, paidAt: at,
