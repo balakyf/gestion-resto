@@ -192,4 +192,21 @@ describe('mobile money, card and ardoises', () => {
       expect((await close).statusCode).toBe(200);
     } finally { await hold.query('ROLLBACK').catch(() => {}); hold.release(); }
   });
+
+  it('a staff member created while the payroll waits is left to the next payroll', async () => {
+    await pool.query(`UPDATE staff SET record = record || '{"base": 26000}'::jsonb WHERE id = 'kossi'`);
+    const hold = await pool.connect();
+    try {
+      await hold.query('BEGIN');
+      await hold.query(`SELECT pg_advisory_xact_lock(hashtext('av:tab:' || 'staff:kossi'))`);
+      const close = app.inject({ method: 'POST', url: '/api/team/pay/close', headers: { cookie: manager }, payload: { month: '2026-10', src: 'banque' } });
+      await new Promise(r => setTimeout(r, 300));
+      await mkStaff('ama', ['tablette']); // its tab was not locked by the payroll
+      await pool.query(`UPDATE staff SET record = record || '{"base": 30000}'::jsonb WHERE id = 'ama'`);
+      await hold.query('COMMIT');
+      const r = await close;
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.json().n).toBe(1);
+    } finally { await hold.query('ROLLBACK').catch(() => {}); hold.release(); }
+  });
 });
