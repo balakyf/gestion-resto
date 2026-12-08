@@ -167,6 +167,10 @@ export default function Cashier() {
 
   // a bill that was paid or cancelled elsewhere: keep the selection on what exists
   useEffect(() => { if (sel && !cur && !(sheet && sheet.k === 'receipt')) setSel(null); }, [sel, cur, sheet]);
+  // a sheet about a bill or a cash move that is gone (paid or cancelled on another screen) closes, so the keyboard works again
+  const sheetGone = !!sheet && ((sheet.k === 'tabs' && !!sheet.forBill && !bills.some(x => x.id === sheet.forBill && x.status === 'pending'))
+    || (sheet.k === 'moveCancel' && !moves.some(x => x.id === sheet.id && x.status === 'ok')));
+  useEffect(() => { if (sheetGone) setSheet(null); }, [sheetGone]);
 
   const groups = useMemo(() => {
     const ws: string[] = [];
