@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getStore, logout } from '../../lib/store';
 import { useAppState, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
+import { ring, wakeAudio } from '../../lib/chime';
+import { clearNotices, syncPush, tabletManifest } from '../../lib/notify';
+import { Icon } from '../../ui/ui';
 import { orderTitle } from '../../lib/refs';
 import type { Alert, Order, State } from '../../lib/types';
 import { TabletLogin } from './Login';
@@ -49,7 +52,26 @@ function TabletApp({ me }: { me: string }) {
   const refs = useRefs();
   const [screen, setScreen] = useState<TabletScreen>({ k: 'plan' });
   const [since] = useState(() => signedInSince(me));
+  // calls, bill requests, QR orders, unavailable items and ready dishes: a banner that rings until the waiter taps it
+  const [urgent, setUrgent] = useState<string[]>([]);
   const store = getStore();
+
+  useEffect(() => {
+    tabletManifest();
+    void syncPush();
+    // phones play sound only after a touch on the page
+    const wake = () => { wakeAudio(); };
+    window.addEventListener('pointerdown', wake);
+    return () => window.removeEventListener('pointerdown', wake);
+  }, []);
+  useEffect(() => {
+    if (!urgent.length) return;
+    ring();
+    let n = 0;
+    const t = setInterval(() => { if (++n > 5) clearInterval(t); else ring(); }, 10000);
+    return () => clearInterval(t);
+  }, [urgent.length]);
+  const seenUrgent = () => { setUrgent([]); void clearNotices(); };
 
   const leave = useCallback((tid: string | null) => { if (tid) store.update(dropIfEmpty(tid, me)); }, [store, me]);
   const go = useCallback((next: TabletScreen) => {
@@ -67,12 +89,12 @@ function TabletApp({ me }: { me: string }) {
     const a = prev.current, b = st;
     prev.current = st;
     if (!a) return;
-    const msgs: string[] = [];
+    const msgs: string[] = [], alarms: string[] = [];
     const seen: Record<string, string> = {};
     for (const x of a.inbox || []) seen[x.id] = x.status;
     const myShort = refs.person(me)?.short;
     for (const x of b.inbox || []) {
-      if (x.status === 'new' && !seen[x.id] && alertForMe(x, me, b.orders)) msgs.push(alertText(x));
+      if (x.status === 'new' && !seen[x.id] && alertForMe(x, me, b.orders)) alarms.push(alertText(x));
       // another waiter took the free table this QR order came from
       if (seen[x.id] === 'new' && x.kind === 'qr' && x.status === 'confirmed' && x.by && x.by !== myShort && alertForMe(x, me, a.orders)) msgs.push('Table ' + x.table + ' prise par ' + x.by);
     }
@@ -88,7 +110,7 @@ function TabletApp({ me }: { me: string }) {
       if (x.w && x.w !== me) { msgs.push(title(k) + ' vous est confiée par ' + (passed && y.passBy ? who(y.passBy) : 'le manager')); continue; }
       if (y.mgrAt && y.mgrAt !== x.mgrAt) msgs.push(title(k) + ' modifiée par le manager');
       const fresh = y.lines.filter(l => l.status === 'ready' && !x.lines.some(z => z.uid === l.uid && z.status === 'ready'));
-      if (fresh.length) msgs.push(title(k) + ' · ' + (fresh.some(l => l.dest === 'bar') ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
+      if (fresh.length) alarms.push(title(k) + ' · ' + (fresh.some(l => l.dest === 'bar') ? 'boissons prêtes au bar' : 'plats prêts en cuisine'));
     }
     // a table the manager moved: the new order says where it came from
     const mv: Record<string, string> = {};
@@ -98,6 +120,7 @@ function TabletApp({ me }: { me: string }) {
     const renum: Record<string, string> = {};
     for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.renumFrom && o.w === me && Date.now() - (o.renumAt || 0) < 120000) renum[o.renumFrom] = t; }
     for (const [from, to] of Object.entries(renum)) if (!a.orders[to]) msgs.unshift('Le numéro ' + from + ' était déjà pris sur une autre tablette : votre commande devient ' + to);
+    if (alarms.length) setUrgent(u => u.concat(alarms).slice(-5));
     if (msgs.length) toast(msgs[0]);
     setScreen(cur => {
       if (cur.k !== 'order' && cur.k !== 'bill') return cur;
@@ -115,6 +138,13 @@ function TabletApp({ me }: { me: string }) {
   const view: TabletScreen = (screen.k === 'order' || screen.k === 'bill') && !st.orders[screen.tid] ? { k: 'plan' } : screen;
   return (
     <div className="tab-app">
+      {urgent.length > 0 && (
+        <button type="button" className="tab-alarm" onClick={seenUrgent}>
+          <Icon name="notifications_active" size={30} />
+          <span className="tab-alarm-text">{urgent.slice().reverse().map((m, i) => <b key={i}>{m}</b>)}</span>
+          <span className="tab-alarm-ok">Vu</span>
+        </button>
+      )}
       {view.k === 'plan' && <Plan {...common} seat={view.seat} />}
       {view.k === 'resa' && <ResaScreen {...common} />}
       {view.k === 'order' && <OrderScreen {...common} tid={view.tid} />}

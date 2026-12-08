@@ -15,6 +15,7 @@ import { NewDeliverySheet, ResaSheet } from './Channels';
 import { dayKey, inboxDone, resaToday } from './actions';
 import { toast } from '../../lib/toast';
 import type { Resa } from '../../lib/types';
+import { PushPrompt } from './PushSetup';
 
 type Props = { me: string; since: number; go: (s: TabletScreen) => void; seat?: string };
 type Sheet = { k: 'guests'; tid: string; resa?: string } | { k: 'deliv' } | { k: 'resa'; id: string } | { k: 'info'; tid: string } | { k: 'take' } | { k: 'unav'; id: string } | { k: 'qr'; id: string } | { k: 'hand' } | null;
@@ -91,6 +92,7 @@ export function Plan({ me, since, go, seat }: Props) {
         </div>
 
         <aside className="plan-side">
+          <PushPrompt />
           {inbox.length > 0 && (
             <div className="inbox">
               <span className="inbox-title"><Icon name="notifications_active" size={19} />À traiter · {inbox.length}</span>

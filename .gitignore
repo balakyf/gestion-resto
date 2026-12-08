@@ -231,4 +231,6 @@ deploy/backups/
 
 # compiled output of the client (tsc only type-checks; vite builds client/dist)
 client/**/*.js
+# hand-written: the script that shows the waiters' phone notifications
+!client/public/sw.js
 client/*.tsbuildinfo

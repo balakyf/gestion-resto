@@ -7,6 +7,7 @@ import { toast } from '../../lib/toast';
 import { cap, dateFr, fmt, hm, money, plural } from '../../lib/format';
 import { Avatar, Btn, Empty, ErrorLine, Field, Icon, PasswordInput, cx } from '../../ui/ui';
 import { lock, type TabletScreen } from './Tablet';
+import { PushPanel } from './PushSetup';
 
 type Row = { key: string; table: string; zone: string; g: number; at: number; end?: number; live: boolean; bill: boolean; lines: { name: string; qty: number; unit: number; detail: string; status?: string; reason?: string; unavail?: boolean }[] };
 const SL: Record<string, string> = { sent: 'Envoyé', prep: 'En préparation', ready: 'Prêt', served: 'Servi', cancelReq: 'Annulation demandée' };
@@ -83,7 +84,7 @@ export function Profile({ me, since, go }: { me: string; since: number; go: (s: 
           )}
           {tab === 'history' && <History now={now} />}
           {tab === 'hours' && <Hours now={now} />}
-          {tab === 'account' && <Account />}
+          {tab === 'account' && <><PushPanel /><Account /></>}
         </section>
       </div>
     </div>

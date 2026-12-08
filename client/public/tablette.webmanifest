@@ -1,0 +1,10 @@
+{
+  "name": "Au Village · Tablette serveur",
+  "short_name": "Au Village",
+  "start_url": "/tablette",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#14201B",
+  "theme_color": "#14201B",
+  "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+}

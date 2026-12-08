@@ -462,3 +462,20 @@
 .hours-row { gap: 12px; }
 .ok-ink { color: var(--ok-ink) !important; }
 @media (max-width: 900px) { .hist, .hours { grid-template-columns: 1fr; } }
+
+/* the waiter's alarm: a call, a bill request, a QR order, an unavailable item or a ready dish.
+   It covers the top of every screen and pulses until tapped (Tablet.tsx). */
+.tab-alarm { position: fixed; top: 0; left: 0; right: 0; z-index: 900; display: flex; align-items: center; gap: 14px; padding: 16px 20px; padding-top: max(16px, env(safe-area-inset-top)); border: 0; text-align: left; color: #fff; background: var(--bad); box-shadow: 0 6px 24px rgba(0, 0, 0, .3); animation: tab-alarm-pulse 1.2s ease-in-out infinite; cursor: pointer; font: inherit; }
+.tab-alarm-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tab-alarm-text b { font-size: 18px; line-height: 1.25; }
+.tab-alarm-text b + b { font-size: 14px; font-weight: 600; opacity: .85; }
+.tab-alarm-ok { flex: none; padding: 10px 18px; border-radius: 999px; background: #fff; color: var(--bad); font-weight: 800; font-size: 16px; }
+@keyframes tab-alarm-pulse { 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .tab-alarm { animation: none; } }
+
+/* asking this phone for notifications (Plan.tsx, Profile.tsx) */
+.push-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.push-card .grow b { display: block; font-size: 14px; }
+.push-card .grow small { display: block; font-size: 12px; color: var(--muted); }
+.pf-push { padding: 22px; display: flex; flex-direction: column; gap: 12px; max-width: 520px; margin-bottom: 18px; }
+.pf-push-row { display: flex; gap: 10px; flex-wrap: wrap; }
