@@ -35,21 +35,22 @@ export function lineText(l: { name: string; detail: string; variant?: string }):
   return [l.name, ...parts].join(' + ');
 }
 
-/** what a customer's ticket shows: no VAT, only the total, the cash received and the change */
+/** what a customer's ticket shows: the waiter's code but no names, no VAT, only the total, the cash received and the change */
 export interface Receipt {
   name: string; addr: string; site: string; ids: string; footer: string; doc: string; no: string; date: string; table: string; who: string;
   lines: { text: string; total: string }[];
   sub: string; disc: string; discLabel: string; total: string; pay: [string, string][]; cancelled: boolean;
 }
 
-export function receipt(b: ReceiptBill, st: Settings, waiter: string, cashier: string): Receipt {
+/** waiterCode: the 3-digit code of the waiter (Staff.code), empty for a counter order */
+export function receipt(b: ReceiptBill, st: Settings, waiterCode: string): Receipt {
   const tot = b.total, d = new Date(b.paidAt || Date.now());
   return {
     name: (st.name || 'Au Village').toUpperCase(), addr: [st.address, st.phone ? 'Tél. ' + st.phone : ''].filter(Boolean).join(' · '), site: (st.website || '').trim(),
     ids: [st.nif ? 'NIF : ' + st.nif : '', st.rccm ? 'RCCM : ' + st.rccm : ''].filter(Boolean).join(' · '), footer: st.footer || 'Merci de votre visite',
     doc: 'TICKET DE CAISSE', no: 'N° ' + (b.ticket ? String(b.ticket).padStart(6, '0') : '……'),
     date: d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + hm(d), table: billLabel(b.src),
-    who: 'Serveur : ' + (waiter || 'Comptoir') + ' · Caisse : ' + (b.cashier || cashier),
+    who: waiterCode ? 'Serveur : ' + waiterCode : '',
     lines: b.lines.map(l => ({ text: l.qty + ' ' + lineText(l), total: fmt(l.qty * l.unit) })),
     sub: fmt(subTotal(b)), disc: b.discount ? '−' + fmt(b.discount.amount) : '', discLabel: b.discount ? 'Remise ' + b.discount.label : '',
     total: fmt(tot) + ' FCFA', pay: payRows({ ...b, total: tot }), cancelled: b.status === 'cancelled',
@@ -68,7 +69,7 @@ export function printHtml(html: string): void {
 
 export function printReceipt(r: Receipt, copy = false): void {
   let h = '<div class="c big">' + esc(r.name) + '</div>' + (r.addr ? '<div class="c">' + esc(r.addr) + '</div>' : '') + (r.site ? '<div class="c">' + esc(r.site) + '</div>' : '') + (r.ids ? '<div class="c">' + esc(r.ids) + '</div>' : '') + '<hr>';
-  h += row(r.doc, r.no, 'b') + row(r.date, r.table) + '<div>' + esc(r.who) + '</div>';
+  h += row(r.doc, r.no, 'b') + row(r.date, r.table) + (r.who ? '<div>' + esc(r.who) + '</div>' : '');
   if (copy) h += '<div class="c b">COPIE</div>';
   if (r.cancelled) h += '<div class="c b">ANNULÉ</div>';
   h += '<hr>' + r.lines.map(l => row(l.text, l.total)).join('') + '<hr>';

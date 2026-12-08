@@ -40,10 +40,12 @@ describe('payments and till shift', () => {
     const { r, b } = await pay(10000);
     expect(r.statusCode).toBe(200);
     const a = r.json().assigned['paid:' + b.id];
-    expect(a).toMatchObject({ ticket: 1, total: 9500, change: 500, cashier: 'Akossiwa T.' });
+    expect(a).toMatchObject({ total: 9500, change: 500, cashier: 'Akossiwa T.' });
+    expect(a.ticket).toBeGreaterThanOrEqual(100000);
+    expect(a.ticket).toBeLessThanOrEqual(999999);
     const s = await state(app, cashier);
     expect(s.data.orders.E1).toBeUndefined();
-    expect(s.data.paid[0]).toMatchObject({ id: b.id, ticket: 1, total: 9500, change: 500, src: 'E1' });
+    expect(s.data.paid[0]).toMatchObject({ id: b.id, ticket: a.ticket, total: 9500, change: 500, src: 'E1' });
     expect(s.data.paid[0].lines.map((l: any) => l.name)).toEqual(['Poulet braisé', 'Pils']);
   });
 
@@ -71,14 +73,15 @@ describe('payments and till shift', () => {
     expect(r.json().assigned['paid:' + b.id].total).toBe(8550);
   });
 
-  it('tickets are numbered in order', async () => {
+  it('tickets get random 6-digit numbers, never the same twice', async () => {
     await openShift();
     const first = (await pay(9500)).r.json();
     const rev = (await post(app, waiter, cs({ 'order:E1': order([line({ id: 'pils', name: 'Pils', qty: 1, unit: 1000, dest: 'bar' })]) }, { 'order:E1': null }))).json().revs['order:E1'];
     const b = bill('E1', 1000);
     const second = (await post(app, cashier, cs({ ['paid:' + b.id]: b }, { ['paid:' + b.id]: null, 'order:E1': rev }, { del: ['order:E1'] }))).json();
-    expect(Object.values(first.assigned)[0]).toMatchObject({ ticket: 1 });
-    expect(Object.values(second.assigned)[0]).toMatchObject({ ticket: 2 });
+    const t1 = (Object.values(first.assigned)[0] as any).ticket, t2 = (Object.values(second.assigned)[0] as any).ticket;
+    for (const t of [t1, t2]) expect(String(t)).toMatch(/^[1-9]\d{5}$/);
+    expect(t2).not.toBe(t1);
   });
 
   it('one change cannot record two payments for the same order', async () => {
@@ -137,7 +140,7 @@ describe('payments and till shift', () => {
     const ok = await post(app, manager, cs({ [key]: { ...b, status: 'cancelled', cancelReason: 'Erreur de table' } }, { [key]: 1 }));
     expect(ok.statusCode).toBe(200);
     const s = await state(app, cashier);
-    expect(s.data.paid[0]).toMatchObject({ status: 'cancelled', cancelReason: 'Erreur de table', cancelledBy: 'Selom T.', ticket: 1, total: 9500 });
+    expect(s.data.paid[0]).toMatchObject({ status: 'cancelled', cancelReason: 'Erreur de table', cancelledBy: 'Selom T.', ticket: expect.any(Number), total: 9500 });
     const del = await post(app, manager, cs({}, { [key]: 2 }, { del: [key] }));
     expect(del.statusCode).toBe(403);
   });

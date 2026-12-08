@@ -295,7 +295,7 @@ describe('stock', () => {
       expect((await art(pils65)).qty.bar).toBe(27);
       expect((await art(poulet)).qty.cui).toBe(7.75);
       const mv = (await call(manager, '/api/stock/moves?art=' + poulet + '&group=vente')).json().moves;
-      expect(mv[0].ref).toBe('Ticket 1 · Table E1');
+      expect(mv[0].ref).toMatch(/^Ticket [1-9]\d{5} · Table E1$/);
     });
 
     it('a cancelled ticket put back to pay keeps its line ids, so nothing leaves twice', async () => {

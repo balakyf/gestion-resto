@@ -6,6 +6,7 @@ import { deductLines, stockChanged } from '../stock.js';
 import { orderRef } from './order.js';
 import { tillSums } from '../cash.js';
 import { PAY_METHODS, addTabEntry, cleanRef, lockTab, tabOwner, tabsChanged, tillSales } from '../tabs.js';
+import { newTicketNo } from '../codes.js';
 
 type Line = { uid?: string; id?: string; dest?: string; name: string; qty: number; detail?: string; variant?: unknown; unit: number; status?: string };
 
@@ -140,8 +141,8 @@ export const paidRule: Rule = {
       if (v.client) ctx.after.push(clientsChanged);
       return { value: v, rev: before.rev + 1 };
     }
-    const t = await ctx.c.query(`SELECT nextval('ticket_seq')::int AS n, (extract(epoch from now())*1000)::bigint AS now`);
-    const value = { ...v, ticket: t.rows[0].n, paidAt: Number(t.rows[0].now) };
+    const t = await ctx.c.query(`SELECT (extract(epoch from now())*1000)::bigint AS now`);
+    const value = { ...v, ticket: await newTicketNo(ctx.c), paidAt: Number(t.rows[0].now) };
     await ctx.c.query('INSERT INTO payments(id, ticket_no, shift_id, total, cash, status, record, cashier) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [id, value.ticket, v.shiftId, v.total, v.method === 'cash' ? v.total : 0, 'paid', value, v.cashier]);
     if (v.method === 'tab') await addTabEntry(ctx.c, { tab: v.onTab.id, kind: 'charge', amount: v.total, paymentId: id, shiftId: v.shiftId, method: 'tab', who: ctx.user.short, staffId: ctx.user.id, note: 'Ticket n° ' + value.ticket });

@@ -82,7 +82,7 @@ export default function Cashier() {
 
   const select = (id: string | null) => { setSel(id); setRecv(''); setMethod('cash'); setRef(''); setOp(MOMO_OPS[0]); setClient(null); };
 
-  const receiptOf = useCallback((b: Bill) => receipt({ ...b, total: totalOf(b) }, settings, person(b.w)?.short || '', me.short), [settings, person, me.short]);
+  const receiptOf = useCallback((b: Bill) => receipt({ ...b, total: totalOf(b) }, settings, person(b.w)?.code || ''), [settings, person]);
   const printBill = (id: string, copy = false) => {
     const b = allBills(store.state, refs.zoneOfTable).find(x => x.id === id);
     if (b && b.status !== 'pending') printReceipt(receiptOf(b), copy);

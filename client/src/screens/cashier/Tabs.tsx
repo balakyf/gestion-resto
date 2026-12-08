@@ -80,7 +80,7 @@ export function printTabPay(t: TabPay, st: Settings, balance: number | null): vo
   const row = (a: string, b: string, cls = '') => '<div class="r ' + cls + '"><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
   const d = new Date(t.at || Date.now());
   printHtml('<div class="c big">' + esc((st.name || 'Au Village').toUpperCase()) + '</div><div class="c b">RÈGLEMENT D’ARDOISE</div><hr>'
-    + row(d.toLocaleDateString('fr-FR') + ' ' + hm(d), t.who || '') + '<div>' + esc(t.name) + '</div><hr>'
+    + row(d.toLocaleDateString('fr-FR'), hm(d)) + '<div>' + esc(t.name) + '</div><hr>'
     + row('Montant réglé', fmt(t.amount) + ' F', 'b big') + row('Mode', ({ cash: 'Espèces', momo: 'Mobile money', card: 'Carte' } as Record<string, string>)[t.method] + (t.op ? ' · ' + t.op : ''))
     + (t.ref ? row('Référence', t.ref) : '') + (balance != null ? row('Reste dû', fmt(balance) + ' F', 'b') : '') + '<hr><div class="c">Merci</div>');
 }

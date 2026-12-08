@@ -25,7 +25,7 @@ export function ReceiptSheet({ b, r, reprint, waiter, onClose }: { b: Bill; r: R
           <hr />
           <div className="r b"><span>{r.doc}</span><span>{r.no}</span></div>
           <div className="r"><span>{r.date}</span><span>{r.table}</span></div>
-          <div>{r.who}</div>
+          {r.who && <div>{r.who}</div>}
           <hr />
           {r.lines.map((l, i) => <div key={i} className="r"><span>{l.text}</span><span>{l.total}</span></div>)}
           <hr />

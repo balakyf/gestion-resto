@@ -171,14 +171,14 @@ try {
     await caisse.getByRole('button', { name: '+10 000' }).click();
     await caisse.getByRole('button', { name: /^Encaisser/ }).click();
     const p1 = await waitFor(async () => { const d = await srv(); return !d.orders.E1 && d.paid.length === 1 && d.paid[0]; }, 5000, 'E1 paid');
-    check(p1.ticket === 1 && p1.total === total1 && p1.change === 20000 - total1, `ticket n° 1, total ${total1} F, change ${20000 - total1} F`);
-    await caisse.waitForSelector('text=N° 000001', { timeout: 3000 });
+    check(p1.ticket >= 100000 && p1.ticket <= 999999 && p1.total === total1 && p1.change === 20000 - total1, `a random 6-digit ticket number, total ${total1} F, change ${20000 - total1} F`);
+    await caisse.waitForSelector('text=N° ' + p1.ticket, { timeout: 3000 });
     const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     if (process.env.SHOTS) await caisse.screenshot({ path: process.env.SHOTS + '/caisse-receipt.png' });
     check(await caisse.isVisible(`text=Remettez le ticket et ${fmt(20000 - total1)} F de monnaie`), 'the receipt sheet tells the change to give back');
     await waitFor(() => caisse.evaluate(() => window.__printed === 1), 3000, 'printed');
     const pr = await caisse.textContent('#av-print');
-    check(pr.includes('TICKET DE CAISSE') && pr.includes('N° 000001') && pr.includes('DEMO-NIF'), 'the ticket is printed once, with number and the restaurant’s NIF');
+    check(pr.includes('TICKET DE CAISSE') && pr.includes('N° ' + p1.ticket) && pr.includes('DEMO-NIF'), 'the ticket is printed once, with number and the restaurant’s NIF');
     await waitFor(() => tab.evaluate(() => !window.AVBus.read().orders.E1), 3000, 'tablet E1 gone');
     check(true, 'table E1 is free again on the tablet');
     await caisse.getByRole('button', { name: 'Terminé' }).click();
@@ -193,29 +193,29 @@ try {
     await caisse.getByRole('button', { name: /Table E2/ }).first().click();
     await caisse.getByRole('button', { name: 'Montant exact' }).click();
     await caisse.getByRole('button', { name: /^Encaisser/ }).click();
-    const p2 = await waitFor(async () => { const d = await srv(); return d.paid.length === 2 && d.paid.find(x => x.ticket === 2); }, 5000, 'E2 paid');
+    const p2 = await waitFor(async () => { const d = await srv(); return d.paid.length === 2 && d.paid.find(x => x.src === 'E2' && x.ticket); }, 5000, 'E2 paid');
     check(p2.doc === 'ticket' && p2.change === 0 && p2.total === total2, 'the exact amount is recorded with no change');
     await waitFor(() => caisse.evaluate(() => window.__printed === 2), 3000, 'ticket 2 printed');
     const t2 = await caisse.textContent('#av-print');
     check(t2.includes('TICKET DE CAISSE') && !t2.includes('TVA'), 'the ticket shows no VAT');
     await caisse.getByRole('button', { name: 'Terminé' }).click();
 
-    // the manager cancels ticket n° 2 with their password at the cashier
+    // the manager cancels the second ticket with their password at the cashier
     await caisse.getByRole('tab', { name: /Encaissées/ }).click();
-    await caisse.getByRole('button', { name: /Ticket n° 2/ }).click();
+    await caisse.getByRole('button', { name: new RegExp('Ticket n° ' + p2.ticket) }).click();
     await caisse.getByRole('button', { name: /Annuler le ticket/ }).click();
     await caisse.fill('input[placeholder="Identifiant du manager"]', 'selom.a');
     await caisse.fill('input[placeholder="Mot de passe du manager"]', 'demo1234');
     await caisse.fill('input[placeholder="Motif de l’annulation"]', 'Erreur de table');
     await caisse.getByRole('button', { name: /Confirmer l’annulation/ }).click();
-    const c2 = await waitFor(async () => { const x = (await srv()).paid.find(y => y.ticket === 2); return x.status === 'cancelled' && x; }, 5000, 'ticket 2 cancelled');
-    check(c2.cancelledBy === 'Sélom A.' && c2.cancelReason === 'Erreur de table', 'the manager cancels ticket n° 2 with a reason');
+    const c2 = await waitFor(async () => { const x = (await srv()).paid.find(y => y.ticket === p2.ticket); return x.status === 'cancelled' && x; }, 5000, 'second ticket cancelled');
+    check(c2.cancelledBy === 'Sélom A.' && c2.cancelReason === 'Erreur de table', 'the manager cancels the second ticket with a reason');
     await caisse.waitForSelector('text=Ticket annulé', { timeout: 3000 });
     check(true, 'the cancelled ticket shows as cancelled');
-    const back2 = await waitFor(async () => (await srv()).orders['E2-R2'], 5000, 'bill back to pending');
-    check(back2.bill && !back2.w && back2.lines.every(l => l.status === 'served') && billOf(back2) === p2.total, 'the cancelled ticket’s bill is back to pay, as E2-R2, for the same ' + fmt(p2.total) + ' F');
+    const back2 = await waitFor(async () => (await srv()).orders['E2-R' + p2.ticket], 5000, 'bill back to pending');
+    check(back2.bill && !back2.w && back2.lines.every(l => l.status === 'served') && billOf(back2) === p2.total, 'the cancelled ticket’s bill is back to pay, as E2-R' + p2.ticket + ', for the same ' + fmt(p2.total) + ' F');
     await caisse.getByRole('tab', { name: /À encaisser/ }).first().click();
-    await caisse.waitForSelector('text=Table E2-R2', { timeout: 3000 });
+    await caisse.waitForSelector('text=Table E2-R' + p2.ticket, { timeout: 3000 });
     check(true, 'the cashier sees it waiting to be paid again');
 
     // a withdrawal for the market (a slip is printed to sign) and change brought from the bank
