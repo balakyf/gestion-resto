@@ -25,6 +25,8 @@ try {
 
   const caisse = await screen(browser, '/caisse');
   await signIn(caisse, 'akossiwa.m', 'demo1234');
+  // the till opens on the bar: switch to « Encaisser »
+  await caisse.getByRole('tab', { name: /^(point_of_sale)?Encaisser/ }).click({ timeout: 15000 });
   await caisse.waitForSelector('text=À encaisser', { timeout: 15000 });
   caisse.errors.length = 0; // the sign-in page's own 401
   await caisse.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed += 1; }; });

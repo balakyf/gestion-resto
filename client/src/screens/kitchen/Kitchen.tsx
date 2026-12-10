@@ -318,7 +318,8 @@ function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, o
         <span className="kds-label">{t.tid}</span>
         <span className="grow kds-kind">
           <b className="ellipsis">{kind || label(t)}</b>
-          <span className="muted ellipsis">{w ? w.short : 'Client · serveur de zone'}</span>
+          {w ? <span className="kds-waiter"><Icon name="person" size={20} /><span className="ellipsis">{w.short}</span></span>
+            : <span className="muted ellipsis">Client · serveur de zone</span>}
         </span>
         <span className={cx('kds-timer tnum', lvl)}><Icon name="timer" />{mmss(secs)}</span>
         <button type="button" className="kds-print" onClick={onPrint} title="Imprimer ce bon" aria-label={'Imprimer le bon ' + t.tid}><Icon name="print" /></button>

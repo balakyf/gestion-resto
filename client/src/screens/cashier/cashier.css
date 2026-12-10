@@ -323,10 +323,6 @@
 .cash-web-top, .cash-web-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
 .cash-web-top b { font-size: 15px; }
 .cash-web-card .muted { font-size: 12.5px; }
-.cash-web-cust { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 15px; }
-.cash-web-cust > * { display: flex; align-items: center; gap: 8px; }
-.cash-web-tel { font-size: 20px; font-weight: 700; color: var(--bill-ink); text-decoration: none; }
-.cash-web-note { color: var(--muted); font-style: italic; }
 .cash-web-lines { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
 .cash-web-line { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line-3); background: var(--surface); text-align: left; cursor: pointer; font-size: 15px; }
 .cash-web-line:last-child { border-bottom: 0; }
@@ -335,12 +331,15 @@
 .cash-web-line.off b, .cash-web-line.off .tnum { text-decoration: line-through; color: var(--faint); }
 .cash-web-line small.bad-ink { color: var(--bad-ink); }
 .cash-web-fee { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.cash-web-foot { display: flex; gap: 10px; width: 100%; }
-.cash-web-foot > :last-child { flex: 1; }
 .cash-out-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; }
 /* the online switch's label shortens before the header runs out of room (icons only below 1180px) */
 .cash-web-sw .short { display: none; }
 @media (max-width: 1700px) { .cash-web-sw .long { display: none; } .cash-web-sw .short { display: inline; } }
 @media (max-width: 1500px) { .cash-web-sw .lbl { display: none; } .cash-web-sw { width: 44px; padding: 0; justify-content: center; } }
 .cash-deliv { padding: 14px 22px 0; margin-bottom: 0; }
-.cash-web-tel.small { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* website bookings and event requests (BookingRequests.tsx; its sheets' styles are in requests.css) */
+.cash-resa { background: var(--bill-soft); border-bottom-color: var(--line); max-height: 40%; }
+.cash-resa-sub { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 4px; }
+.cash-resa-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; font-size: 14px; }
+.cash-resa-row.done { opacity: .6; }

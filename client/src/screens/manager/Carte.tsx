@@ -100,6 +100,7 @@ function DishSheet({ id, defaultCat, onClose, onSaved }: { id: string | null; de
   const [price, setPrice] = useState(it ? String(it.price) : '');
   const [active, setActive] = useState(it ? it.active !== false : true);
   const [photo, setPhoto] = useState(it?.photo || '');
+  const [desc, setDesc] = useState(it?.desc || '');
   const [groups, setGroups] = useState<GroupDraft[]>(() => (it?.groups || []).map(g => ({ label: g.label, req: !!g.req, multi: !!g.multi, variant: !!g.variant, choices: g.choices.map(c => [c[0], String(c[1]), ckey()] as ChoiceDraft) })));
   const [recipe, setRecipe] = useState<RecipeDraft>(() => {
     const r = readRecipe(it?.recipe), d: RecipeDraft = { base: ingsToRows(r.base) };
@@ -157,7 +158,7 @@ function DishSheet({ id, defaultCat, onClose, onSaved }: { id: string | null; de
     const rv: Record<string, Ing[]> = {};
     if (vi >= 0) groups[vi].choices.forEach(c => { const ings = rowsToIngs(recipe[c[2]]); if (c[0].trim() && ings.length) rv[c[0].trim()] = ings; });
     const rb = vi >= 0 ? [] : rowsToIngs(recipe.base);
-    const rec = { name: name.trim(), cat: cat.id, price: p, groups: gs, active, photo: photo || '', recipe: rb.length || Object.keys(rv).length ? { base: rb, ...(vi >= 0 ? { v: rv } : {}) } : null };
+    const rec = { name: name.trim(), cat: cat.id, price: p, groups: gs, active, photo: photo || '', desc: desc.trim(), recipe: rb.length || Object.keys(rv).length ? { base: rb, ...(vi >= 0 ? { v: rv } : {}) } : null };
     const nid = id || (slug(rec.name) || 'article') + '_' + Date.now().toString(36).slice(-4);
     saveCarte(c => {
       const x = c.items.find(i => i.id === nid);
@@ -185,6 +186,7 @@ function DishSheet({ id, defaultCat, onClose, onSaved }: { id: string | null; de
       <div className="dish-form">
         <div className="dish-form-main">
           <Field label="Nom"><TextInput value={name} onChange={e => { setName(e.target.value); setErr(''); }} placeholder="ex. Poulet DG" autoFocus={!id} /></Field>
+          <Field label="Description (facultatif)" hint="Une ligne sous le plat, sur le site internet"><TextInput value={desc} maxLength={140} onChange={e => setDesc(e.target.value)} placeholder="Ex. : braisé au charbon, accompagnement au choix" /></Field>
           <Field label="Prix de vente" hint={vg ? 'Fixé par « ' + (vg.label || 'option') + ' » : le prix le plus bas s’affiche « dès »' : 'Prix TTC affiché sur la tablette'}>
             <div className="input-suffix"><TextInput value={vPrice} inputMode="numeric" readOnly={!!vg} onChange={e => { if (!vg) { setPrice(e.target.value.replace(/[^\d]/g, '')); setErr(''); } }} placeholder="ex. 3500" /><span>F</span></div>
           </Field>

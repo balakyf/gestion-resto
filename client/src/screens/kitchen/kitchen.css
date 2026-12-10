@@ -83,6 +83,10 @@
 .kds-kind { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .kds-kind b { font-size: 16px; font-weight: 600; }
 .kds-kind .muted { font-size: 14px; }
+/* the waiter who sent the ticket: big enough to read from the pass */
+.kds-waiter { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 19px; font-weight: 700; color: var(--ink); }
+.kds-waiter .ic { flex: none; color: var(--ink-2); }
+.kds-waiter .ellipsis { min-width: 0; }
 .kds-timer { flex: none; height: 40px; padding: 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 600; }
 .kds-timer .ic { font-size: 22px; }
 .kds-timer.ok { background: var(--ok-bg); color: var(--ok-ink); }

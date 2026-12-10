@@ -276,7 +276,7 @@ export const saveResa = (r: Resa) => (d: State) => {
   return { kind: 'resa', tid: r.table, text: 'Réservation · ' + r.name + ' · ' + r.n + ' pers. · Table ' + r.table + ' · ' + r.day + ' ' + r.at };
 };
 
-const RESA_TEXT: Record<ResaStatus, string> = { upcoming: 'remise à venir', seated: 'clients installés', noshow: 'clients absents', cancelled: 'annulée' };
+const RESA_TEXT: Record<ResaStatus, string> = { upcoming: 'remise à venir', seated: 'clients installés', noshow: 'clients absents', cancelled: 'annulée', request: 'à rappeler', refused: 'refusée' };
 export const setResaStatus = (id: string, status: ResaStatus) => (d: State) => {
   const r = d.resa?.[id];
   if (!r || r.status === status) return;

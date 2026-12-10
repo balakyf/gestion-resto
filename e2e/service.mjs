@@ -145,6 +145,8 @@ try {
     const caisse = await screen(browser, '/caisse');
     globalThis.caisse = caisse;
     await caisse.fill('#av-login-user', 'akossiwa.m'); await caisse.fill('#av-login-pass', 'demo1234'); await caisse.click('#av-login-go');
+    // the till opens on the bar: switch to « Encaisser »
+    await caisse.getByRole('tab', { name: /^(point_of_sale)?Encaisser/ }).click({ timeout: 15000 });
     await caisse.waitForSelector('text=À encaisser', { timeout: 15000 });
     await caisse.waitForSelector('text=Caisse fermée', { timeout: 5000 }).catch(() => {});
     caisse.errors.length = 0;

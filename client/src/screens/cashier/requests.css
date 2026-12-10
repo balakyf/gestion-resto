@@ -1,0 +1,18 @@
+/* the sheets of a customer request (online order, booking, event): shared by the till and the back-office */
+.cash-web-cust { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 15px; }
+.cash-web-cust > * { display: flex; align-items: center; gap: 8px; }
+.cash-web-tel { font-size: 20px; font-weight: 700; color: var(--bill-ink); text-decoration: none; }
+.cash-web-note { color: var(--muted); font-style: italic; }
+.cash-web-foot { display: flex; gap: 10px; width: 100%; }
+.cash-web-foot > :last-child { flex: 1; }
+.cash-web-tel.small { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+.resa-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.resa-table { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; }
+.resa-table b { font-size: 16px; }
+.resa-table small { font-size: 12px; color: var(--muted); }
+.resa-table.wished { border-color: var(--line-2); }
+.resa-table.taken { background: var(--line-3); }
+.resa-table.taken b { color: var(--faint); }
+.resa-table.on { border: 2px solid var(--bill-ink); padding: 9px; background: var(--surface); }
+.resa-table small.warn-ink { color: var(--warn-ink); }
+.resa-clash { display: flex; align-items: center; gap: 8px; color: var(--warn-ink); font-weight: 600; margin: 0 0 8px; }

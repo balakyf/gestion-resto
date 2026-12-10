@@ -18,6 +18,8 @@ import { customerRoutes } from './customers.js';
 import { tabRoutes } from './tabs.js';
 import { lateSaleRoutes } from './lateSales.js';
 import { pushRoutes } from './push.js';
+import './events.js';
+import { siteRoutes } from './site.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   // trust only proxies on this machine or the Docker network (Apache): the client address is the one Apache adds,
@@ -38,6 +40,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   stockRoutes(app);
   qrRoutes(app);
   onlineRoutes(app);
+  siteRoutes(app);
   reportRoutes(app);
   expenseRoutes(app);
   journalRoutes(app);

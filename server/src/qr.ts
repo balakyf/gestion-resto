@@ -5,12 +5,11 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool } from './db.js';
-import { requireUser, type User } from './auth.js';
+import { requireUser } from './auth.js';
 import { applyChangeset } from './changes.js';
 import { HttpError, has } from './rules/types.js';
+import { CUSTOMER } from './publicUser.js';
 
-/** who the shared records name as the author of what a customer sends */
-const CUSTOMER: User = { id: 'qr', user: 'qr', name: 'Client', short: 'Client', ini: 'CL', role: 'Client', access: [], perms: [] };
 
 let secret: string | null = null;
 async function key(): Promise<string> {
@@ -33,7 +32,7 @@ export const bad = (m: string, status = 400): never => { throw new HttpError(sta
 
 type Choice = [string, number];
 type Group = { label?: string; req?: boolean; multi?: boolean; variant?: boolean; choices?: Choice[] };
-type Item = { id: string; name: string; cat: string; price: number; groups?: Group[]; active?: boolean; removed?: boolean; photo?: string };
+type Item = { id: string; name: string; cat: string; price: number; groups?: Group[]; active?: boolean; removed?: boolean; photo?: string; desc?: string };
 type Carte = { cats: { id: string; name: string; dest?: string }[]; items: Item[] };
 
 export async function read(k: string): Promise<any> {
@@ -90,6 +89,7 @@ export async function menuItems() {
   const items = (carte.items || []).filter(onSale).map(it => ({
     id: it.id, name: it.name, cat: it.cat, price: it.price, groups: (it.groups || []).map(g => ({ label: g.label || '', req: !!g.req, multi: !!g.multi, variant: !!g.variant, choices: g.choices || [] })),
     ...(it.photo ? { photo: photoTag(it.photo) } : {}),
+    ...(typeof it.desc === 'string' && it.desc.trim() ? { desc: it.desc.trim().slice(0, 140) } : {}),
   }));
   const cats = (carte.cats || []).filter(c => items.some(i => i.cat === c.id)).map(c => ({ id: c.id, name: c.name, dest: c.dest === 'bar' ? 'bar' : 'cuisine' }));
   return { cats, items, soldout, soon };

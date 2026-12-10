@@ -12,7 +12,7 @@
 - Client tests live next to the code: `client/src/**/*.test.ts` (node environment, `fetch` and `location` are faked by hand).
 
 ## Online delivery orders (main address)
-- `/` is the customer page (no login): `client/src/screens/qr/QrMenu.tsx` in mode `delivery`. Its form and status view are `client/src/screens/qr/Delivery.tsx`; small rules (phone, kept orders, steps) are `deliveryRules.ts`. `/qr` is the same page in mode `table`. The staff screen list is at `/equipe` (`Home.tsx`).
+- `/` is the public website (no login): `client/src/screens/site/Site.tsx`. Its basket drawer reuses the delivery form and status view from `client/src/screens/qr/Delivery.tsx`; small rules (phone, kept orders, steps) are `deliveryRules.ts`. `/qr` is the table menu, `client/src/screens/qr/QrMenu.tsx`, and it has no delivery mode any more. The staff screen list is at `/equipe` (`Home.tsx`).
 - Server: `server/src/online.ts` (hours in Lomé time, pause, `/api/online/menu|order|status`). It reuses the QR helpers exported from `server/src/qr.ts` (`checkLines`, `addAlert`, `tooMany`, `menuItems`). Do not import `rules/money.ts` from it: that creates an import loop that leaves a rule undefined.
 - An online order is an `alert:<id>` of kind `web` until the till accepts it. The till code is `client/src/screens/cashier/online.ts` (pure actions, tested) and `OnlineOrders.tsx` (block, accept sheet, pause switch). Accepting makes an `L-00x` order with `web: <alertId>` and a bill mark, so it shows in « À encaisser ».
 - Hours are `settings.online` (back-office `Etab.tsx`); the pause is the shared record `online` (rule: caisse or admin).
@@ -56,7 +56,7 @@
 - Each dish has its own timer (`LineTimer`), from `TLine.sentAt` to `TLine.readyAt` (`lib/tickets.ts`).
 
 ## Till and bar on one screen
-- One person runs both. The till header has a « Encaisser | Bar » switch (`Cashier.tsx`). « Bar » shows `<Kitchen station="bar" embedded />`, which stays mounted while hidden so new drinks tickets still ring. The till's keypad keys only work in the « Encaisser » view.
+- One person runs both. The till header has a « Bar | Encaisser » switch (`Cashier.tsx`). Bar is on the left and opens by default; the browser tab remembers the last choice (`av-cash-view` in sessionStorage). « Bar » shows `<Kitchen station="bar" embedded />`, which stays mounted while hidden so new drinks tickets still ring. The till's keypad keys only work in the « Encaisser » view.
 - The server lets `caisse` mark items sold out (`soldoutRule` in `rules/basic.ts`) and see the bar's stock (`stationLoc` in `stock.ts`).
 - On the bar, the sold-out sheet is one tap: épuisé, tap again to put it back (`SoldOutSheet` in `kitchen/Tools.tsx`). The kitchen keeps « pas encore prêt ».
 - The till's three totals sit at the top of the bills list (`.cash-kpis`), not in the header, so the header never overlaps.
@@ -66,3 +66,16 @@
 - A dish and its sides print on one line, without the size: `lineText()` drops the `variant` (« Grand », « Petit ») from `detail`.
 - No staff names on the receipt. It prints « Serveur : 427 », the waiter's `code`. Each staff member has a 3-digit code made by the server (`newStaffCode` in `server/src/codes.ts`, called by `rules/staff.ts` and `createStaff`). The screen never sets it. Migration `010_codes.sql` gave codes to existing staff. The team screen shows it under the username.
 - Ticket numbers are random 6-digit numbers (`newTicketNo`, used by `rules/money.ts` and `lateSales.ts`), unique by the index `payments_ticket_no`. `ticket_seq` is no longer used. Never sort tickets by `ticket_no`: sort by `paid_at`.
+
+## Public website, bookings and event requests
+- The website is `client/src/screens/site/`. `Site.tsx` loads `/api/online/menu` and holds the basket. The sections are in `Sections.tsx`, the menu and basket in `SiteMenu.tsx`, the booking and event forms in `SiteForms.tsx`, small shared pieces in `bits.tsx`. Small rules (days, times, form checks, bar cards) are `siteRules.ts`, tested.
+- All fixed texts and the big photos are in `content.ts`. To use the restaurant's own photos, change the `PHOTOS` entries there. Dish photos come from the menu (back office), never from stock photos.
+- Only the public site loads Google Fonts and Unsplash photos. Staff screens load nothing from the internet.
+- The dish sheet is shared with `/qr`: `client/src/screens/qr/ItemSheet.tsx`. It opens in a portal on `body`, so it takes its look straight from `qr.css`. The basket drawer carries the class `.qr-page` for the delivery form, and `site.css` undoes the page sizing of `.qr-page` there (`.site-drawer.qr-page`).
+- The top menu sticks because `.site` uses `overflow-x: clip`. Never change it to `hidden`: that makes `.site` a scroll box and the menu scrolls away.
+- Server routes: `server/src/site.ts`. `POST /api/site/booking` and `POST /api/site/event` (no login) save a request as the customer user from `server/src/publicUser.ts` (`CUSTOMER`, checked with `isCustomer()`). Limits: 10 per address per 10 minutes, 30 waiting in total, 3 waiting per phone. `GET /api/site/past` (admin) gives 90 days of history. The pause switch does not stop bookings or events.
+- A table booking is a `resa:` record (`server/src/tablet.ts`). A website booking starts with status `request` and `web: true`, and may carry a wished area in `zone`. The Caisse confirms it (`upcoming`, with a table) or refuses it (`refused`).
+- An event request is an `event:` record, with its rule and snapshot section in `server/src/events.ts` (9 to 500 guests).
+- Caisse: the block under the online orders is `client/src/screens/cashier/BookingRequests.tsx`, with the pure actions in `bookings.ts` (tested). `useBookingRing()` rings for a waiting request and rings again every 10 minutes. The table picker greys out tables booked within 2 hours, but they can still be picked.
+- Back office: the « Réservations » page is `client/src/screens/manager/Reservations.tsx` (to handle, coming, past).
+- `/api/online/menu` also sends `zones` (tables per area name, from the floor plan) and dish descriptions (`desc`, 140 characters at most, set in `Carte.tsx`).

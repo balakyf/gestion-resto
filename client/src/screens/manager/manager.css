@@ -514,3 +514,10 @@
 .late-cancel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .late-cancel .input { flex: 1 1 220px; }
 @media (max-width: 640px) { .late-when { grid-template-columns: minmax(0, 1fr); } }
+
+/* Réservations (Reservations.tsx) */
+.resa-row { width: 100%; border: 0; border-bottom: 1px solid var(--line-3); background: var(--surface); text-align: left; cursor: pointer; }
+.resa-row:disabled { cursor: default; color: inherit; }
+.resa-row .lab.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.resa-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.resa-form .wide { grid-column: 1 / -1; }

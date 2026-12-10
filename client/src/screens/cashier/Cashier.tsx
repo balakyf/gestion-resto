@@ -16,6 +16,7 @@ import { ClientPickSheet, MOMO_OPS, TabSheet, TabsSheet } from './Tabs';
 import { ClientSheet } from '../manager/Clients';
 import type { PayMethod, TabOwner } from '../../lib/types';
 import { OnlineOrders, OnlineSwitch } from './OnlineOrders';
+import { Bookings, useBookingRing } from './BookingRequests';
 import { deliveryInfo, markOut } from './online';
 import './cashier.css';
 import { PrintSheet, useTicketCtx } from '../kitchen/Tools';
@@ -30,6 +31,8 @@ export default function Cashier() {
   const st = useAppState();
   const refs = useRefs();
   const now = useNow(15000);
+  // website bookings and event requests ring in both views
+  useBookingRing();
   const store = getStore();
   const me = store.me!;
   const [sel, setSel] = useState<string | null>(null);
@@ -43,8 +46,9 @@ export default function Cashier() {
   /** a client just created from the tabs: its sheet closes after it chose what comes next */
   const clientSaved = useRef(false);
   const [sheet, setSheet] = useState<CashSheet | null>(null);
-  // « Caisse » or « Bar »: the bar view stays mounted while hidden, so a new drinks ticket still rings
-  const [view, setView] = useState<'till' | 'bar'>(() => { try { return sessionStorage.getItem('av-cash-view') === 'bar' ? 'bar' : 'till'; } catch { return 'till'; } });
+  // « Bar » or « Encaisser »: the bar view stays mounted while hidden, so a new drinks ticket still rings.
+  // Bar is the default; the tab remembers the last choice until it is closed.
+  const [view, setView] = useState<'till' | 'bar'>(() => { try { return sessionStorage.getItem('av-cash-view') === 'till' ? 'till' : 'bar'; } catch { return 'bar'; } });
   const pickView = (v: 'till' | 'bar') => { setView(v); try { sessionStorage.setItem('av-cash-view', v); } catch { /* private mode */ } };
   // bons de secours: the cashier prints the tickets of a kitchen or bar screen that is down
   const [backup, setBackup] = useState(false);
@@ -185,11 +189,11 @@ export default function Cashier() {
         <span className="cash-mark"><Icon name="point_of_sale" /></span>
         <div className="cash-title"><h1>Caisse</h1><span className={cx(!open && 'closed')} title={shiftLine}>{shiftLine}</span></div>
         <div className="seg cash-view" role="tablist" aria-label="Vue">
-          <button type="button" role="tab" aria-selected={view === 'till'} className={cx(view === 'till' && 'on')} onClick={() => pickView('till')}>
-            <Icon name="point_of_sale" size={20} />Encaisser{pend.length > 0 && <span className="n tnum">{pend.length}</span>}
-          </button>
           <button type="button" role="tab" aria-selected={view === 'bar'} className={cx(view === 'bar' && 'on')} onClick={() => pickView('bar')}>
             <Icon name="local_bar" size={20} />Bar{barNew.length > 0 ? <span className="n hot tnum">{barNew.length}</span> : barOpen > 0 && <span className="n tnum">{barOpen}</span>}
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'till'} className={cx(view === 'till' && 'on')} onClick={() => pickView('till')}>
+            <Icon name="point_of_sale" size={20} />Encaisser{pend.length > 0 && <span className="n tnum">{pend.length}</span>}
           </button>
         </div>
         <div className="grow" />
@@ -224,6 +228,7 @@ export default function Cashier() {
             <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
           </div>
           <OnlineOrders me={me.id} short={me.short} />
+          <Bookings now={now} />
           <div className="cash-tabs">
             <Seg block value={tab} onChange={setTab} options={[['pending', 'À encaisser · ' + pend.length], ['paid', 'Encaissées · ' + paid.length]]} />
           </div>

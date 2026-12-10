@@ -70,7 +70,14 @@ export async function onlineMenu(now: Date) {
   const settings = (await read('settings')) || {};
   const { cats, items, soldout, soon } = await menuItems();
   const { open, reason, hours } = await onlineState(now);
-  return { name: settings.name || 'Au Village', phone: String(settings.phone || ''), cats, items, soldout, soon, open, reason, hours };
+  // the website shows how many tables each area has: floor tables counted per zone name
+  const floor = (await read('floor')) || {};
+  const zones: Record<string, number> = {};
+  for (const z of Array.isArray(floor.zones) ? floor.zones : []) {
+    const n = (Array.isArray(floor.tables) ? floor.tables : []).filter((t: any) => t && t.zone === z.id).length;
+    if (z && z.name && n) zones[z.name] = (zones[z.name] || 0) + n;
+  }
+  return { name: settings.name || 'Au Village', phone: String(settings.phone || ''), cats, items, soldout, soon, open, reason, hours, zones };
 }
 
 /** online orders waiting for the cashier's call, all phones together: a flood can never bury the till */

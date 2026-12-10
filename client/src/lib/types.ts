@@ -87,6 +87,8 @@ export interface Item {
   active?: boolean;
   removed?: boolean;
   photo?: string;
+  /** a short line shown under the dish on the website */
+  desc?: string;
   recipe?: unknown;
 }
 export interface Category { id: string; name: string; dest: Dest }
@@ -235,11 +237,23 @@ export interface Alert {
 /** `until`: « pas encore prêt », on sale again at that time. `opt`: a supplement (key `opt~name`), not an item. */
 export interface SoldOut { out: boolean; at: number; by: string; station: Dest; name: string; until?: number; opt?: boolean }
 
-export type ResaStatus = 'upcoming' | 'seated' | 'noshow' | 'cancelled';
+/** request: sent from the website, waiting for the till's call; refused: the till could not take it */
+export type ResaStatus = 'request' | 'upcoming' | 'seated' | 'noshow' | 'cancelled' | 'refused';
 /** a table booked for a day and time; `day` is AAAA-MM-JJ */
 export interface Resa {
   id: string; day: string; at: string; name: string; n: number; tel: string; table: string; note: string; status: ResaStatus;
   by?: string; createdAt?: number; doneBy?: string; doneAt?: number;
+  /** the area the customer wished for (website) */
+  zone?: string;
+  /** sent from the website */
+  web?: boolean;
+}
+
+export type EventStatus = 'request' | 'confirmed' | 'refused';
+/** a private event asked for on the website (event:<id>); `staffNote`: what was agreed on the phone */
+export interface EventReq {
+  id: string; type: string; day: string; space: string; guests: number; name: string; tel: string; notes: string;
+  status: EventStatus; staffNote: string; by?: string; createdAt?: number; doneBy?: string; doneAt?: number;
 }
 
 export interface LogEvent { at: number; who?: string; kind: string; text: string; tid?: string }
@@ -279,6 +293,8 @@ export interface State {
   log: LogEvent[];
   /** reservations from yesterday on, by id */
   resa: Record<string, Resa>;
+  /** event requests from today on, and every one still waiting for a call */
+  events: Record<string, EventReq>;
   /** customers: only the back-office and the till receive them */
   clients: Client[];
 }
@@ -289,5 +305,5 @@ export interface Snapshot { me: User; revs: Record<string, number>; data: Partia
 
 export const emptyState = (): State => ({
   orders: {}, inbox: [], menu: {}, carte: { cats: [], items: [] }, carteRev: 0, floor: { zones: [], tables: [] },
-  settings: {}, staff: [], paid: [], moves: [], tabpays: [], shift: null, log: [], resa: {}, clients: [],
+  settings: {}, staff: [], paid: [], moves: [], tabpays: [], shift: null, log: [], resa: {}, events: {}, clients: [],
 });

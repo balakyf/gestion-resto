@@ -92,8 +92,20 @@ describe('online orders', () => {
       const m = (await get('/api/online/menu')).json();
       expect(m).toMatchObject({ name: 'Au Village', phone: '22 21 00 00', soldout: [], open: true, reason: null, hours: { from: '11:00', to: '22:30' } });
       expect(m.items.map((i: any) => i.id)).toEqual(['poulet', 'pils', 'riz']);
+      expect(m.zones).toEqual({});
       clock = at('2026-12-07T23:00:00Z');
       expect((await get('/api/online/menu')).json()).toMatchObject({ open: false, reason: 'hours' });
+    });
+
+    it('the website gets the table count of each area and the dish descriptions', async () => {
+      const floor = { zones: [{ id: 'z1', name: 'Terrasse' }, { id: 'z2', name: 'Paillote' }], tables: [{ id: 'T1', zone: 'z1', seats: 4 }, { id: 'T2', zone: 'z1', seats: 2 }, { id: 'P1', zone: 'z2', seats: 8 }] };
+      const carte = { ...TEST_CARTE, items: TEST_CARTE.items.map(i => (i.id === 'riz' ? { ...i, desc: 'Riz au gras' } : i)) };
+      const s = await state(app, manager);
+      expect((await post(app, manager, cs({ floor, carte }, { floor: s.revs.floor ?? null, carte: s.revs.carte }))).statusCode).toBe(200);
+      const m = (await get('/api/online/menu')).json();
+      expect(m.zones).toEqual({ Terrasse: 2, Paillote: 1 });
+      expect(m.items.find((i: any) => i.id === 'riz').desc).toBe('Riz au gras');
+      expect(m.items.find((i: any) => i.id === 'pils').desc).toBeUndefined();
     });
 
     it('an order waits at the till, priced from the menu', async () => {
