@@ -56,7 +56,7 @@
 - Each dish has its own timer (`LineTimer`), from `TLine.sentAt` to `TLine.readyAt` (`lib/tickets.ts`).
 
 ## Till and bar on one screen
-- One person runs both. The till header has a « Encaisser | Bar » switch (`Cashier.tsx`). « Bar » shows `<Kitchen station="bar" embedded />`, which stays mounted while hidden so new drinks tickets still ring. The till's keypad keys only work in the « Encaisser » view.
+- One person runs both. The till header has a « Bar | Encaisser » switch (`Cashier.tsx`). Bar is on the left and opens by default; the browser tab remembers the last choice (`av-cash-view` in sessionStorage). « Bar » shows `<Kitchen station="bar" embedded />`, which stays mounted while hidden so new drinks tickets still ring. The till's keypad keys only work in the « Encaisser » view.
 - The server lets `caisse` mark items sold out (`soldoutRule` in `rules/basic.ts`) and see the bar's stock (`stationLoc` in `stock.ts`).
 - On the bar, the sold-out sheet is one tap: épuisé, tap again to put it back (`SoldOutSheet` in `kitchen/Tools.tsx`). The kitchen keeps « pas encore prêt ».
 - The till's three totals sit at the top of the bills list (`.cash-kpis`), not in the header, so the header never overlaps.

@@ -33,8 +33,9 @@ export default function Cashier() {
   const [tab, setTab] = useState<'pending' | 'paid'>('pending');
   const [recv, setRecv] = useState('');
   const [sheet, setSheet] = useState<CashSheet | null>(null);
-  // « Caisse » or « Bar »: the bar view stays mounted while hidden, so a new drinks ticket still rings
-  const [view, setView] = useState<'till' | 'bar'>(() => { try { return sessionStorage.getItem('av-cash-view') === 'bar' ? 'bar' : 'till'; } catch { return 'till'; } });
+  // « Bar » or « Encaisser »: the bar view stays mounted while hidden, so a new drinks ticket still rings.
+  // Bar is the default; the tab remembers the last choice until it is closed.
+  const [view, setView] = useState<'till' | 'bar'>(() => { try { return sessionStorage.getItem('av-cash-view') === 'till' ? 'till' : 'bar'; } catch { return 'bar'; } });
   const pickView = (v: 'till' | 'bar') => { setView(v); try { sessionStorage.setItem('av-cash-view', v); } catch { /* private mode */ } };
   // bons de secours: the cashier prints the tickets of a kitchen or bar screen that is down
   const [backup, setBackup] = useState(false);
@@ -143,11 +144,11 @@ export default function Cashier() {
         <span className="cash-mark"><Icon name="point_of_sale" /></span>
         <div className="cash-title"><h1>Caisse</h1><span className={cx(!open && 'closed')} title={shiftLine}>{shiftLine}</span></div>
         <div className="seg cash-view" role="tablist" aria-label="Vue">
-          <button type="button" role="tab" aria-selected={view === 'till'} className={cx(view === 'till' && 'on')} onClick={() => pickView('till')}>
-            <Icon name="point_of_sale" size={20} />Encaisser{pend.length > 0 && <span className="n tnum">{pend.length}</span>}
-          </button>
           <button type="button" role="tab" aria-selected={view === 'bar'} className={cx(view === 'bar' && 'on')} onClick={() => pickView('bar')}>
             <Icon name="local_bar" size={20} />Bar{barNew.length > 0 ? <span className="n hot tnum">{barNew.length}</span> : barOpen > 0 && <span className="n tnum">{barOpen}</span>}
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'till'} className={cx(view === 'till' && 'on')} onClick={() => pickView('till')}>
+            <Icon name="point_of_sale" size={20} />Encaisser{pend.length > 0 && <span className="n tnum">{pend.length}</span>}
           </button>
         </div>
         <div className="grow" />
