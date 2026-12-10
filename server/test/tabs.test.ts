@@ -201,6 +201,19 @@ describe('mobile money, card and ardoises', () => {
     expect((await state(app, cashier)).data.log.some((l: any) => /Règlement/.test(l.text))).toBe(true);
   });
 
+  it('a waiter sees a ticket went on a tab, but not whose tab or which client', async () => {
+    await pay({ method: 'tab', onTab: { id: 'client:lawson' } });
+    await pool.query(`INSERT INTO activity_log(who, kind, text, tid) VALUES ('Akossiwa M.', 'tab', 'Ardoise · M. Lawson · Table E1 · 7 500 F', 'E1')`);
+    const waiter = await login(app, 'kossi');
+    const w = await state(app, waiter);
+    expect(w.data.paid[0]).toMatchObject({ method: 'tab', onTab: { id: '', name: '', kind: 'client' } });
+    expect(w.data.paid[0]).not.toHaveProperty('client');
+    expect(JSON.stringify(w.data)).not.toContain('Lawson');
+    expect(w.data.log.find((l: any) => l.kind === 'tab')).toMatchObject({ text: 'Addition mise sur une ardoise', tid: 'E1' });
+    const c = await state(app, cashier);
+    expect(c.data.paid[0]).toMatchObject({ onTab: { id: 'client:lawson', name: 'M. Lawson' }, client: 'lawson' });
+  });
+
   it('closing the payroll waits for a charge or settlement in progress on a staff tab, even a first one', async () => {
     await pool.query(`UPDATE staff SET record = record || '{"base": 26000}'::jsonb WHERE id = 'kossi'`);
     // kossi has no tab entry yet: the lock held below is what a first charge takes

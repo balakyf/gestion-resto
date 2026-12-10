@@ -97,7 +97,7 @@ export function TabSheet({ id, open, onClose, onBack }: { id: string; open: bool
 
   const settle = () => {
     if (!open) return setErr('Ouvrez la caisse avant d’encaisser.');
-    if (!n) return setErr('Indiquez le montant réglé.');
+    if (n <= 0) return setErr('Indiquez le montant réglé.');
     if (n > bal) return setErr('L’ardoise n’est que de ' + money(bal) + '.');
     if (method === 'momo' && !ref.trim()) return setErr('Indiquez la référence de la transaction mobile money.');
     const tid = 'tp-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -139,7 +139,7 @@ export function TabSheet({ id, open, onClose, onBack }: { id: string; open: bool
           <Field label="Montant">
             <TextInput className="cash-float" value={amount} inputMode="numeric" placeholder="0 F" onChange={e => { setAmount(e.target.value.replace(/\D/g, '').slice(0, 9)); setErr(''); }} />
             <div className="chips">
-              <Chip size="sm" disabled={!bal} onClick={() => { setAmount(String(bal)); setErr(''); }}>Tout · {fmt(bal)}</Chip>
+              <Chip size="sm" disabled={bal <= 0} onClick={() => { setAmount(String(bal)); setErr(''); }}>Tout · {fmt(bal)}</Chip>
               {[5000, 10000].filter(v => v < bal).map(v => <Chip key={v} size="sm" onClick={() => { setAmount(String(v)); setErr(''); }}>{fmt(v)}</Chip>)}
             </div>
           </Field>
@@ -149,7 +149,7 @@ export function TabSheet({ id, open, onClose, onBack }: { id: string; open: bool
           {method === 'momo' && <div className="chips">{MOMO_OPS.map(o => <Chip key={o} size="sm" on={op === o} onClick={() => setOp(o)}>{o}</Chip>)}</div>}
           {method !== 'cash' && <TextInput value={ref} maxLength={60} onChange={e => { setRef(e.target.value); setErr(''); }} placeholder={method === 'momo' ? 'Référence de la transaction' : 'N° du reçu carte (facultatif)'} />}
           {err && <ErrorLine>{err}</ErrorLine>}
-          <Btn variant="primary" size="lg" block icon="payments" onClick={settle} disabled={!data || !bal}>{n ? 'Encaisser ' + money(n) : 'Encaisser le règlement'}</Btn>
+          <Btn variant="primary" size="lg" block icon="payments" onClick={settle} disabled={!data || bal <= 0}>{n ? 'Encaisser ' + money(n) : 'Encaisser le règlement'}</Btn>
           {!open && <span className="faint small">La caisse est fermée : ouvrez-la pour encaisser.</span>}
         </div>
       </div>

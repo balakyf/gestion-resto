@@ -58,6 +58,14 @@ export async function addTabEntry(c: Client, e: { tab: string; kind: 'charge' | 
   return r.rows[0];
 }
 
+/** a paid ticket as a screen other than the till and the back-office sees it: whose tab it went on
+ *  (a client's or a colleague's name) and the directory client stay with the till */
+export function paidForViewer<T extends Record<string, any>>(v: T, tills: boolean): T {
+  if (tills || !v || typeof v !== 'object' || (!v.onTab && !v.client)) return v;
+  const { client: _client, ...rest } = v as any;
+  return { ...rest, ...(v.onTab ? { onTab: { id: '', name: '', kind: v.onTab.kind } } : {}) } as T;
+}
+
 export const tabPayValue = (r: any) => ({
   id: r.uid, tab: r.tab_id, name: r.note || '', amount: r.amount, method: r.method, ref: r.ref || '',
   who: r.who || '', at: new Date(r.at).getTime(), shiftId: r.shift_id,
