@@ -1,6 +1,6 @@
 // The website's small rules: which days and times can be booked, what is wrong in a form, the bar cards built
 // from the real menu, and a few labels. The server checks the forms again (server/src/site.ts, same values).
-import type { Item } from '../../lib/types';
+import type { Hours, Item } from '../../lib/types';
 import { telDigits } from '../qr/deliveryRules';
 
 export const BOOK_TIMES = ['12:00', '12:30', '13:00', '13:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30'];
@@ -81,3 +81,14 @@ export const dayLabel = (day: string): string => dayFmt.format(new Date(day + 'T
 
 /** the WhatsApp link of a Togo number, or '' */
 export const waLink = (phone: string): string => { const d = telDigits(phone); return /^\d{8}$/.test(d) ? 'https://wa.me/228' + d : ''; };
+
+const WEEK = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+/** « tous les jours, de 11:00 à 22:30 », « du lundi au samedi, … », or the days listed from Monday */
+export function hoursLine(h: Hours): string {
+  const order = [1, 2, 3, 4, 5, 6, 0], days = order.filter(d => h.days.includes(d)), at = ', de ' + h.from + ' à ' + h.to;
+  if (days.length === 7) return 'tous les jours' + at;
+  const run = days.length > 2 && order.indexOf(days[days.length - 1]) - order.indexOf(days[0]) === days.length - 1;
+  if (run) return 'du ' + WEEK[days[0]] + ' au ' + WEEK[days[days.length - 1]] + at;
+  const names = days.map(d => WEEK[d]);
+  return (names.length > 1 ? names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1] : names[0] || 'fermé') + at;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../lib/types';
-import { BOOK_TIMES, barCards, bookDays, bookTimes, bookingError, dayLabel, eventDays, eventError, lowestPrice, waLink } from './siteRules';
+import { BOOK_TIMES, barCards, hoursLine, bookDays, bookTimes, bookingError, dayLabel, eventDays, eventError, lowestPrice, waLink } from './siteRules';
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const item = (id: string, cat: string, price: number, o: Partial<Item> = {}): Item => ({ id, name: id[0].toUpperCase() + id.slice(1), cat, price, groups: [], ...o });
@@ -59,6 +59,12 @@ describe('website rules', () => {
   it('the lowest price counts the cheapest size', () => {
     expect(lowestPrice(item('x', 'c', 900, { groups: [{ label: 'T', req: true, variant: true, choices: [['G', 1200], ['P', 700]] }] }))).toBe(700);
     expect(lowestPrice(item('y', 'c', 900))).toBe(900);
+  });
+
+  it('says the delivery days and hours in words', () => {
+    expect(hoursLine({ from: '11:00', to: '22:30', days: ALL })).toBe('tous les jours, de 11:00 à 22:30');
+    expect(hoursLine({ from: '11:00', to: '22:30', days: [1, 2, 3, 4, 5, 6] })).toBe('du lundi au samedi, de 11:00 à 22:30');
+    expect(hoursLine({ from: '18:00', to: '02:00', days: [5, 6, 1] })).toBe('lundi, vendredi et samedi, de 18:00 à 02:00');
   });
 
   it('writes days and WhatsApp links for people', () => {

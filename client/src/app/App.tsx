@@ -8,6 +8,7 @@ const Cashier = lazy(() => import('../screens/cashier/Cashier'));
 const Manager = lazy(() => import('../screens/manager/Manager'));
 const StockApp = lazy(() => import('../screens/stock/StockApp'));
 const QrMenu = lazy(() => import('../screens/qr/QrMenu'));
+const Site = lazy(() => import('../screens/site/Site'));
 
 function route(): { screen: ScreenId | null; station: 'cuisine' | 'bar' } {
   const p = location.pathname.replace(/\/+$/, '') || '/';
@@ -19,8 +20,10 @@ function route(): { screen: ScreenId | null; station: 'cuisine' | 'bar' } {
 export function App() {
   const { screen, station } = route();
   const path = location.pathname.replace(/\/+$/, '') || '/';
-  // the customer's pages: no account, no shared state. The main address takes delivery orders; /qr is the table menu.
-  if (path === '/qr' || path === '/') return <Suspense fallback={<div className="loading"><div className="spinner" /></div>}><QrMenu mode={path === '/' ? 'delivery' : 'table'} /></Suspense>;
+  // the customer's pages: no account, no shared state. The main address is the website (menu and delivery orders,
+  // table bookings, private events); /qr is the table menu.
+  if (path === '/') return <Suspense fallback={<div className="loading"><div className="spinner" /></div>}><Site /></Suspense>;
+  if (path === '/qr') return <Suspense fallback={<div className="loading"><div className="spinner" /></div>}><QrMenu /></Suspense>;
   // the list of staff screens (/equipe)
   if (!screen) return <Home />;
   return (
