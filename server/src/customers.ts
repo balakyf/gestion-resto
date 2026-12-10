@@ -7,6 +7,7 @@ import { HttpError, has, type Rule } from './rules/types.js';
 import { addRule } from './rules/index.js';
 import { addSection } from './snapshot.js';
 import { bad, readRoute, str, writeRoute } from './rest.js';
+import { lockTab, tabBalance } from './tabs.js';
 
 /** who sees customers' names and numbers */
 export const seesClients = (u: User) => has(u, 'admin', 'caisse');
@@ -21,6 +22,17 @@ export const clientRule: Rule = {
     if (!seesClients(ctx.user)) throw new HttpError(403, 'Action non autorisée pour ce compte');
     if (after === undefined) {
       if (!admin(ctx.user)) throw new HttpError(403, 'Seul le manager peut supprimer un client');
+      // a client who still owes (or is owed) on their tab stays, so the till can settle it
+      const tab = 'client:' + key.slice(7);
+      await lockTab(ctx.c, tab);
+      const owed = await tabBalance(ctx.c, tab);
+      const f = String(Math.abs(owed)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F';
+      if (owed > 0) throw new HttpError(400, 'Ce client doit encore ' + f + ' sur son ardoise : réglez-la avant de le supprimer');
+      if (owed < 0) throw new HttpError(400, 'Ce client a un avoir de ' + f + ' sur son ardoise : soldez-le avant de le supprimer');
+      // a ticket still on their tab could be cancelled later: the credit it gives back needs the account
+      const open = await ctx.c.query(`SELECT p.ticket_no FROM tab_entries e JOIN payments p ON p.id = e.payment_id
+        WHERE e.tab_id = $1 AND e.kind = 'charge' AND p.status = 'paid' ORDER BY p.ticket_no LIMIT 1`, [tab]);
+      if (open.rows[0]) throw new HttpError(400, 'Ce client a des tickets passés sur son ardoise (n° ' + open.rows[0].ticket_no + '…) : il reste au répertoire pour qu’une annulation lui soit recréditée');
       return;
     }
     if (!after || typeof after !== 'object') throw new HttpError(400, 'Client invalide');

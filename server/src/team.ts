@@ -192,7 +192,8 @@ export function payLine(base: number, planned: number, worked: number, adv: numb
   return { gross, tab, net: gross - adv - tab - other };
 }
 
-async function payRows(c: Client | typeof pool, month: string): Promise<PayRow[]> {
+/** only: the staff whose tabs closePay has locked (a member created meanwhile waits for next time) */
+async function payRows(c: Client | typeof pool, month: string, only?: string[]): Promise<PayRow[]> {
   const [from, to] = monthRange(month);
   const r = await c.query(`SELECT s.id, s.record, s.status,
       (SELECT count(*) FROM team_plan p WHERE p.staff_id = s.id AND p.day BETWEEN $1 AND $2)::int AS planned,
@@ -200,8 +201,8 @@ async function payRows(c: Client | typeof pool, month: string): Promise<PayRow[]
       (SELECT COALESCE(SUM(amount),0) FROM team_advances a WHERE a.staff_id = s.id AND a.month = $3 AND NOT a.cancelled)::int AS adv,
       y.worked_fix, COALESCE(y.other,0) AS other, COALESCE(y.note,'') AS note
     FROM staff s LEFT JOIN team_payroll y ON y.staff_id = s.id AND y.month = $3
-    WHERE (s.record->>'base')::numeric > 0 AND (s.status = 'active' OR EXISTS (SELECT 1 FROM team_clock k WHERE k.staff_id = s.id AND k.day BETWEEN $1 AND $2))
-    ORDER BY s.record->>'name'`, [from, to, month]);
+    WHERE ($4::text[] IS NULL OR s.id = ANY($4)) AND (s.record->>'base')::numeric > 0 AND (s.status = 'active' OR EXISTS (SELECT 1 FROM team_clock k WHERE k.staff_id = s.id AND k.day BETWEEN $1 AND $2))
+    ORDER BY s.record->>'name'`, [from, to, month, only ?? null]);
   const out: PayRow[] = [];
   for (const x of r.rows) {
     const base = Math.round(Number(x.record.base) || 0);
@@ -248,7 +249,13 @@ async function closePay(c: Client, u: User, b: any) {
   const src = b.src === 'caisse' ? 'caisse' : 'banque';
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pay:' + b.month]);
   await assertOpen(c, b.month);
-  const rows = await payRows(c, b.month);
+  // staff tabs are read then deducted: hold each tab's lock (the one the till takes to settle) until the pay is saved
+  // every staff member, not only those with a tab yet (a first charge must wait too); the pay covers that same set
+  let only: string[] | undefined;
+  if (await tableExists(c, 'tab_entries')) {
+    only = (await c.query(`SELECT id, pg_advisory_xact_lock(hashtext('av:tab:staff:' || id)) FROM (SELECT id FROM staff ORDER BY id) x`)).rows.map(r => r.id);
+  }
+  const rows = await payRows(c, b.month, only);
   if (!rows.length) bad('Aucun salaire à payer : indiquez le salaire de base dans la fiche de chaque membre.');
   let total = 0;
   for (const r of rows) {
