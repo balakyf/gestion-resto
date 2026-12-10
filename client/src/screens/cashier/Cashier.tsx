@@ -13,7 +13,7 @@ import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
 import { MoveCancelSheet, MovesSheet } from './Moves';
 import { OnlineOrders, OnlineSwitch } from './OnlineOrders';
-import { Bookings, useBookingRing } from './Bookings';
+import { Bookings, useBookingRing } from './BookingRequests';
 import { deliveryInfo, markOut } from './online';
 import './cashier.css';
 import { PrintSheet, useTicketCtx } from '../kitchen/Tools';

@@ -1,4 +1,4 @@
-// Table bookings and private event requests from the website, at the till: the block of requests waiting for a
+// Table bookings and private event requests from the website, at the till (rules in bookings.ts): the block of requests waiting for a
 // call (with today's bookings under it), the sheets to confirm or refuse them, and the ring. The ring is a hook
 // mounted by Cashier.tsx itself, so a request still rings while the « Bar » view is shown.
 import { useEffect, useRef, useState } from 'react';
