@@ -10,6 +10,7 @@ import { chime } from '../../lib/chime';
 import type { EventReq, Resa } from '../../lib/types';
 import { Btn, Icon, Sheet, cx } from '../../ui/ui';
 import { dayKey, setResaStatus } from '../tablet/actions';
+import './requests.css';
 import { REQ_REPEAT, confirmEvent, confirmResa, freshIds, refuseEvent, refuseResa, reqId, tableClashes, todayResas, waitingRequests, type Req } from './bookings';
 
 const dayFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
