@@ -7,7 +7,8 @@ import { ClockInButton } from './ClockIn';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { ago, covers, fmt, hm, money, plural } from '../../lib/format';
-import { billLabel, printReceipt, printZ, receipt, subTotal } from '../../lib/print';
+import { billLabel, printAdditions, printReceipt, printZ, receipt, subTotal } from '../../lib/print';
+import { markBillPrinted, useBillAutoPrint } from './billPrint';
 import { allBills, billOf, movesSum, tillMoves, totalOf, type Bill, type CashSheet } from './bills';
 import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
@@ -80,6 +81,9 @@ export default function Cashier() {
     const b = allBills(store.state, refs.zoneOfTable).find(x => x.id === id);
     if (b && b.status !== 'pending') printReceipt(receiptOf(b), copy);
   };
+  // « Imprimer à la caisse » on the tablet: the addition comes out here as soon as the waiter asks for it
+  useBillAutoPrint(pend, bs => printAdditions(bs.map(receiptOf)));
+  const printAddition = (b: Bill) => { markBillPrinted(b); printAdditions([receiptOf(b)]); };
 
   // ---- keypad ----
   const key = (k: string) => setRecv(r => (k === 'back' ? r.slice(0, -1) : k === 'clear' ? '' : r.length < 8 ? (r + k).replace(/^0+/, '') : r));
@@ -230,6 +234,7 @@ export default function Cashier() {
             <BillPanel b={cur} onBack={() => select(null)}
               onDiscount={() => setSheet({ k: 'discount' })}
               onReprint={() => { setSheet({ k: 'receipt', id: cur.id, reprint: true }); printBill(cur.id, true); }}
+              onAddition={() => printAddition(cur)}
               onCancel={() => setSheet({ k: 'cancel', id: cur.id })} />
             <PayPanel b={cur} recv={recv} open={open}
               onKey={key} onNote={addNote} onExact={() => setRecv(String(totalOf(cur)))} onPay={pay} />
@@ -273,7 +278,7 @@ export default function Cashier() {
   );
 }
 
-function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; onBack: () => void; onDiscount: () => void; onReprint: () => void; onCancel: () => void }) {
+function BillPanel({ b, onBack, onDiscount, onReprint, onAddition, onCancel }: { b: Bill; onBack: () => void; onDiscount: () => void; onReprint: () => void; onAddition: () => void; onCancel: () => void }) {
   const refs = useRefs();
   const st = useAppState();
   // an online delivery: the rider leaving is recorded here, and the customer's page shows « En route »
@@ -322,6 +327,7 @@ function BillPanel({ b, onBack, onDiscount, onReprint, onCancel }: { b: Bill; on
       <div className="cash-bill-actions">
         {web?.web && !web.out && <Btn variant="primary" size="md" icon="delivery_dining" onClick={() => getStore().update(markOut(b.id))}>Parti en livraison</Btn>}
         {web?.web && !!web.out && <span className="pill ok cash-out-pill"><Icon name="delivery_dining" size={18} />En route depuis {hm(web.out)}</span>}
+        {pend && <Btn variant="outline" size="md" icon="print" onClick={onAddition}>Imprimer l’addition</Btn>}
         {pend && !b.discount && <Btn variant="outline" size="md" icon="sell" onClick={onDiscount}>Remise · manager</Btn>}
         {!pend && <Btn variant="outline" size="md" icon="print" onClick={onReprint} disabled={!b.ticket}>Réimprimer</Btn>}
         {!pend && !canc && !!b.ticket && <Btn variant="danger-outline" size="md" icon="block" onClick={onCancel}>Annuler le ticket · manager</Btn>}
