@@ -3,7 +3,7 @@
 // where to find us, footer.
 import { useEffect, useState } from 'react';
 import type { Hours } from '../../lib/types';
-import { Icon } from '../../ui/ui';
+import { FitPhoto, Icon } from '../../ui/ui';
 import { BAR, HERO, HOW, MAISON, PLACE, SERVICES, SPACES } from './content';
 import { F, Photo, Title, dishPhoto, telHref } from './bits';
 import { barCards, hoursLine, waLink } from './siteRules';
@@ -86,7 +86,7 @@ export function Bar({ data }: { data: SiteData | null }) {
           <div className="site-drinks">
             {cards.map(c => (
               <a key={c.cat} href="#carte" className="site-drink">
-                <span className="site-photo round md">{c.photo && c.itemId ? <img src={dishPhoto(c.itemId, c.photo)} alt="" loading="lazy" /> : null}</span>
+                <span className="site-photo round md">{c.photo && c.itemId ? <FitPhoto src={dishPhoto(c.itemId, c.photo)} lazy /> : null}</span>
                 <span className="site-col tight"><b>{c.title}</b><small>{c.text}</small></span>
                 <span className="price">dès {F(c.from)}</span>
               </a>

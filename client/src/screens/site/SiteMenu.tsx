@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { hm } from '../../lib/format';
 import { optKey } from '../../lib/soldout';
 import { toast } from '../../lib/toast';
-import { Icon, cx } from '../../ui/ui';
+import { FitPhoto, Icon, cx } from '../../ui/ui';
 import { ClosedNote, DeliveryForm, DeliveryStatus, type OnlineInfo } from '../qr/Delivery';
 import { ItemSheet, type QItem } from '../qr/ItemSheet';
 import { ORDER } from './content';
@@ -60,7 +60,7 @@ export function MenuSection({ data, failed, onRetry, cart, onAdd }: {
             const its = data.items.filter(i => i.cat === c.id), pic = its.find(i => i.photo), on = c.id === cat;
             return (
               <button key={c.id} type="button" className={cx('site-cat', on && 'on')} onClick={() => setCat(c.id)}>
-                <span className="site-photo round lg">{pic?.photo ? <img src={dishPhoto(pic.id, pic.photo)} alt="" loading="lazy" /> : <Icon name={c.dest === 'bar' ? 'local_bar' : 'restaurant'} />}<span className="count">{its.length}</span></span>
+                <span className="site-photo round lg">{pic?.photo ? <FitPhoto src={dishPhoto(pic.id, pic.photo)} lazy /> : <Icon name={c.dest === 'bar' ? 'local_bar' : 'restaurant'} />}<span className="count">{its.length}</span></span>
                 <span className="name">{c.name}</span>
               </button>
             );
@@ -73,7 +73,7 @@ export function MenuSection({ data, failed, onRetry, cart, onAdd }: {
             return (
               <article key={it.id} className={cx('site-dish', so && 'out')}>
                 <button type="button" className="site-dish-pic" onClick={() => tap(it)} aria-label={it.name}>
-                  {it.photo ? <img src={dishPhoto(it.id, it.photo)} alt="" loading="lazy" /> : <Icon name={data.cats.find(c => c.id === it.cat)?.dest === 'bar' ? 'local_bar' : 'restaurant'} />}
+                  {it.photo ? <FitPhoto src={dishPhoto(it.id, it.photo)} lazy /> : <Icon name={data.cats.find(c => c.id === it.cat)?.dest === 'bar' ? 'local_bar' : 'restaurant'} />}
                 </button>
                 <div className="site-dish-body">
                   <h3>{it.name}</h3>

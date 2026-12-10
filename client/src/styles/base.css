@@ -302,3 +302,9 @@ textarea.input { height: auto; min-height: 84px; padding: 12px 14px; resize: ver
 img.logo { background: #FFFFFF !important; object-fit: contain; padding: 0 !important; border-radius: 10px !important; box-shadow: none !important; width: auto !important; height: 56px !important; }
 img.tl-mark.logo { height: 88px !important; }
 img.qr-mark.big.logo { height: 170px !important; }
+
+/* Menu photos (FitPhoto in ui.tsx): the whole photo, on a blurred copy of itself instead of grey bars. */
+.ph-fit { position: relative; display: block; overflow: hidden; isolation: isolate; background: var(--soft); }
+.ph-fit > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ph-fit > .ph-fit-bg { object-fit: cover; transform: scale(1.3); filter: blur(18px) saturate(1.2); opacity: .9; }
+.ph-fit > .ph-fit-img { object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .18)); }

@@ -84,3 +84,7 @@
 - Caisse: the block under the online orders is `client/src/screens/cashier/BookingRequests.tsx`, with the pure actions in `bookings.ts` (tested). `useBookingRing()` rings for a waiting request and rings again every 10 minutes. The table picker greys out tables booked within 2 hours, but they can still be picked.
 - Back office: the « Réservations » page is `client/src/screens/manager/Reservations.tsx` (to handle, coming, past).
 - `/api/online/menu` also sends `zones` (tables per area name, from the floor plan) and dish descriptions (`desc`, 140 characters at most, set in `Carte.tsx`).
+
+## Menu photos
+- Every dish or drink photo goes through `FitPhoto` (`client/src/ui/ui.tsx`, style `.ph-fit` in `client/src/styles/base.css`). It shows the whole photo and fills the empty sides with a blurred copy of the same photo, so no grey bars. Used by the tablet tiles and options sheet, the back-office Carte, the QR menu and the website menu.
+- The screen's own class (`item-ph`, `opt-photo`, `dish-photo`, `qr-ph`, `qr-sheet-ph`) only sets the size and corners. Do not add `background-size` or `object-fit` there.

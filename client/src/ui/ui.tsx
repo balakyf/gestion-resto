@@ -10,6 +10,18 @@ export function Icon({ name, fill, size, className, style }: { name: string; fil
   return <span className={cx('ic', fill && 'fill', className)} style={{ ...(size ? { fontSize: size } : {}), ...style }} aria-hidden="true">{name}</span>;
 }
 
+/** A menu photo that fills its box, whatever its shape. The whole picture stays visible, and a blurred, enlarged copy of
+ *  the same photo fills the empty sides, so a tall bottle or a wide dish never sits between grey bars. Style in base.css. */
+export function FitPhoto({ src, className, lazy }: { src: string; className?: string; lazy?: boolean }) {
+  const load = lazy ? 'lazy' : undefined;
+  return (
+    <span className={cx('ph-fit', className)}>
+      <img className="ph-fit-bg" src={src} alt="" aria-hidden="true" loading={load} decoding="async" />
+      <img className="ph-fit-img" src={src} alt="" loading={load} decoding="async" />
+    </span>
+  );
+}
+
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'soft' | 'outline' | 'ghost' | 'danger' | 'danger-outline' | 'danger-ghost' | 'ok' | 'bill'; size?: 'sm' | 'md' | 'lg' | 'xl'; icon?: string; block?: boolean };
 export function Btn({ variant = 'soft', size, icon, block, className, children, type = 'button', ...rest }: BtnProps) {
   return (

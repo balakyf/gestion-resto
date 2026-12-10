@@ -289,7 +289,7 @@
 .dish { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; cursor: pointer; text-align: left; padding: 0; box-shadow: var(--shadow-card); transition: border-color .16s, box-shadow .16s, transform .16s; }
 .dish:hover { border-color: var(--line-2); box-shadow: var(--shadow-lift); transform: translateY(-1px); }
 .dish.off { opacity: .6; }
-.dish-photo { display: grid; place-items: center; aspect-ratio: 16 / 10; background: var(--soft) center / contain no-repeat; color: var(--ghost); }
+.dish-photo { display: grid; place-items: center; aspect-ratio: 16 / 10; background: var(--soft); color: var(--ghost); }
 .dish-photo.ph { aspect-ratio: 16 / 7; }
 .dish-photo.ph.cui { background: radial-gradient(circle at 30% 20%, #FFF7F1, transparent 60%), var(--cui-bg); color: var(--cui); }
 .dish-photo.ph.bar { background: radial-gradient(circle at 30% 20%, #F6F9FE, transparent 60%), var(--bar-bg); color: var(--bar); }

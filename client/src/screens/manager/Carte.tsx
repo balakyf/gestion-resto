@@ -5,7 +5,7 @@ import { fmt, money, slug } from '../../lib/format';
 import { itemOut, outLabel } from '../../lib/soldout';
 import { toast } from '../../lib/toast';
 import type { Dest, Group } from '../../lib/types';
-import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
+import { Btn, Chip, Empty, ErrorLine, Field, FitPhoto, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
 import { saveCarte } from './actions';
 import { RecipeEditor, ingsToRows, rowsToIngs, type RecipeDraft } from './Recipe';
 import { readRecipe, type Ing } from '../../lib/stock';
@@ -60,7 +60,7 @@ export function Carte() {
                   const vg = it.groups.find(g => g.variant), price = vg ? Math.min(...vg.choices.map(c => c[1])) : it.price, off = it.active === false;
                   return (
                     <button key={it.id} type="button" className={cx('dish', off && 'off')} onClick={() => setDish({ id: it.id })}>
-                      <span className={cx('dish-photo', !it.photo && (cu ? 'ph cui' : 'ph bar'))} style={it.photo ? { backgroundImage: 'url("' + it.photo + '")' } : undefined}>{!it.photo && <span className="dish-ph-ic"><Icon name={cu ? 'restaurant' : 'local_bar'} /></span>}</span>
+                      {it.photo ? <FitPhoto className="dish-photo" src={it.photo} /> : <span className={cx('dish-photo', cu ? 'ph cui' : 'ph bar')}><span className="dish-ph-ic"><Icon name={cu ? 'restaurant' : 'local_bar'} /></span></span>}
                       <span className="dish-body">
                         <b className="ellipsis">{it.name}</b>
                         <span className="muted small ellipsis">{it.groups.length ? it.groups.map(g => g.label + ' (' + g.choices.length + ')').join(' · ') : 'Sans option'}</span>
@@ -192,7 +192,7 @@ function DishSheet({ id, defaultCat, onClose, onSaved }: { id: string | null; de
           </Field>
         </div>
         <div className="dish-form-photo">
-          <span className="dish-photo big" style={photo ? { backgroundImage: 'url("' + photo + '")' } : undefined}>{!photo && <Icon name="add_a_photo" />}</span>
+          {photo ? <FitPhoto className="dish-photo big" src={photo} /> : <span className="dish-photo big"><Icon name="add_a_photo" /></span>}
           <input ref={file} type="file" accept="image/*" hidden onChange={e => { onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
           <div className="dish-photo-btns">
             <Btn variant="outline" size="sm" icon="photo_camera" onClick={() => file.current?.click()}>{photo ? 'Changer' : 'Ajouter une photo'}</Btn>

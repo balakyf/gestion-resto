@@ -8,7 +8,7 @@ import { fmt, hm } from '../../lib/format';
 import { unitFor } from '../../lib/money';
 import { optKey } from '../../lib/soldout';
 import { toast } from '../../lib/toast';
-import { Icon, Toaster, cx } from '../../ui/ui';
+import { FitPhoto, Icon, Toaster, cx } from '../../ui/ui';
 import { ItemSheet, type QItem } from './ItemSheet';
 import './qr.css';
 
@@ -210,7 +210,7 @@ export default function QrMenu() {
                     const q = cart.filter(l => l.id === it.id).reduce((a, l) => a + l.qty, 0), so = out.has(it.id);
                     return (
                       <button key={it.id} type="button" className={cx('qr-item', so && 'out')} onClick={() => tap(it)}>
-                        {it.photo ? <img className="qr-ph" src={'/api/qr/photo/' + encodeURIComponent(it.id) + '?v=' + it.photo} alt="" loading="lazy" /> : <span className={cx('qr-ph none', x.dest)}><Icon name={x.icon} /></span>}
+                        {it.photo ? <FitPhoto className="qr-ph" src={'/api/qr/photo/' + encodeURIComponent(it.id) + '?v=' + it.photo} lazy /> : <span className={cx('qr-ph none', x.dest)}><Icon name={x.icon} /></span>}
                         <span className="grow qr-item-text">
                           <b>{it.name}</b>
                           {it.groups.length > 0 && <small>{(it.groups.map(g => g.label).join(', ') + ' au choix').replace(/^./, ch => ch.toUpperCase())}</small>}

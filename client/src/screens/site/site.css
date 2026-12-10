@@ -73,7 +73,7 @@ html:has(.site) { scroll-behavior: smooth; scroll-padding-top: 88px; }
 .site-photo.sm { width: 60px; height: 60px; flex: none; }
 .site-photo.md { width: 60px; height: 60px; flex: none; }
 .site-photo.lg { width: 96px; height: 96px; flex: none; overflow: visible; }
-.site-photo.lg > img { border-radius: 50%; }
+.site-photo.lg > img, .site-photo.lg > .ph-fit { border-radius: 50%; }
 .site-photo.r22 { border-radius: 22px; }
 .site-photo.r14 { border-radius: 14px; }
 .site-photo.ratio-54 { aspect-ratio: 5 / 4; height: auto; }
@@ -138,7 +138,7 @@ html:has(.site) { scroll-behavior: smooth; scroll-padding-top: 88px; }
 .site-dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 18px; }
 .site-dish { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px #14201b12; display: flex; flex-direction: column; }
 .site-dish-pic { aspect-ratio: 3 / 2; border: 0; padding: 0; background: #e6dcc8; cursor: pointer; display: grid; place-items: center; color: #a39a86; }
-.site-dish-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.site-dish-pic > .ph-fit, .site-photo > .ph-fit { width: 100%; height: 100%; border-radius: inherit; background: transparent; }
 .site-dish-body { padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .site-dish h3 { margin: 0; font-family: var(--s-serif); font-weight: 700; font-size: 23px; line-height: 1.1; }
 .site-dish p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--s-muted); flex: 1; }

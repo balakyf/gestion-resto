@@ -8,7 +8,7 @@ import { billTotal, billedLines, hasVariant, unitFor } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Item } from '../../lib/types';
 import { choiceOut, lineOut, outLabel } from '../../lib/soldout';
-import { Avatar, Btn, Chip, ErrorLine, Field, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
+import { Avatar, Btn, Chip, ErrorLine, Field, FitPhoto, Icon, Sheet, Stepper, TextInput, cx } from '../../ui/ui';
 import { alertDone, askBill, bumpLine, confirmQr, refuseQr, createTakeaway, nextOrderId, removeLine, requestCancel, setLineNote, setLineTake } from './actions';
 
 export function InfoSheet({ tid, onClose }: { tid: string; onClose: () => void }) {
@@ -97,7 +97,7 @@ export function OptionsSheet({ item: it, canTake, onClose, onAdd }: { item: Item
   };
   return (
     <Sheet title={it.name} sub={<span className="opt-sub"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span><span className={cx('pill', dest === 'cuisine' ? 'cui' : 'bar')}><Icon name={dest === 'cuisine' ? 'skillet' : 'local_bar'} size={16} />{dest === 'cuisine' ? 'Part en cuisine' : 'Part au bar'}</span></span>}
-      onClose={onClose} width="wide" headExtra={it.photo ? <span className="opt-photo" style={{ backgroundImage: `url("${it.photo}")` }} /> : undefined}
+      onClose={onClose} width="wide" headExtra={it.photo ? <FitPhoto className="opt-photo" src={it.photo} /> : undefined}
       foot={<>
         <Stepper value={qty} onMinus={() => setQty(Math.max(1, qty - 1))} onPlus={() => setQty(qty + 1)} label="Quantité" />
         <Btn variant={missing.length ? 'soft' : 'primary'} size="xl" onClick={add} disabled={missing.length > 0}>{missing.length ? 'Choisir : ' + missing.join(', ') : 'Ajouter · ' + money(r.unit * qty)}</Btn>

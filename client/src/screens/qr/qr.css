@@ -40,7 +40,7 @@
 .qr-list-head { padding: 10px 2px 2px; font-size: 19px; }
 .qr-item { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; box-shadow: var(--shadow-xs); }
 .qr-item.out { opacity: .6; }
-.qr-ph { flex: none; width: 84px; height: 84px; border-radius: 14px; object-fit: cover; background: var(--soft); }
+.qr-ph { flex: none; width: 84px; height: 84px; border-radius: 14px; }
 .qr-ph.none { display: grid; place-items: center; background: var(--cui-bg); color: var(--cui-ink); }
 .qr-ph.none.bar { background: var(--bar-bg); color: var(--bar-ink); }
 .qr-item-text { display: flex; flex-direction: column; gap: 2px; }
@@ -92,7 +92,7 @@
 .qr-status-actions { display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; }
 
 /* item sheet */
-.qr-sheet-ph { width: 100%; max-height: 220px; object-fit: cover; border-radius: 16px; background: var(--soft); }
+.qr-sheet-ph { width: 100%; height: 220px; border-radius: 16px; }
 .qr-group { display: flex; flex-direction: column; gap: 8px; }
 .qr-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 15.5px; }
 .qr-group-head span { font-size: 13px; }

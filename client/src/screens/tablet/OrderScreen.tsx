@@ -9,7 +9,7 @@ import { hasVariant, tableTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import { itemOut, outLabel } from '../../lib/soldout';
 import type { Item, Line } from '../../lib/types';
-import { Btn, Icon, cx } from '../../ui/ui';
+import { Btn, FitPhoto, Icon, cx } from '../../ui/ui';
 import { addLine, bumpLine, makeLine, markServed, sendDrafts, sendToTill } from './actions';
 import { alertForMe, type TabletScreen } from './Tablet';
 import { BillSheet, CancelSheet, LineSheet, OptionsSheet } from './Sheets';
@@ -104,7 +104,7 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
     const out = itemOut(st.menu, it.id, now), dest = refs.destOf(it.cat);
     return (
       <button key={it.id} type="button" className={cx('item', out && 'out', dest)} onClick={() => tapItem(it)}>
-        {photos && (it.photo ? <span className="item-ph" style={{ backgroundImage: `url("${it.photo}")` }} /> : <span className={cx('item-ph', 'none', dest)}><Icon name={dest === 'bar' ? 'local_bar' : 'restaurant'} size={26} /></span>)}
+        {photos && (it.photo ? <FitPhoto className="item-ph" src={it.photo} /> : <span className={cx('item-ph', 'none', dest)}><Icon name={dest === 'bar' ? 'local_bar' : 'restaurant'} size={26} /></span>)}
         <span className="item-body">
           <span className="item-name">{it.name}</span>
           <span className="item-foot"><span className="tnum">{(hasVariant(it) ? 'dès ' : '') + money(it.price)}</span>{it.groups.length > 0 && <span className="item-opt"><Icon name="tune" size={16} />Options</span>}</span>

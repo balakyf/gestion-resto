@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { fmt } from '../../lib/format';
 import { unitFor } from '../../lib/money';
 import type { Item } from '../../lib/types';
-import { Icon, Sheet, cx } from '../../ui/ui';
+import { FitPhoto, Icon, Sheet, cx } from '../../ui/ui';
 
 /** a menu item as the public menu sends it: `photo` is a version tag for /api/qr/photo/<id> */
 export type QItem = Item & { photo?: string };
@@ -36,7 +36,7 @@ export function ItemSheet({ it, off, onClose, onAdd }: { it: QItem; off: (name: 
           {missing.length ? 'Choisir : ' + missing.join(', ') : 'Ajouter · ' + F(r.unit * qty)}
         </button>
       </>}>
-      {it.photo && <img className="qr-sheet-ph" src={'/api/qr/photo/' + encodeURIComponent(it.id) + '?v=' + it.photo} alt="" />}
+      {it.photo && <FitPhoto className="qr-sheet-ph" src={'/api/qr/photo/' + encodeURIComponent(it.id) + '?v=' + it.photo} />}
       {it.desc && <p className="qr-sheet-desc">{it.desc}</p>}
       {it.groups.map((g, gi) => {
         const picked = sel[gi] || [];
