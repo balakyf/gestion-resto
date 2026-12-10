@@ -68,6 +68,7 @@
 - Ticket numbers are random 6-digit numbers (`newTicketNo`, used by `rules/money.ts` and `lateSales.ts`), unique by the index `payments_ticket_no`. `ticket_seq` is no longer used. Never sort tickets by `ticket_no`: sort by `paid_at`.
 
 ## Public website, bookings and event requests
+- For now `/` shows « Bientôt en ligne » (`client/src/screens/site/ComingSoon.tsx`), and the real website is at `/apercu`. To open the site, put `<Site />` back on `/` in `client/src/app/App.tsx`. `/apercu` is in the page list of `server/src/web.ts`.
 - The website is `client/src/screens/site/`. `Site.tsx` loads `/api/online/menu` and holds the basket. The sections are in `Sections.tsx`, the menu and basket in `SiteMenu.tsx`, the booking and event forms in `SiteForms.tsx`, small shared pieces in `bits.tsx`. Small rules (days, times, form checks, bar cards) are `siteRules.ts`, tested.
 - All fixed texts and the big photos are in `content.ts`. To use the restaurant's own photos, change the `PHOTOS` entries there. Dish photos come from the menu (back office), never from stock photos.
 - Only the public site loads Google Fonts and Unsplash photos. Staff screens load nothing from the internet.
