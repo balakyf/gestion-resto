@@ -87,6 +87,8 @@ export interface Item {
   active?: boolean;
   removed?: boolean;
   photo?: string;
+  /** a short line shown under the dish on the website */
+  desc?: string;
   recipe?: unknown;
 }
 export interface Category { id: string; name: string; dest: Dest }
