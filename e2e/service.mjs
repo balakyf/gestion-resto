@@ -197,7 +197,8 @@ try {
     await caisse.getByRole('button', { name: /^Encaisser/ }).click();
     const p2 = await waitFor(async () => { const d = await srv(); return d.paid.length === 2 && d.paid.find(x => x.src === 'E2' && x.ticket); }, 5000, 'E2 paid');
     check(p2.doc === 'ticket' && p2.change === 0 && p2.total === total2, 'the exact amount is recorded with no change');
-    await waitFor(() => caisse.evaluate(() => window.__printed === 2), 3000, 'ticket 2 printed');
+    // the till also prints the addition when the waiter asks for it: wait for the ticket itself
+    await waitFor(async () => (await caisse.textContent('#av-print')).includes('N° ' + p2.ticket), 3000, 'ticket 2 printed');
     const t2 = await caisse.textContent('#av-print');
     check(t2.includes('TICKET DE CAISSE') && !t2.includes('TVA'), 'the ticket shows no VAT');
     await caisse.getByRole('button', { name: 'Terminé' }).click();

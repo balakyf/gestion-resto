@@ -79,6 +79,21 @@ export function printReceipt(r: Receipt, copy = false): void {
   printHtml(h);
 }
 
+/** the addition: the bill the waiter brings to the table before payment, with no ticket number and no cash lines */
+export function additionHtml(r: Receipt): string {
+  let h = '<div class="c big">' + esc(r.name) + '</div>' + (r.addr ? '<div class="c">' + esc(r.addr) + '</div>' : '') + '<hr>';
+  h += '<div class="c b big">ADDITION</div>' + row(r.date, r.table) + (r.who ? '<div>' + esc(r.who) + '</div>' : '');
+  h += '<hr>' + r.lines.map(l => row(l.text, l.total)).join('') + '<hr>';
+  h += (r.disc ? row('Sous-total', r.sub) + row(r.discLabel, r.disc) : '') + row('TOTAL', r.total, 'b big');
+  return h + '<hr><div class="c">Ceci n’est pas un ticket de caisse</div>';
+}
+
+/** several additions in one print job, each on its own piece of paper */
+export function printAdditions(rs: Receipt[]): void {
+  if (!rs.length) return;
+  printHtml(rs.map((r, i) => '<div' + (i < rs.length - 1 ? ' class="pb"' : '') + '>' + additionHtml(r) + '</div>').join(''));
+}
+
 const MOVE_LABEL: Record<string, string> = { marche: 'Marché', banque: 'Banque', depense: 'Dépense', autre: 'Autre', monnaie: 'Monnaie', retour: 'Reste du marché' };
 
 export interface ZSums { cash: number; momo: number; card: number; tab: number; tabCash: number; tabMomo: number; tabCard: number }
