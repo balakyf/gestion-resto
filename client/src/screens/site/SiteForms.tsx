@@ -26,7 +26,7 @@ export function BookingForm({ data, phone, zone, onZone }: { data: SiteData | nu
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<typeof f | null>(null);
   const { today, nowMin } = lomeNow();
-  const days = data ? bookDays(data.hours.days, today) : [];
+  const days = data ? bookDays(data.hours.days, today, 60, nowMin) : [];
   const times = f.day ? bookTimes(f.day, today, nowMin) : [];
   const set = (k: keyof typeof f, v: string | number) => { setF(x => ({ ...x, [k]: v, ...(k === 'day' ? { at: '' } : {}) })); setErr(''); };
   const submit = async (e: React.FormEvent) => {

@@ -2,7 +2,8 @@
    Everything is under .site so the staff screens are never touched. */
 .site { --s-bg: #fbf6ec; --s-ink: #1b231d; --s-green: #1f4a2b; --s-dark: #14201b; --s-orange: #c0561f; --s-gold: #d9a43a; --s-gold-2: #e5b64a; --s-gold-ink: #b07f1c;
   --s-pale: #eaf0e4; --s-muted: #5b625c; --s-line: #1b231d14; --s-serif: 'Cormorant Garamond', Georgia, serif; --s-script: 'Kaushan Script', cursive;
-  background: var(--s-bg); color: var(--s-ink); font-family: 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh; overflow-x: hidden; }
+  background: var(--s-bg); color: var(--s-ink); font-family: 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh; overflow-x: clip; }
+/* clip, not hidden: hidden would make .site a scroll box, and the sticky top menu would scroll away with the page */
 html:has(.site) { scroll-behavior: smooth; scroll-padding-top: 88px; }
 .site *, .site *::before, .site *::after { box-sizing: border-box; }
 .site a { color: var(--s-green); text-decoration: none; }

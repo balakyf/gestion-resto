@@ -21,9 +21,14 @@ export const lomeNow = (now = Date.now()): { today: string; nowMin: number } => 
 };
 
 /** the open days (weekdays from the delivery hours) from today to `ahead` days later */
-export function bookDays(days: number[], today: string, ahead = 60): string[] {
+export function bookDays(days: number[], today: string, ahead = 60, nowMin?: number): string[] {
   const out: string[] = [];
-  for (let i = 0; i <= ahead; i++) { const d = addDays(today, i); if (days.includes(weekday(d))) out.push(d); }
+  for (let i = 0; i <= ahead; i++) {
+    const d = addDays(today, i);
+    // today goes away once its last booking time has passed (given the current minute)
+    if (i === 0 && nowMin !== undefined && !bookTimes(d, today, nowMin).length) continue;
+    if (days.includes(weekday(d))) out.push(d);
+  }
   return out;
 }
 

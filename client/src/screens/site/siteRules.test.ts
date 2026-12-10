@@ -22,6 +22,11 @@ describe('website rules', () => {
     expect(bookTimes('2026-12-08', '2026-12-07', 23 * 60)).toEqual(BOOK_TIMES);
   });
 
+  it('leaves today out once its last booking time has passed', () => {
+    expect(bookDays(ALL, '2026-12-07', 2, 21 * 60)).toEqual(['2026-12-07', '2026-12-08', '2026-12-09']);
+    expect(bookDays(ALL, '2026-12-07', 2, 21 * 60 + 30)).toEqual(['2026-12-08', '2026-12-09']);
+  });
+
   it('explains what is wrong in a booking', () => {
     const ctx = { days: ALL, today: '2026-12-07', nowMin: 12 * 60 };
     const ok = { day: '2026-12-08', at: '19:30', n: 4, name: 'Afi', tel: '90 12 34 56' };
