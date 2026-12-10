@@ -15,6 +15,10 @@ const admin = (u: User) => has(u, 'admin');
 /** a phone number as dialled from Togo: digits only, without the +228 country code */
 export const telDigits = (t: unknown) => { const d = String(t ?? '').replace(/\D/g, ''); return d.length === 11 && d.startsWith('228') ? d.slice(3) : d; };
 
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** MM-DD of a date that exists (29/02 is kept) */
+export const validBirthday = (b: string) => { const m = /^(\d{2})-(\d{2})$/.exec(b); return !!m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= MONTH_DAYS[+m[1] - 1]; };
+
 export const clientRule: Rule = {
   prefix: 'client:',
   async check(ctx, key, before, after) {
@@ -28,7 +32,8 @@ export const clientRule: Rule = {
     if (!name) throw new HttpError(400, 'Indiquez le nom du client');
     const tel = telDigits(after.tel);
     if (tel && (tel.length < 8 || tel.length > 15)) throw new HttpError(400, 'Numéro de téléphone invalide');
-    const birthday = typeof after.birthday === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(after.birthday) ? after.birthday : '';
+    const birthday = typeof after.birthday === 'string' ? after.birthday : '';
+    if (birthday && !validBirthday(birthday)) throw new HttpError(400, 'Anniversaire invalide : cette date n’existe pas');
     const tags = Array.isArray(after.tags) ? [...new Set(after.tags.map((t: unknown) => str(t, 30)).filter(Boolean))].slice(0, 8) : [];
     return {
       id: key.slice(7), name, tel, wa: !!after.wa && !!tel, optin: !!after.optin && !!tel, tags, birthday, note: str(after.note, 300),

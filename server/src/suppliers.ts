@@ -5,15 +5,18 @@ import { pool, type Client } from './db.js';
 import type { User } from './auth.js';
 import { HttpError, has } from './rules/types.js';
 import { canSee, lockAll, lockArt, move, type Article } from './stock.js';
-import { addDays, addExpense, bad, isDay, logLine, num, readRoute, serviceDay, str, writeRoute } from './rest.js';
+import { EXPENSE_WARNING, addDays, addExpense, bad, isDay, logLine, num, readRoute, serviceDay, str, writeRoute } from './rest.js';
 
 const admin = (u: User) => has(u, 'admin');
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
+/** unit prices keep 4 decimals, so a pack price divided by its bottles invoices back to the same pack price */
+const r4 = (n: number) => Math.round(n * 10000) / 10000;
 const ms = (col: string) => `(extract(epoch from ${col})*1000)::bigint`;
 export const METHODS: Record<string, string> = { especes: 'Espèces', banque: 'Banque', momo: 'Mobile money' };
 
 export type Supplier = { id: string; name: string; what: string; tel: string; days: number; note: string; active: boolean };
-type PoLine = { art: string; name: string; unit: string; qty: number; cost: number; recv: number };
+/** `amt`: what the receipts of this line were invoiced, each at the price of its day */
+type PoLine = { art: string; name: string; unit: string; qty: number; cost: number; recv: number; amt?: number };
 type Po = { id: string; sup: string; status: 'sent' | 'partial' | 'received' | 'cancelled'; at: number; by: string; note: string; expected: string; lines: PoLine[]; receptions: { at: number; by: string; amount: number }[]; closed?: boolean };
 
 const rowToSup = (r: any): Supplier => ({ ...r.record, id: r.id, active: r.active });
@@ -55,12 +58,15 @@ async function entriesOf(c: Client | typeof pool, sup?: string): Promise<(Entry 
 }
 
 async function crates(c: Client | typeof pool) {
-  const r = await c.query(`SELECT d.sup, d.art, SUM(d.n)::int AS n, a.record AS art_rec FROM deposit_moves d JOIN stock_articles a ON a.id = d.art
+  const r = await c.query(`SELECT d.sup, d.art, SUM(d.n)::int AS n, SUM(d.amount)::int AS value, a.record AS art_rec FROM deposit_moves d JOIN stock_articles a ON a.id = d.art
     WHERE d.kind IN ('recu', 'rendu', 'ouverture') GROUP BY d.sup, d.art, a.record HAVING SUM(d.n) <> 0`);
-  return r.rows.map((x: any) => ({ sup: x.sup, art: x.art, name: x.art_rec.name, buy: x.art_rec.buy?.unit || 'casier', n: x.n, dep: x.art_rec.dep?.n || 0, value: x.n * (x.art_rec.dep?.n || 0) }));
+  // valued at what was charged for them, whatever the article's deposit is today
+  return r.rows.map((x: any) => ({ sup: x.sup, art: x.art, name: x.art_rec.name, buy: x.art_rec.buy?.unit || 'casier', n: x.n, dep: x.n ? Math.round(x.value / x.n) : 0, value: x.value }));
 }
 
-async function overview() {
+/** what a stock-only account may see of the suppliers: who they are and the orders, not what is owed */
+const DEBT = ['balance', 'overdue', 'nextDue', 'cratesValue'] as const;
+async function overview(u: User) {
   const today = await serviceDay();
   const sups = (await pool.query('SELECT * FROM suppliers ORDER BY record->>\'name\'')).rows.map(rowToSup);
   const all = await entriesOf(pool);
@@ -70,14 +76,17 @@ async function overview() {
     const st = settle(all.filter(e => e.sup === s.id), today);
     Object.assign(byPo, st.byPo);
     const mine = cr.filter(x => x.sup === s.id);
-    return { ...s, balance: st.balance, overdue: st.overdue, nextDue: st.nextDue, crates: mine.reduce((t, x) => t + x.n, 0), cratesValue: mine.reduce((t, x) => t + x.value, 0) };
+    const row: Record<string, unknown> = { ...s, balance: st.balance, overdue: st.overdue, nextDue: st.nextDue, crates: mine.reduce((t, x) => t + x.n, 0), cratesValue: mine.reduce((t, x) => t + x.value, 0) };
+    if (!admin(u)) for (const k of DEBT) delete row[k];
+    return row;
   });
   const pos = (await pool.query('SELECT record FROM purchase_orders ORDER BY at DESC LIMIT 150')).rows.map((r: any) => {
     const po: Po = r.record;
     const owed = po.receptions.reduce((t, x) => t + x.amount, 0);
-    return { ...po, amount: po.lines.reduce((t, l) => t + Math.round(l.cost * (po.status === 'sent' ? l.qty : l.recv)), 0), owed, left: byPo[po.id] ?? 0, paid: owed > 0 && (byPo[po.id] ?? 0) <= 0 };
+    const amount = po.lines.reduce((t, l) => t + (po.status === 'sent' ? Math.round(l.cost * l.qty) : l.amt ?? Math.round(l.cost * l.recv)), 0);
+    return admin(u) ? { ...po, amount, owed, left: byPo[po.id] ?? 0, paid: owed > 0 && (byPo[po.id] ?? 0) <= 0 } : { ...po, amount };
   });
-  return { today, suppliers: list, pos };
+  return { today, suppliers: list, pos, debts: admin(u) };
 }
 
 async function ledger(id: string) {
@@ -125,7 +134,7 @@ async function createPo(c: Client, u: User, b: any) {
   const raw: any[] = Array.isArray(b.lines) ? b.lines : [];
   const lines: PoLine[] = [];
   for (const l of raw) {
-    const qty = r3(num(l?.qty)), cost = Math.round(num(l?.cost));
+    const qty = r3(num(l?.qty)), cost = r4(num(l?.cost));
     if (!Number.isFinite(qty) || qty <= 0 || qty > 1e6) bad('Quantité commandée invalide.');
     if (!Number.isFinite(cost) || cost < 0 || cost > 1e8) bad('Prix d’achat invalide.');
     const a = (await c.query('SELECT id, record FROM stock_articles WHERE id = $1 AND active', [String(l.art || '')])).rows[0];
@@ -146,6 +155,15 @@ async function createPo(c: Client, u: User, b: any) {
 
 /** crates (or packs) a quantity of bottles fills */
 const packsOf = (a: Article, q: number) => (a.buy && a.buy.n > 0 ? Math.round(q / a.buy.n) : 0);
+/** crates a receipt brings, counted on the order's running total so splitting a delivery changes nothing */
+export const packsBetween = (a: Article, before: number, after: number) => packsOf(a, after) - packsOf(a, before);
+
+/** what returning n of the crates still owed credits: their share of what was charged for them */
+async function returnValue(c: Client, sup: string, art: string, n: number): Promise<number> {
+  const r = await c.query(`SELECT COALESCE(SUM(n),0)::int AS n, COALESCE(SUM(amount),0)::int AS v FROM deposit_moves WHERE sup = $1 AND art = $2 AND kind IN ('recu','rendu','ouverture')`, [sup, art]);
+  const { n: out, v } = r.rows[0];
+  return out > 0 ? Math.round(v * Math.min(n, out) / out) : 0;
+}
 
 async function outstanding(c: Client, sup: string, art: string): Promise<number> {
   const r = await c.query(`SELECT COALESCE(SUM(n),0)::int AS n FROM deposit_moves WHERE sup = $1 AND art = $2 AND kind IN ('recu','rendu','ouverture')`, [sup, art]);
@@ -164,10 +182,11 @@ async function receivePo(c: Client, u: User, id: string, b: any) {
   let amount = 0, deposit = 0, got = 0;
   const ref = po.id + ' · ' + s.name;
   for (const l of po.lines) {
+    const before = l.recv;
     const q = l.art in recv ? r3(num(recv[l.art])) : r3(Math.max(0, l.qty - l.recv));
     if (!Number.isFinite(q) || q < 0 || q > 1e6) bad('Quantité reçue invalide.');
     if (l.art in costs) {
-      const k = Math.round(num(costs[l.art]));
+      const k = r4(num(costs[l.art]));
       if (!Number.isFinite(k) || k < 0 || k > 1e8) bad('Prix d’achat invalide.');
       l.cost = k;
     }
@@ -179,20 +198,30 @@ async function receivePo(c: Client, u: User, id: string, b: any) {
     if (q) {
       // the average cost follows what the stock is worth (an unknown cost of 0 is replaced by the price paid)
       const held = Math.max(0, a!.qty.mag + a!.qty.bar + a!.qty.cui);
-      const avg = held > 0 && a!.cost > 0 ? Math.round((held * a!.cost + q * l.cost) / (held + q)) : l.cost;
+      const avg = Math.round(held > 0 && a!.cost > 0 ? (held * a!.cost + q * l.cost) / (held + q) : l.cost);
       // the movement is valued at the price paid
       await move(c, { ...a!, cost: l.cost }, 'reception', 'mag', q, u, ref);
       if (avg !== a!.cost) { await c.query(`UPDATE stock_articles SET record = jsonb_set(record, '{cost}', to_jsonb($2::int)) WHERE id = $1`, [a!.id, avg]); a!.cost = avg; }
       l.recv = r3(l.recv + q);
-      amount += Math.round(q * l.cost); got += 1;
+      const x = Math.round(q * l.cost);
+      l.amt = (l.amt ?? Math.round(before * l.cost)) + x;
+      amount += x; got += 1;
     }
-    if (a!.dep && a!.buy) {
-      const full = packsOf(a!, q);
-      if (e > (await outstanding(c, s.id, a!.id)) + full) bad('Plus de ' + a!.buy.unit + 's vides rendus que de ' + a!.buy.unit + 's dus pour ' + a!.name + '.');
-      if (full) await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('recu',$1,$2,$3,$4,$5,$6,$7)`, [s.id, a!.id, full, full * a!.dep.n, po.id, u.short, u.id]);
-      if (e) await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('rendu',$1,$2,$3,$4,$5,$6,$7)`, [s.id, a!.id, -e, -e * a!.dep.n, po.id, u.short, u.id]);
-      deposit += (full - e) * a!.dep.n;
-    } else if (e) bad(a!.name + ' n’a pas de consigne.');
+    const unit = a!.buy?.unit || 'casier';
+    const full = a!.dep && a!.buy ? packsBetween(a!, before, l.recv) : 0;
+    if (full) {
+      await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('recu',$1,$2,$3,$4,$5,$6,$7)`, [s.id, a!.id, full, full * a!.dep!.n, po.id, u.short, u.id]);
+      deposit += full * a!.dep!.n;
+    }
+    if (e) {
+      // empties can go back as long as crates are owed, even if the article no longer carries a deposit
+      const out = await outstanding(c, s.id, a!.id);
+      if (!out) bad(a!.name + ' n’a pas de consigne due.');
+      if (e > out) bad('Plus de ' + unit + 's vides rendus que de ' + unit + 's dus pour ' + a!.name + '.');
+      const v = await returnValue(c, s.id, a!.id, e);
+      await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('rendu',$1,$2,$3,$4,$5,$6,$7)`, [s.id, a!.id, -e, -v, po.id, u.short, u.id]);
+      deposit -= v;
+    }
   }
   if (!got && !deposit) bad('Indiquez au moins une quantité reçue.');
   const due = addDays(day, s.days || 0);
@@ -232,9 +261,9 @@ async function pay(c: Client, u: User, id: string, b: any) {
   const note = str(b.note, 200);
   const r = await c.query(`INSERT INTO supplier_ledger(sup, kind, amount, method, note, who, staff_id) VALUES ($1,'paiement',$2,$3,$4,$5,$6) RETURNING id`, [s.id, -amount, method, note, u.short, u.id]);
   const lid = String(r.rows[0].id);
-  await addExpense(c, u, { id: 'fpay-' + lid, day: await serviceDay(c), cat: 'fournisseurs', label: s.name + (note ? ' · ' + note : '') + ' · ' + METHODS[method], amount, src: method === 'especes' ? 'caisse' : 'banque', ref: 'supplier-pay:' + lid });
+  const booked = await addExpense(c, u, { id: 'fpay-' + lid, day: await serviceDay(c), cat: 'fournisseurs', label: s.name + (note ? ' · ' + note : '') + ' · ' + METHODS[method], amount, src: method === 'especes' ? 'caisse' : 'banque', ref: 'supplier-pay:' + lid });
   await logLine(c, u, 'supplier', 'Paiement fournisseur · ' + s.name + ' · ' + amount + ' F · ' + METHODS[method]);
-  return { id: lid, balance: bal - amount };
+  return { id: lid, balance: bal - amount, ...(booked ? {} : { warning: EXPENSE_WARNING }) };
 }
 
 // ---------- deposits (consignes) ----------
@@ -248,19 +277,26 @@ async function depositMove(c: Client, u: User, b: any) {
   if (kind === 'rendu' || kind === 'ouverture') {
     const s = await lockSup(c, b.sup);
     const a = await lockArt(c, String(b.art || ''));
-    if (!a || !a.dep || !a.buy) bad('Choisissez un article consigné.');
+    if (!a) bad('Choisissez un article consigné.');
+    // crates still owed can go back after the article's deposit was removed; new opening crates need a deposit
+    if (kind === 'ouverture' && (!a!.dep || !a!.buy)) bad('Choisissez un article consigné.');
+    const unit = a!.buy?.unit || 'casier';
     const n = Math.round(num(b.n));
-    if (!Number.isInteger(n) || n <= 0 || n > 100000) bad('Indiquez le nombre de ' + a!.buy!.unit + 's.');
+    if (!Number.isInteger(n) || n <= 0 || n > 100000) bad('Indiquez le nombre de ' + unit + 's.');
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['dep:' + s.id + ':' + a!.id]);
     if (kind === 'rendu') {
       const out = await outstanding(c, s.id, a!.id);
-      if (n > out) bad('Seulement ' + out + ' ' + a!.buy!.unit + '(s) de ' + a!.name + ' dus à ' + s.name + '.');
-      await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('rendu',$1,$2,$3,$4,$5,$6,$7)`, [s.id, a!.id, -n, -n * a!.dep!.n, str(b.note, 120), u.short, u.id]);
-      await c.query(`INSERT INTO supplier_ledger(sup, kind, amount, note, who, staff_id) VALUES ($1,'retour',$2,$3,$4,$5)`, [s.id, -n * a!.dep!.n, n + ' ' + a!.buy!.unit + '(s) vide(s) rendu(s) · ' + a!.name, u.short, u.id]);
+      if (!out) bad('Aucun ' + unit + ' de ' + a!.name + ' n’est dû à ' + s.name + '.');
+      if (n > out) bad('Seulement ' + out + ' ' + unit + '(s) de ' + a!.name + ' dus à ' + s.name + '.');
+      // credited at what was charged for them, not at today's deposit
+      const v = await returnValue(c, s.id, a!.id, n);
+      await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('rendu',$1,$2,$3,$4,$5,$6,$7)`, [s.id, a!.id, -n, -v, str(b.note, 120), u.short, u.id]);
+      await c.query(`INSERT INTO supplier_ledger(sup, kind, amount, note, who, staff_id) VALUES ($1,'retour',$2,$3,$4,$5)`, [s.id, -v, n + ' ' + unit + '(s) vide(s) rendu(s) · ' + a!.name, u.short, u.id]);
       await logLine(c, u, 'supplier', 'Vides rendus · ' + s.name + ' · ' + n + ' × ' + a!.name);
     } else {
-      // crates already here when the app started: owed back, their deposit was paid before
-      await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('ouverture',$1,$2,$3,0,$4,$5,$6)`, [s.id, a!.id, n, 'Stock de départ', u.short, u.id]);
+      // crates already here when the app started: owed back, their deposit was paid before (kept at today's
+      // deposit, so returning them credits that)
+      await c.query(`INSERT INTO deposit_moves(kind, sup, art, n, amount, ref, who, staff_id) VALUES ('ouverture',$1,$2,$3,$4,$5,$6,$7)`, [s.id, a!.id, n, n * a!.dep!.n, 'Stock de départ', u.short, u.id]);
       await logLine(c, u, 'supplier', 'Consignes de départ · ' + s.name + ' · ' + n + ' × ' + a!.name);
     }
     return;
@@ -289,8 +325,9 @@ async function depositMove(c: Client, u: User, b: any) {
 // ---------- routes ----------
 export function supplierRoutes(app: FastifyInstance): void {
   const p = (req: any) => (req.params || {}) as Record<string, string>;
-  readRoute(app, '/api/suppliers', canSee, async () => overview());
-  readRoute(app, '/api/suppliers/:id/ledger', canSee, async (_u, req) => ledger(p(req).id));
+  readRoute(app, '/api/suppliers', canSee, async u => overview(u));
+  // what is owed and paid: managers only
+  readRoute(app, '/api/suppliers/:id/ledger', admin, async (_u, req) => ledger(p(req).id));
   writeRoute(app, '/api/suppliers', canSee, (c, u, req) => saveSupplier(c, u, req.body), ['suppliers']);
   writeRoute(app, '/api/suppliers/:id/archive', canSee, (c, u, req) => archiveSupplier(c, u, p(req).id), ['suppliers']);
   writeRoute(app, '/api/suppliers/:id/pay', admin, (c, u, req) => pay(c, u, p(req).id, req.body), ['suppliers']);
