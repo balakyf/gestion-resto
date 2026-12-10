@@ -154,3 +154,5 @@
   .qr-item:hover:not(.out) { border-color: var(--line-2); transform: translateY(-1px); }
   .qr-cat:hover:not(.on) { border-color: var(--line-2); }
 }
+
+.qr-sheet-desc { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
