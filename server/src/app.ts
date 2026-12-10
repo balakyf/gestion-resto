@@ -17,6 +17,7 @@ import { supplierRoutes } from './suppliers.js';
 import { customerRoutes } from './customers.js';
 import { lateSaleRoutes } from './lateSales.js';
 import { pushRoutes } from './push.js';
+import './events.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   // trust only proxies on this machine or the Docker network (Apache): the client address is the one Apache adds,

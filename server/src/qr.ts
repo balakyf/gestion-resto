@@ -5,12 +5,11 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool } from './db.js';
-import { requireUser, type User } from './auth.js';
+import { requireUser } from './auth.js';
 import { applyChangeset } from './changes.js';
 import { HttpError, has } from './rules/types.js';
+import { CUSTOMER } from './publicUser.js';
 
-/** who the shared records name as the author of what a customer sends */
-const CUSTOMER: User = { id: 'qr', user: 'qr', name: 'Client', short: 'Client', ini: 'CL', role: 'Client', access: [], perms: [] };
 
 let secret: string | null = null;
 async function key(): Promise<string> {
