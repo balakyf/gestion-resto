@@ -62,6 +62,7 @@ export function entities(d: State): Record<string, unknown> {
   for (const x of d.inbox || []) if (x && x.id != null) out['alert:' + x.id] = x;
   for (const k of Object.keys(d.menu || {})) out['soldout:' + k] = d.menu[k];
   for (const k of Object.keys(d.resa || {})) out['resa:' + k] = d.resa[k];
+  for (const k of Object.keys(d.events || {})) out['event:' + k] = d.events[k];
   if (d.carte) out.carte = d.carte;
   if (d.floor) out.floor = d.floor;
   if (d.settings) out.settings = d.settings;
@@ -83,6 +84,7 @@ export function setKey(d: State, key: string, v: any): void {
   if (kind === 'order') { if (v === undefined) delete d.orders[id]; else d.orders[id] = v; }
   else if (kind === 'soldout') { if (v === undefined) delete d.menu[id]; else d.menu[id] = v; }
   else if (kind === 'resa') { d.resa ||= {}; if (v === undefined) delete d.resa[id]; else d.resa[id] = v; }
+  else if (kind === 'event') { d.events ||= {}; if (v === undefined) delete d.events[id]; else d.events[id] = v; }
   else if (kind === 'alert') arr('inbox', x => String(x.id) === id);
   else if (kind === 'staff') { if (v) { delete v.pw; delete v.pin; } arr('staff', x => x.id === id); } // codes are never kept on screen
   else if (kind === 'paid') arr('paid', x => x.id === id);

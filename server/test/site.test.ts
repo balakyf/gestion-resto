@@ -116,6 +116,15 @@ describe('public routes', () => {
       expect((await sendBooking({ ...book, tel: randTel(), ...bad })).statusCode).toBe(400);
   });
 
+  it('the Caisse confirms a request with a table, keeping where it came from', async () => {
+    const id = (await sendBooking(book)).json().id;
+    const s = await state(app, till);
+    const r = await post(app, till, cs({ ['resa:' + id]: { ...s.data.resa[id], status: 'upcoming', table: 'T4' } }, { ['resa:' + id]: s.revs['resa:' + id] }));
+    expect(r.statusCode, r.body).toBe(200);
+    const saved = (await pool.query(`SELECT value FROM entities WHERE key = $1`, ['resa:' + id])).rows[0].value;
+    expect(saved).toMatchObject({ status: 'upcoming', table: 'T4', web: true, zone: 'Terrasse', by: 'Client' });
+  });
+
   it('bookings are taken while online orders are paused', async () => {
     await post(app, till, cs({ online: { paused: true, by: 'Ama', at: 1 } }, { online: null }));
     expect((await sendBooking(book)).statusCode).toBe(200);
