@@ -13,6 +13,7 @@ import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
 import { MoveCancelSheet, MovesSheet } from './Moves';
 import { OnlineOrders, OnlineSwitch } from './OnlineOrders';
+import { Bookings, useBookingRing } from './Bookings';
 import { deliveryInfo, markOut } from './online';
 import './cashier.css';
 import { PrintSheet, useTicketCtx } from '../kitchen/Tools';
@@ -27,6 +28,8 @@ export default function Cashier() {
   const st = useAppState();
   const refs = useRefs();
   const now = useNow(15000);
+  // website bookings and event requests ring in both views
+  useBookingRing();
   const store = getStore();
   const me = store.me!;
   const [sel, setSel] = useState<string | null>(null);
@@ -182,6 +185,7 @@ export default function Cashier() {
             <span><small>Chez les serveurs</small><b className="tnum bill-ink">{money(withWaiters)}</b></span>
           </div>
           <OnlineOrders me={me.id} short={me.short} />
+          <Bookings now={now} />
           <div className="cash-tabs">
             <Seg block value={tab} onChange={setTab} options={[['pending', 'À encaisser · ' + pend.length], ['paid', 'Encaissées · ' + paid.length]]} />
           </div>

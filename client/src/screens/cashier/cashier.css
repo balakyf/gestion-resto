@@ -305,3 +305,19 @@
 @media (max-width: 1500px) { .cash-web-sw .lbl { display: none; } .cash-web-sw { width: 44px; padding: 0; justify-content: center; } }
 .cash-deliv { padding: 14px 22px 0; margin-bottom: 0; }
 .cash-web-tel.small { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* website bookings and event requests (Bookings.tsx) */
+.cash-resa { background: var(--bill-soft); border-bottom-color: var(--line); max-height: 40%; }
+.cash-resa-sub { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 4px; }
+.cash-resa-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; font-size: 14px; }
+.cash-resa-row.done { opacity: .6; }
+.resa-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.resa-table { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; }
+.resa-table b { font-size: 16px; }
+.resa-table small { font-size: 12px; color: var(--muted); }
+.resa-table.wished { border-color: var(--line-2); }
+.resa-table.taken { background: var(--line-3); }
+.resa-table.taken b { color: var(--faint); }
+.resa-table.on { border: 2px solid var(--bill-ink); padding: 9px; background: var(--surface); }
+.resa-table small.warn-ink { color: var(--warn-ink); }
+.resa-clash { display: flex; align-items: center; gap: 8px; color: var(--warn-ink); font-weight: 600; margin: 0 0 8px; }
