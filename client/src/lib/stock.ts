@@ -89,8 +89,17 @@ export function entryValue(a: Pick<Article, 'buy' | 'use'>, e: Entry | undefined
 }
 
 export const isLow = (a: Article, l: Loc): boolean => (a.min[l] || 0) > 0 && (a.qty[l] || 0) < a.min[l];
-export const lowAnywhere = (a: Article): boolean => LOCS.some(([l]) => isLow(a, l));
 export const totalQty = (a: Article): number => (a.qty.mag || 0) + (a.qty.bar || 0) + (a.qty.cui || 0);
+/** « à acheter »: the whole stock (magasin + bar + cuisine) is under the buy threshold, stored in min.mag */
+export const toBuy = (a: Article): boolean => (a.min.mag || 0) > 0 && totalQty(a) < a.min.mag;
+/** « à transférer »: the bar or the kitchen is under its own threshold and the magasin still has some */
+export const toMove = (a: Article): boolean => (a.qty.mag || 0) > 0 && (isLow(a, 'bar') || isLow(a, 'cui'));
+/** what to order, in stock units: enough to reach twice the buy threshold on the whole stock, by whole packs; 0 when nothing is needed */
+export function buyQty(a: Article): number {
+  if (!toBuy(a)) return 0;
+  const pack = a.buy && a.buy.n > 1 ? a.buy.n : 1;
+  return Math.max(1, Math.ceil(r3(a.min.mag * 2 - totalQty(a)) / pack)) * pack;
+}
 export const packText = (a: Article): string => (a.buy ? a.buy.unit + ' de ' + a.buy.n : a.use ? a.unit + ' de ' + a.use.n + ' cl' : 'à l’unité · ' + a.unit);
 
 // ---------- loading ----------
