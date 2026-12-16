@@ -81,7 +81,7 @@ export default function Manager() {
             <button key={id} type="button" className={cx('mgr-nav-btn', page === id && 'on')} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined} title={label}>
               <Icon name={icon} fill={page === id} /><span className="lbl">{label}</span>
               {id === 'dash' && nAppr > 0 && <span className="badge">{nAppr}</span>}
-              {id === 'stock' && sb.low > 0 && <span className="badge bad" title="Articles sous le seuil">{sb.low}</span>}
+              {id === 'stock' && sb.low > 0 && <span className="badge bad" title="Articles à acheter">{sb.low}</span>}
             </button>
           ))}
           <div className="mgr-nav-sep section-label"><span className="lbl">Autres écrans</span></div>

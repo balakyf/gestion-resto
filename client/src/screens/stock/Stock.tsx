@@ -5,7 +5,7 @@ import { getStore } from '../../lib/store';
 import { dateFr, fmt, hm, money, normalize, plural } from '../../lib/format';
 import { toast } from '../../lib/toast';
 import {
-  BUYS, GLASS_UNITS, LOCS, MT, STOCK_CATS, UNITS, WHY, catName, emptyEntry, entryKind, entryValue, isLow, locName, lowAnywhere, num, packText, qtyText, r3, totalQty, unitPl,
+  BUYS, GLASS_UNITS, LOCS, MT, STOCK_CATS, UNITS, WHY, catName, emptyEntry, entryKind, entryValue, isLow, locName, num, packText, qtyText, r3, toBuy, toMove, totalQty, unitPl,
   newRid, stockPost, useMoves, useStock, type Article, type Entry, type Loc, type Transfer,
 } from '../../lib/stock';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
@@ -25,10 +25,10 @@ function when(t: number): string {
   return t >= k ? hm(t) : t >= k - 86400000 ? 'Hier ' + hm(t) : dateFr(t, { day: 'numeric', month: 'short' }) + ' ' + hm(t);
 }
 
-/** how many need attention: articles under their minimum and transfers waiting */
+/** how many need attention: articles to buy (whole stock under the buy threshold) and transfers waiting */
 export function stockBadges(d: ReturnType<typeof useStock>['data']): { low: number; transfers: number } {
   if (!d) return { low: 0, transfers: 0 };
-  return { low: d.arts.filter(a => a.active && lowAnywhere(a)).length, transfers: d.transfers.filter(t => t.status !== 'received').length };
+  return { low: d.arts.filter(a => a.active && toBuy(a)).length, transfers: d.transfers.filter(t => t.status !== 'received').length };
 }
 
 export function Stock({ tab: ctl, onTab, tabs = true }: { tab?: StockTab; onTab?: (t: StockTab) => void; tabs?: boolean }) {
@@ -83,9 +83,10 @@ function Articles({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: () =
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const act = data.arts.filter(a => a.active);
-  const nLow = act.filter(lowAnywhere).length;
+  const nLow = act.filter(toBuy).length;
+  const nMove = act.filter(toMove).length;
   const nq = normalize(q.trim());
-  const list = act.filter(a => (cat === 'all' || (cat === 'low' ? lowAnywhere(a) : a.cat === cat)) && (!nq || normalize(a.name).includes(nq) || normalize(a.sup || '').includes(nq)))
+  const list = act.filter(a => (cat === 'all' || (cat === 'low' ? toBuy(a) : cat === 'move' ? toMove(a) : a.cat === cat)) && (!nq || normalize(a.name).includes(nq) || normalize(a.sup || '').includes(nq)))
     .sort((x, y) => STOCK_CATS.findIndex(c => c[0] === x.cat) - STOCK_CATS.findIndex(c => c[0] === y.cat) || x.name.localeCompare(y.name, 'fr'));
   const value = act.reduce((t, a) => t + totalQty(a) * a.cost, 0);
   const lastBar = data.counts.find(c => c.loc === 'bar');
@@ -100,9 +101,9 @@ function Articles({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: () =
           <span className="muted small">{byLoc.map(([n, v]) => n + ' ' + fmt(v)).join(' · ')}</span>
         </div>
         <button type="button" className={cx('card stk-kpi link', nLow > 0 && 'alert')} onClick={() => setCat(nLow ? 'low' : 'all')} disabled={!nLow}>
-          <span className="stk-kpi-label"><span className={cx('stk-kpi-ic', nLow > 0 && 'bad')}><Icon name={nLow ? 'warning' : 'check_circle'} /></span>Sous le seuil</span>
+          <span className="stk-kpi-label"><span className={cx('stk-kpi-ic', nLow > 0 && 'bad')}><Icon name={nLow ? 'warning' : 'check_circle'} /></span>À acheter</span>
           <b className="tnum">{nLow}</b>
-          <span className="muted small">{nLow ? (nLow > 1 ? 'articles à réapprovisionner' : 'article à réapprovisionner') + ' · voir la liste' : 'rien à réapprovisionner'}</span>
+          <span className="muted small">{nLow ? (nLow > 1 ? 'articles à acheter' : 'article à acheter') + ' · tout le stock compté · voir la liste' : 'rien à acheter'}</span>
         </button>
         <div className="card stk-kpi">
           <span className="stk-kpi-label"><span className="stk-kpi-ic"><Icon name="fact_check" /></span>Dernier inventaire du bar</span>
@@ -116,7 +117,8 @@ function Articles({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: () =
             <div className="stk-search"><Icon name="search" /><TextInput size="sm" value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un article ou un fournisseur" /></div>
             <div className="chips">
               <Chip size="sm" on={cat === 'all'} onClick={() => setCat('all')}>Tous · {act.length}</Chip>
-              {nLow > 0 && <Chip size="sm" className={cx(cat !== 'low' && 'chip-bad')} on={cat === 'low'} onClick={() => setCat('low')}>Sous le seuil · {nLow}</Chip>}
+              {nLow > 0 && <Chip size="sm" className={cx(cat !== 'low' && 'chip-bad')} on={cat === 'low'} onClick={() => setCat('low')}>À acheter · {nLow}</Chip>}
+              {nMove > 0 && <Chip size="sm" on={cat === 'move'} onClick={() => setCat('move')}>À transférer · {nMove}</Chip>}
               {STOCK_CATS.map(([id, name]) => { const n = act.filter(a => a.cat === id).length; return n ? <Chip key={id} size="sm" on={cat === id} onClick={() => setCat(id)}>{name} · {n}</Chip> : null; })}
             </div>
           </div>
@@ -126,7 +128,7 @@ function Articles({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: () =
               <span className="stk-name"><b className="ellipsis">{a.name}</b><span className="faint small ellipsis">{[catName(a.cat), a.sup, a.track === 'i' && 'compté à l’inventaire'].filter(Boolean).join(' · ')}</span></span>
               <span className="muted small">{packText(a)}</span>
               {LOCS.map(([l]) => {
-                const v = a.qty[l] || 0, low = isLow(a, l), none = !v && !a.min[l];
+                const v = a.qty[l] || 0, low = l === 'mag' ? toBuy(a) : isLow(a, l), none = !v && !a.min[l];
                 return <span key={l} className={cx('num tnum stk-q', low && 'low', v < 0 && 'neg', none && 'none')}>{none ? '—' : qtyText(a, v)}</span>;
               })}
               <span className="num tnum muted">{a.cost ? fmt(a.cost) : '—'}</span>
@@ -493,9 +495,9 @@ function ArticleSheet({ id, onClose }: { id: string | null; onClose: () => void 
           <div className="chips"><Chip size="sm" on={track === 'v'} onClick={() => setTrack('v')}>Déduit à chaque vente</Chip><Chip size="sm" on={track === 'i'} onClick={() => setTrack('i')}>Compté à l’inventaire</Chip></div>
         </Field>
       </div>
-      <Field label={'Seuil minimum (' + up + ') · alerte en dessous'}>
+      <Field label={'Seuils minimum (' + up + ')'} hint="Achat : alerte quand tout le stock (magasin + bar + cuisine) passe en dessous. Bar et cuisine : demande de transfert en dessous.">
         <div className="grid-3">{LOCS.map(([l, n]) => (
-          <div key={l} className="stk-loc-in"><span className="faint small">{n}</span><TextInput size="sm" inputMode="decimal" value={min[l]} onChange={e => setMin(m => ({ ...m, [l]: e.target.value.replace(/[^\d.,]/g, '') }))} placeholder="0" /></div>
+          <div key={l} className="stk-loc-in"><span className="faint small">{l === 'mag' ? 'Achat · tout le stock' : n}</span><TextInput size="sm" inputMode="decimal" value={min[l]} onChange={e => setMin(m => ({ ...m, [l]: e.target.value.replace(/[^\d.,]/g, '') }))} placeholder="0" /></div>
         ))}</div>
       </Field>
       {!id && (
