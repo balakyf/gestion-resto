@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { EARLIER_DONE, NO_ANSWER, SIGNED_OUT, entryValue, newRid, qtyText, readRecipe, recipeCost, stockPost, type Article } from './stock';
+import { EARLIER_DONE, NO_ANSWER, SIGNED_OUT, buyQty, entryValue, newRid, qtyText, readRecipe, recipeCost, stockPost, toBuy, toMove, type Article } from './stock';
 
 const pils = { unit: 'btl', buy: { unit: 'casier', n: 12 }, use: null };
 const jw = { unit: 'btl', buy: null, use: { unit: 'cl' as const, n: 70 } };
@@ -28,6 +28,30 @@ describe('stock quantities', () => {
     expect(r.v).toEqual({ Grand: [['jw', 4]] });
     const arts = [{ id: 'jw', cost: 28000, use: { unit: 'cl', n: 70 } }, { id: 'a', cost: 100, use: null }] as unknown as Article[];
     expect(recipeCost([['jw', 4], ['a', 2]], arts)).toBe(1600 + 200);
+  });
+});
+
+describe('buy alert', () => {
+  type Q = Partial<Record<'mag' | 'bar' | 'cui', number>>;
+  const art = (qty: Q, min: Q, buy: Article['buy'] = null) =>
+    ({ id: 'x', active: true, unit: 'btl', buy, use: null, cost: 0, qty: { mag: 0, bar: 0, cui: 0, ...qty }, min: { mag: 0, bar: 0, cui: 0, ...min } }) as unknown as Article;
+
+  it('asks to buy only when the whole stock is under the buy threshold', () => {
+    expect(toBuy(art({ mag: 0, bar: 50 }, { mag: 24, bar: 12 }))).toBe(false);
+    expect(toBuy(art({ mag: 0, bar: 20 }, { mag: 24, bar: 12 }))).toBe(true);
+    expect(toBuy(art({}, {}))).toBe(false);
+    expect(toBuy(art({ mag: -5, bar: 30 }, { mag: 26 }))).toBe(true);
+  });
+  it('asks for a transfer only when the magasin still has some', () => {
+    expect(toMove(art({ mag: 24, bar: 5 }, { bar: 12 }))).toBe(true);
+    expect(toMove(art({ mag: 0, bar: 5 }, { bar: 12 }))).toBe(false);
+    expect(toMove(art({ mag: 24, cui: 1 }, { cui: 2 }))).toBe(true);
+    expect(toMove(art({ mag: 24, bar: 20 }, { bar: 12 }))).toBe(false);
+  });
+  it('suggests enough to reach twice the buy threshold, by whole crates', () => {
+    expect(buyQty(art({ mag: 8, bar: 12 }, { mag: 24 }, { unit: 'casier', n: 12 }))).toBe(36);
+    expect(buyQty(art({ mag: 8, bar: 12 }, { mag: 24 }))).toBe(28);
+    expect(buyQty(art({ mag: 0, bar: 50 }, { mag: 24 }))).toBe(0);
   });
 });
 
