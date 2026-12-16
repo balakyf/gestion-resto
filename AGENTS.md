@@ -88,3 +88,8 @@
 ## Menu photos
 - Every dish or drink photo goes through `FitPhoto` (`client/src/ui/ui.tsx`, style `.ph-fit` in `client/src/styles/base.css`). It shows the whole photo and fills the empty sides with a blurred copy of the same photo, so no grey bars. Used by the tablet tiles and options sheet, the back-office Carte, the QR menu and the website menu.
 - The screen's own class (`item-ph`, `opt-photo`, `dish-photo`, `qr-ph`, `qr-sheet-ph`) only sets the size and corners. Do not add `background-size` or `object-fit` there.
+
+## Stock: buy alert and transfer alert
+- Each article has three thresholds in `min`. `min.mag` is the buy threshold, on the whole stock (magasin + bar + cuisine). `min.bar` and `min.cui` drive the station's transfer request from the magasin (`isLowAt`, `askFor` in `server/src/stock.ts`).
+- The rules are in `client/src/lib/stock.ts` (tested): `toBuy` (whole stock under `min.mag`), `toMove` (bar or cuisine under its threshold while the magasin still has some), `buyQty` (enough to reach twice the buy threshold, by whole packs).
+- `toBuy` drives the « À acheter » card and filter on the stock page, the red badge in the back-office menu (`stockBadges`), and « Proposer les quantités » on a purchase order (`Supply.tsx`). « À transférer » is a filter only.
