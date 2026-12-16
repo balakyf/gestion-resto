@@ -7,9 +7,9 @@ import { toast } from '../../lib/toast';
 import { FitPhoto, Icon, cx } from '../../ui/ui';
 import { ClosedNote, DeliveryForm, DeliveryStatus, type OnlineInfo } from '../qr/Delivery';
 import { ItemSheet, type QItem } from '../qr/ItemSheet';
-import { ORDER } from './content';
+import { ORDER, SITE_MERGED_CATS } from './content';
 import { F, Title, dishPhoto, telHref } from './bits';
-import { hoursLine, lowestPrice } from './siteRules';
+import { hoursLine, lowestPrice, siteCats } from './siteRules';
 import type { SiteData } from './Site';
 
 export interface CartLine { key: string; id: string; name: string; qty: number; sel: Record<number, number[]>; detail: string; unit: number; note: string }
@@ -21,7 +21,7 @@ export function MenuSection({ data, failed, onRetry, cart, onAdd }: {
   const [side, setSide] = useState<'cuisine' | 'bar'>('cuisine');
   const [cat, setCat] = useState('');
   const [item, setItem] = useState<QItem | null>(null);
-  const cats = (data?.cats || []).filter(c => c.dest === side);
+  const cats = siteCats(data?.cats || [], SITE_MERGED_CATS).filter(c => c.dest === side);
   // the first category of the side, until the customer picks one (or when the picked one left the menu)
   useEffect(() => { if (!cats.some(c => c.id === cat)) setCat(cats[0]?.id || ''); }, [side, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const out = useMemo(() => new Set(data?.soldout || []), [data]);
@@ -33,7 +33,8 @@ export function MenuSection({ data, failed, onRetry, cart, onAdd }: {
     if (it.groups.length) return setItem(it);
     onAdd(it, 1, {}, '');
   };
-  const items = (data?.items || []).filter(i => i.cat === cat);
+  const dishesOf = (ids: string[]) => ids.flatMap(id => (data?.items || []).filter(i => i.cat === id));
+  const items = dishesOf(cats.find(c => c.id === cat)?.ids || []);
   const sides = (['cuisine', 'bar'] as const).filter(s => (data?.cats || []).some(c => c.dest === s));
 
   return (
@@ -57,7 +58,7 @@ export function MenuSection({ data, failed, onRetry, cart, onAdd }: {
         )}
         <div className="site-cats">
           {cats.map(c => {
-            const its = data.items.filter(i => i.cat === c.id), pic = its.find(i => i.photo), on = c.id === cat;
+            const its = dishesOf(c.ids), pic = its.find(i => i.photo), on = c.id === cat;
             return (
               <button key={c.id} type="button" className={cx('site-cat', on && 'on')} onClick={() => setCat(c.id)}>
                 <span className="site-photo round lg">{pic?.photo ? <FitPhoto src={dishPhoto(pic.id, pic.photo)} lazy /> : <Icon name={c.dest === 'bar' ? 'local_bar' : 'restaurant'} />}<span className="count">{its.length}</span></span>

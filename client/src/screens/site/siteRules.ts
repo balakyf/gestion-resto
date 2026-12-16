@@ -97,3 +97,21 @@ export function hoursLine(h: Hours): string {
   const names = days.map(d => WEEK[d]);
   return (names.length > 1 ? names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1] : names[0] || 'fermé') + at;
 }
+
+export interface SiteCat { id: string; name: string; dest: 'cuisine' | 'bar'; ids: string[] }
+/** the categories as the website shows them: each group of `merge` becomes one card named by the group, where its
+ *  first category stands, with its categories' dishes in the group's order. A group with only one of its categories
+ *  on the menu leaves it alone. The back office, tablets and QR menu keep the real categories. */
+export function siteCats(cats: { id: string; name: string; dest: 'cuisine' | 'bar' }[], merge: { name: string; ids: string[] }[]): SiteCat[] {
+  const out: SiteCat[] = [];
+  const done = new Set<string>();
+  for (const c of cats) {
+    if (done.has(c.id)) continue;
+    const g = merge.find(m => m.ids.includes(c.id));
+    const here = g ? g.ids.filter(id => cats.some(x => x.id === id && x.dest === c.dest)) : [];
+    if (!g || here.length < 2) { out.push({ ...c, ids: [c.id] }); continue; }
+    here.forEach(id => done.add(id));
+    out.push({ id: here[0], name: g.name, dest: c.dest, ids: here });
+  }
+  return out;
+}

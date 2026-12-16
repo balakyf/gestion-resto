@@ -92,6 +92,9 @@ export const MAISON = {
   ],
 };
 
+/** categories shown as one on the website only (by category id, so renaming them in the back office keeps it) */
+export const SITE_MERGED_CATS = [{ name: 'Poulet & Pintade braisés', ids: ['poulet', 'pintade'] }];
+
 export const ORDER = {
   kicker: 'La carte · commande en ligne',
   text: 'Nous vous appelons pour confirmer la commande et les frais de livraison. Paiement en espèces au livreur.',
