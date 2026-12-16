@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { getStore } from '../../lib/store';
 import { dateFr, fmt, money, plural } from '../../lib/format';
 import { toast } from '../../lib/toast';
-import { useStock, num, unitPl, type Article } from '../../lib/stock';
+import { buyQty, toBuy, useStock, num, unitPl, type Article } from '../../lib/stock';
 import { dayShort, postApi, today, useApi, useRid } from '../../lib/people';
 import { Btn, Chip, Empty, ErrorLine, Field, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
 import '../manager/people.css';
@@ -101,11 +101,11 @@ function NewPoSheet({ data, arts, onClose, onDone }: { data: Overview; arts: Art
   const active = arts.filter(a => a.active);
   const supRec = sups.find(s => s.id === sup);
   const theirs = active.filter(a => supRec && a.sup && a.sup.trim().toLowerCase() === supRec.name.trim().toLowerCase());
-  const low = theirs.filter(a => (a.min.mag || 0) > 0 && (a.qty.mag || 0) < a.min.mag);
+  const low = theirs.filter(toBuy);
   const art = (id: string) => active.find(a => a.id === id);
   const add = (a: Article, n = 1) => setLines(l => (l.some(x => x.art === a.id) ? l : l.concat({ art: a.id, n: String(n), price: String(Math.round(a.cost * perPack(a))) })));
   const suggest = () => {
-    for (const a of low) add(a, Math.max(1, Math.ceil((a.min.mag * 2 - (a.qty.mag || 0)) / perPack(a))));
+    for (const a of low) add(a, buyQty(a) / perPack(a));
   };
   const total = lines.reduce((t, l) => t + num(l.n) * num(l.price), 0);
   const save = async () => {
@@ -120,7 +120,7 @@ function NewPoSheet({ data, arts, onClose, onDone }: { data: Overview; arts: Art
     <Sheet title="Nouveau bon de commande" onClose={onClose} width="xwide"
       foot={<><span className="grow">Total estimé <b className="tnum">{money(total)}</b></span><Btn variant="soft" size="lg" onClick={onClose}>Annuler</Btn><Btn variant="primary" size="lg" onClick={() => void save()}>Enregistrer le bon</Btn></>}>
       <Field label="Fournisseur"><div className="chips">{sups.map(s => <Chip key={s.id} size="sm" on={sup === s.id} onClick={() => { setSup(s.id); setLines([]); }}>{s.name}</Chip>)}</div></Field>
-      {low.length > 0 && <div className="stk-note"><Icon name="lightbulb" /><span className="grow">{plural(low.length, 'article', 'articles')} de ce fournisseur sous le seuil au magasin.</span><Btn variant="outline" size="sm" onClick={suggest}>Proposer les quantités</Btn></div>}
+      {low.length > 0 && <div className="stk-note"><Icon name="lightbulb" /><span className="grow">{plural(low.length, 'article', 'articles')} de ce fournisseur sous le seuil d’achat (tout le stock compté).</span><Btn variant="outline" size="sm" onClick={suggest}>Proposer les quantités</Btn></div>}
       <div className="card stk-table">
         <div className="stk-row th pol"><span>Article</span><span>Quantité</span><span>Prix</span><span className="num">Total</span><span /></div>
         {lines.map((l, i) => {
