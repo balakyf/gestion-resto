@@ -15,11 +15,12 @@ import { Reports } from './Reports';
 import { Expenses } from './Expenses';
 import { Journal } from './Journal';
 import { Reservations } from './Reservations';
+import { Compte } from './Compte';
 import { Stock, stockBadges } from '../stock/Stock';
 import { useStock } from '../../lib/stock';
 import './manager.css';
 
-export type Page = 'dash' | 'orders' | 'resa' | 'reports' | 'expenses' | 'carte' | 'stock' | 'staff' | 'clients' | 'salle' | 'journal' | 'etab';
+export type Page = 'dash' | 'orders' | 'resa' | 'reports' | 'expenses' | 'carte' | 'stock' | 'staff' | 'clients' | 'salle' | 'journal' | 'etab' | 'compte';
 const PAGES: [Page, string, string][] = [
   ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['resa', 'event_seat', 'Réservations'], ['reports', 'monitoring', 'Ventes & rapports'], ['expenses', 'payments', 'Dépenses'], ['carte', 'restaurant_menu', 'Carte & prix'], ['stock', 'inventory_2', 'Stock'],
   ['staff', 'badge', 'Équipe'], ['clients', 'groups', 'Clients'], ['salle', 'table_restaurant', 'Salle'], ['journal', 'history', 'Journal d’activité'], ['etab', 'storefront', 'Établissement'],
@@ -28,12 +29,14 @@ const OTHER: [string, string, string][] = [['/caisse', 'point_of_sale', 'Caisse'
 
 function pageFromUrl(): Page {
   const p = new URLSearchParams(location.search).get('page') as Page | null;
-  return p && PAGES.some(x => x[0] === p) ? p : 'dash';
+  return p && (p === 'compte' || PAGES.some(x => x[0] === p)) ? p : 'dash';
 }
 
 export default function Manager() {
   const st = useAppState();
-  const me = getStore().me!;
+  const me0 = getStore().me!;
+  // the saved record, so a name changed in « Mon compte » shows at once
+  const me = st.staff?.find(x => x.id === me0.id) || me0;
   const [page, setPage] = useState<Page>(pageFromUrl);
   const [orderSel, setOrderSel] = useState<string | null>(null);
 
@@ -67,6 +70,7 @@ export default function Manager() {
     salle: ['Salle', 'Zones et tables du plan de salle · visibles tout de suite sur les tablettes'],
     journal: ['Journal d’activité', 'Qui a fait quoi et quand, sur tous les écrans'],
     etab: ['Établissement', 'Nom, adresse et identifiants imprimés sur les tickets'],
+    compte: ['Mon compte', 'Vos informations et votre mot de passe'],
   };
 
   return (
@@ -90,8 +94,10 @@ export default function Manager() {
           ))}
         </div>
         <div className="mgr-me">
-          <Avatar ini={me.ini} />
-          <span className="mgr-me-text"><b className="ellipsis">{me.name}</b><span className="faint">{me.role || 'Manager'}</span></span>
+          <button type="button" className={cx('mgr-me-btn', page === 'compte' && 'on')} onClick={() => go('compte')} title="Mon compte : informations et mot de passe" aria-current={page === 'compte' ? 'page' : undefined}>
+            <Avatar ini={me.ini} />
+            <span className="mgr-me-text"><b className="ellipsis">{me.name}</b><span className="faint">Mon compte</span></span>
+          </button>
           <button type="button" className="icon-btn" title="Se déconnecter" aria-label="Se déconnecter" onClick={() => void logout()}><Icon name="logout" /></button>
         </div>
       </nav>
@@ -113,6 +119,7 @@ export default function Manager() {
           {page === 'salle' && <Salle />}
           {page === 'journal' && <Journal />}
           {page === 'etab' && <Etab />}
+          {page === 'compte' && <Compte />}
         </div>
       </main>
     </div>

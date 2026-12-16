@@ -5,6 +5,8 @@
 - Staff accounts are saved through the generic changeset route. The rule is `server/src/rules/staff.ts`: admin only, 8 characters minimum, a new `pw` ends that person's sessions. `pin` is the clock-in PIN.
 - Back-office team screen: `client/src/screens/manager/Staff.tsx` (create, edit, suspend, « Nouveaux codes », « Changer le mot de passe »). Journal lines come from the `{ kind: 'staff', text }` returned by `store.update`. Never put a password in that text.
 - Sign-in gate for every screen: `client/src/app/Boot.tsx`. The tablet has its own form: `client/src/screens/tablet/Login.tsx`. Both call `login()` in `client/src/lib/store.ts`, which checks that the browser kept the session.
+- « Mon compte » in the back office: `client/src/screens/manager/Compte.tsx`, opened by tapping one's own name at the bottom of the menu (`?page=compte`). It changes one's name, username and phone (staff changeset, so admin only) and one's password.
+- Changing one's own password goes through `POST /api/auth/password` (asks the current one). It signs out the person's other devices and keeps this one. The form is shared: `client/src/ui/PasswordForm.tsx`, also used by the tablet's Profil > Compte. Never use the staff changeset `pw` for oneself: it ends every session, this one too.
 - In production the cookie is https-only (`COOKIE_SECURE=1` in `deploy/Dockerfile`). A page opened with `http://` cannot keep a session. The server sends HSTS for that reason (`server/src/app.ts`).
 
 ## Tests

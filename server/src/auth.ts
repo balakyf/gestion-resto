@@ -132,6 +132,8 @@ export function authRoutes(app: FastifyInstance): void {
     recordSuccess(name);
     if (String(password || '').length < MIN_PASSWORD) return reply.code(400).send({ error: 'Le nouveau mot de passe doit contenir au moins ' + MIN_PASSWORD + ' caractères.' });
     await pool.query('UPDATE staff SET password_hash = $2 WHERE id = $1', [req.user!.id, await hashSecret(String(password))]);
+    // the other devices signed in with the old password are signed out; this one stays signed in
+    await pool.query('DELETE FROM sessions WHERE staff_id = $1 AND token <> $2', [req.user!.id, req.cookies?.[COOKIE] || '']);
     return { ok: true };
   });
   app.post('/api/auth/verify', { preHandler: requireUser }, async (req, reply) => {

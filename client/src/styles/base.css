@@ -308,3 +308,8 @@ img.qr-mark.big.logo { height: 170px !important; }
 .ph-fit > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ph-fit > .ph-fit-bg { object-fit: cover; transform: scale(1.3); filter: blur(18px) saturate(1.2); opacity: .9; }
 .ph-fit > .ph-fit-img { object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .18)); }
+
+/* « Changer le mot de passe » (ui/PasswordForm.tsx): tablet and back office */
+.pw-rules { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--faint); }
+.pw-rules span { display: flex; align-items: center; gap: 8px; }
+.pw-rules span.ok { color: var(--ok-ink); }

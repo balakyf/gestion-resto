@@ -3,11 +3,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { getStore } from '../../lib/store';
 import { api } from '../../lib/api';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
-import { toast } from '../../lib/toast';
 import { cap, covers, dateFr, fmt, hm, money, plural } from '../../lib/format';
-import { Avatar, Btn, Empty, ErrorLine, Field, Icon, PasswordInput, cx } from '../../ui/ui';
+import { Avatar, Btn, Empty, Icon, cx } from '../../ui/ui';
 import { lock, type TabletScreen } from './Tablet';
 import { PushPanel } from './PushSetup';
+import { PasswordForm } from '../../ui/PasswordForm';
 
 type Row = { key: string; table: string; zone: string; g: number; at: number; end?: number; live: boolean; bill: boolean; lines: { name: string; qty: number; unit: number; detail: string; status?: string; reason?: string; unavail?: boolean }[] };
 const SL: Record<string, string> = { sent: 'Envoyé', prep: 'En préparation', ready: 'Prêt', served: 'Servi', cancelReq: 'Annulation demandée' };
@@ -195,33 +195,11 @@ function Hours({ now }: { now: number }) {
 }
 
 function Account() {
-  const [pw0, setPw0] = useState(''), [pw1, setPw1] = useState(''), [pw2, setPw2] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const ok1 = pw1.length >= 8, ok2 = !!pw1 && pw1 === pw2;
-  const save = async () => {
-    if (!pw0) return setErr('Saisissez votre mot de passe actuel.');
-    if (pw1.length < 8) return setErr('Le nouveau mot de passe doit contenir au moins 8 caractères.');
-    if (pw1 !== pw2) return setErr('Les deux nouveaux mots de passe ne correspondent pas.');
-    if (pw1 === pw0) return setErr('Choisissez un mot de passe différent de l’actuel.');
-    setBusy(true);
-    const r = await api('POST', '/api/auth/password', { old: pw0, password: pw1 });
-    setBusy(false);
-    if (r.status !== 200) return setErr((r.data && r.data.error) || 'Serveur injoignable, réessayez.');
-    setPw0(''); setPw1(''); setPw2(''); setErr('');
-    toast('Mot de passe modifié');
-  };
   return (
     <>
       <div className="pf-head"><h2>Compte</h2><span className="muted">Identifiant et mot de passe</span></div>
       <div className="card pf-account">
-        <Field label="Mot de passe actuel"><PasswordInput value={pw0} onChange={v => { setPw0(v); setErr(''); }} autoComplete="current-password" /></Field>
-        <Field label="Nouveau mot de passe"><PasswordInput value={pw1} onChange={v => { setPw1(v); setErr(''); }} autoComplete="new-password" /></Field>
-        <Field label="Confirmer le nouveau mot de passe"><PasswordInput value={pw2} onChange={v => { setPw2(v); setErr(''); }} autoComplete="new-password" /></Field>
-        <div className="pw-rules">
-          <span className={cx(ok1 && 'ok')}><Icon name={ok1 ? 'check_circle' : 'radio_button_unchecked'} size={18} />8 caractères au moins</span>
-          <span className={cx(ok2 && 'ok')}><Icon name={ok2 ? 'check_circle' : 'radio_button_unchecked'} size={18} />Les deux saisies correspondent</span>
-        </div>
-        <ErrorLine>{err}</ErrorLine>
-        <Btn variant="primary" size="lg" onClick={save} disabled={busy}>Changer le mot de passe</Btn>
+        <PasswordForm />
       </div>
     </>
   );

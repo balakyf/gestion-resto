@@ -392,9 +392,6 @@
 .pf-lines { padding: 4px 18px 14px 84px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .bad-ink { color: var(--bad-ink); }
 .pf-account { padding: 22px; display: flex; flex-direction: column; gap: 16px; max-width: 520px; }
-.pw-rules { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--faint); }
-.pw-rules span { display: flex; align-items: center; gap: 8px; }
-.pw-rules span.ok { color: var(--ok-ink); }
 @media (max-width: 900px) {
   .pf { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .pf-side { border-right: 0; border-bottom: 1px solid var(--line); padding: 14px; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

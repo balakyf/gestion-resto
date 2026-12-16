@@ -105,6 +105,16 @@ describe('changing one’s own password', () => {
     expect(ok.statusCode).toBe(200);
     await login(app, 'kossi', 'nouveau1');
   });
+
+  it('signs out the other devices but keeps this one signed in', async () => {
+    const app = await appForTest();
+    await mkStaff('kossi', ['admin']);
+    const here = await login(app, 'kossi'), other = await login(app, 'kossi');
+    const ok = await app.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie: here }, payload: { old: 'secret123', password: 'nouveau1' } });
+    expect(ok.statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: here } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie: other } })).statusCode).toBe(401);
+  });
 });
 
 describe('password strength and sign-in throttling (C3)', () => {
