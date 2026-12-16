@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../lib/types';
-import { BOOK_TIMES, barCards, hoursLine, bookDays, bookTimes, bookingError, dayLabel, eventDays, eventError, lowestPrice, waLink } from './siteRules';
+import { BOOK_TIMES, barCards, hoursLine, bookDays, bookTimes, bookingError, dayLabel, eventDays, eventError, lowestPrice, siteCats, waLink } from './siteRules';
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const item = (id: string, cat: string, price: number, o: Partial<Item> = {}): Item => ({ id, name: id[0].toUpperCase() + id.slice(1), cat, price, groups: [], ...o });
@@ -76,5 +76,24 @@ describe('website rules', () => {
     expect(dayLabel('2026-12-08')).toBe('mardi 8 décembre');
     expect(waLink('+228 70 21 23 23')).toBe('https://wa.me/22870212323');
     expect(waLink('12 34')).toBe('');
+  });
+
+  it('shows chicken and guinea fowl as one category on the website, in place of the first', () => {
+    const cats = [
+      { id: 'signature', name: 'La Signature', dest: 'cuisine' as const },
+      { id: 'poulet', name: 'Poulet local braisé', dest: 'cuisine' as const },
+      { id: 'pintade', name: 'Pintade braisée', dest: 'cuisine' as const },
+      { id: 'fufu', name: 'Fufu du village', dest: 'cuisine' as const },
+    ];
+    const merge = [{ name: 'Poulet & Pintade braisés', ids: ['poulet', 'pintade'] }];
+    expect(siteCats(cats, merge)).toEqual([
+      { id: 'signature', name: 'La Signature', dest: 'cuisine', ids: ['signature'] },
+      { id: 'poulet', name: 'Poulet & Pintade braisés', dest: 'cuisine', ids: ['poulet', 'pintade'] },
+      { id: 'fufu', name: 'Fufu du village', dest: 'cuisine', ids: ['fufu'] },
+    ]);
+    // one of the two gone from the menu: the other keeps its own name
+    expect(siteCats(cats.filter(c => c.id !== 'pintade'), merge).map(c => c.name)).toEqual(['La Signature', 'Poulet local braisé', 'Fufu du village']);
+    // the guinea fowl listed first: the group takes its place, chicken still first inside
+    expect(siteCats([cats[2], cats[0], cats[1]], merge).map(c => [c.name, c.ids])).toEqual([['Poulet & Pintade braisés', ['poulet', 'pintade']], ['La Signature', ['signature']]]);
   });
 });
