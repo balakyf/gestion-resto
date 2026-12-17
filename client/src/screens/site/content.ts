@@ -4,17 +4,17 @@
 
 export interface Photo { src: string; credit: string; href: string }
 
-/** stock photos from Unsplash until the owner sends real ones; the credit line stays under each */
+/** the restaurant's own photos live in client/public/site/ (no credit); the rest are still Unsplash stock photos, with their credit line */
 export const PHOTOS: Record<string, Photo> = {
   "party": {
-    "src": "https://images.unsplash.com/photo-1681657687044-9bde75edb38e?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8YmlydGhkYXklMjBwYXJ0eSUyMGRpbm5lciUyMG91dGRvb3J8ZW58MHwwfHx8MTc5Njc1MDk1NHww&ixlib=rb-4.1.0&w=1400&q=75&auto=format&fit=crop",
-    "credit": "Photo : Bohdan / Unsplash",
-    "href": "https://unsplash.com/@undiabler"
+    "src": "/site/party.jpg",
+    "credit": "",
+    "href": ""
   },
   "dot": {
-    "src": "https://images.unsplash.com/photo-1660675133902-acd1b057f75d?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8YWZyaWNhbiUyMHdlZGRpbmclMjBjZWxlYnJhdGlvbnxlbnwwfDB8fHwxNzk2NzUwOTUzfDA&ixlib=rb-4.1.0&w=1400&q=75&auto=format&fit=crop",
-    "credit": "Photo : Emmanuel Yeboah Okine / Unsplash",
-    "href": "https://unsplash.com/@emmanuel_okine"
+    "src": "/site/dot.jpg",
+    "credit": "",
+    "href": ""
   },
   "lounge": {
     "src": "https://images.unsplash.com/photo-1621275471769-e6aa344546d5?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8bG91bmdlJTIwYmFyJTIwbmlnaHQlMjBjb2NrdGFpbHN8ZW58MHwwfHx8MTc5Njc1MDk1MXww&ixlib=rb-4.1.0&w=1400&q=75&auto=format&fit=crop",
@@ -27,14 +27,14 @@ export const PHOTOS: Record<string, Photo> = {
     "href": "https://unsplash.com/@jaywennington"
   },
   "paillote": {
-    "src": "https://images.unsplash.com/photo-1728436505243-94c6a789ab0f?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8dGhhdGNoZWQlMjByb29mJTIwaHV0JTIwcmVzdGF1cmFudHxlbnwwfDB8fHwxNzk2NzUwOTUwfDA&ixlib=rb-4.1.0&w=1400&q=75&auto=format&fit=crop",
-    "credit": "Photo : su kadi / Unsplash",
-    "href": "https://unsplash.com/@dikadi16"
+    "src": "/site/paillote.jpg",
+    "credit": "",
+    "href": ""
   },
   "esplanade": {
-    "src": "https://images.unsplash.com/photo-1786468539777-fa9c5eae293d?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8b3V0ZG9vciUyMHJlc3RhdXJhbnQlMjBjb3VydHlhcmQlMjBldmVuaW5nfGVufDB8MHx8fDE3OTY3NTA5NTF8MA&ixlib=rb-4.1.0&w=1400&q=75&auto=format&fit=crop",
-    "credit": "Photo : Thilina Alagiyawanna / Unsplash",
-    "href": "https://unsplash.com/@thilinaalagiyawanna"
+    "src": "/site/esplanade.jpg",
+    "credit": "",
+    "href": ""
   },
   "delivery": {
     "src": "https://images.unsplash.com/photo-1600728619239-d2a73f7aa541?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8Zm9vZCUyMGRlbGl2ZXJ5JTIwYmFnfGVufDB8MHx8fDE3OTY3NDk0MDB8MA&ixlib=rb-4.1.0&w=1200&q=80&auto=format&fit=crop",
@@ -42,9 +42,9 @@ export const PHOTOS: Record<string, Photo> = {
     "href": "https://unsplash.com/@jontyson"
   },
   "terrace": {
-    "src": "https://images.unsplash.com/photo-1759050475187-674550fa911e?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8cmVzdGF1cmFudCUyMHRlcnJhY2UlMjBvdXRkb29yJTIwZGluaW5nfGVufDB8MHx8fDE3OTY3NDk0MDB8MA&ixlib=rb-4.1.0&w=1200&q=80&auto=format&fit=crop",
-    "credit": "Photo : Johan Mouchet / Unsplash",
-    "href": "https://unsplash.com/@johanmouchet"
+    "src": "/site/terrace.jpg",
+    "credit": "",
+    "href": ""
   },
   "room": {
     "src": "https://images.unsplash.com/photo-1667388969250-1c7220bf3f37?ixid=M3wxMDU0NjI5fDB8MXxzZWFyY2h8MXx8cmVzdGF1cmFudCUyMGludGVyaW9yJTIwd2FybXxlbnwwfDB8fHwxNzk2NzQ5NDAwfDA&ixlib=rb-4.1.0&w=1200&q=80&auto=format&fit=crop",
