@@ -1,38 +1,53 @@
 // Clock-in at the till: each person taps their name and types their personal PIN, on arrival and on leaving.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { hm } from '../../lib/format';
 import { toast } from '../../lib/toast';
-import { postApi, useApi } from '../../lib/people';
+import { newRid, postApi, useApi } from '../../lib/people';
 import { Avatar, Btn, Empty, ErrorLine, Icon, Sheet, cx } from '../../ui/ui';
 import '../manager/people.css';
 
 type Person = { id: string; name: string; short: string; ini: string; role: string; in: number | null; planned: string | null };
 
-export function ClockInButton() {
+/** `onOpenChange` lets the till pause its own keyboard shortcuts while PINs are typed here */
+export function ClockInButton({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
+  const show = (v: boolean) => { setOpen(v); onOpenChange?.(v); };
   return (
     <>
-      <Btn variant="outline" size="md" icon="badge" className="cash-shift-btn sec" title="Pointage" onClick={() => setOpen(true)}><span className="lbl">Pointage</span></Btn>
-      {open && <ClockInSheet onClose={() => setOpen(false)} />}
+      <Btn variant="outline" size="md" icon="badge" className="cash-shift-btn sec" title="Pointage" onClick={() => show(true)}><span className="lbl">Pointage</span></Btn>
+      {open && <ClockInSheet onClose={() => show(false)} />}
     </>
   );
 }
 
+// an attempt whose answer was lost, per person: typed again (even after closing the sheet), the same PIN reuses its
+// request id, so an arrival the server already recorded is not turned into a departure
+const unsure = new Map<string, { pin: string; rid: string }>();
+
 function ClockInSheet({ onClose }: { onClose: () => void }) {
   const { data, error, reload } = useApi<{ day: string; staff: Person[] }>('/api/team/board');
   const [who, setWho] = useState<Person | null>(null);
+  const whoRef = useRef(who);
+  whoRef.current = who;
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (p: string) => {
     if (!who || busy) return;
+    const staff = who.id;
+    const u = unsure.get(staff);
+    const rid = u && u.pin === p ? u.rid : newRid();
     setBusy(true);
-    const r = await postApi('/api/team/clock', { staff: who.id, pin: p });
+    const r = await postApi('/api/team/clock', { staff, pin: p }, rid);
     setBusy(false);
-    if (!r.ok) { setErr(r.error); setPin(''); return; }
+    if (!r.ok && r.unsure) unsure.set(staff, { pin: p, rid }); else unsure.delete(staff);
+    // the screen may now show someone else: only touch it if it is still this person's
+    const mine = whoRef.current?.id === staff;
+    if (!r.ok) { if (mine) { setErr(r.error); setPin(''); } return; }
     const d = r.data;
     toast(d.action === 'in' ? 'Bonjour ' + d.name + ' · arrivée ' + hm(d.at) + (d.late > 5 ? ' · retard ' + d.late + ' min' : '') : 'Au revoir ' + d.name + ' · départ ' + hm(d.at));
-    setWho(null); setPin(''); setErr(''); reload();
+    if (mine) { setWho(null); setPin(''); setErr(''); }
+    reload();
   };
   const key = (k: string) => {
     setErr('');

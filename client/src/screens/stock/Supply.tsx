@@ -13,10 +13,13 @@ export const SUPPLY_TABS: ['po' | 'sup' | 'dep', string, string][] = [['po', 'lo
 /** these tabs carry their own buttons */
 export const supplyActions = (): Record<'po' | 'sup' | 'dep', ReactNode> => ({ po: null, sup: null, dep: null });
 
+/** what is owed (balance, overdue, due date, crates' value) only comes to managers */
 type Supplier = { id: string; name: string; what: string; tel: string; days: number; note: string; active: boolean; balance: number; overdue: number; nextDue: string | null; crates: number; cratesValue: number };
 type PoLine = { art: string; name: string; unit: string; qty: number; cost: number; recv: number };
 type Po = { id: string; sup: string; status: 'sent' | 'partial' | 'received' | 'cancelled'; at: number; by: string; note: string; expected: string; lines: PoLine[]; amount: number; owed: number; left: number; paid: boolean; closed?: boolean };
-type Overview = { today: string; suppliers: Supplier[]; pos: Po[] };
+type Overview = { today: string; suppliers: Supplier[]; pos: Po[]; debts?: boolean };
+/** a unit price from a pack price, kept precise enough that the pack invoices back to the same amount */
+const unitCost = (price: number, k: number) => Math.round(price / k * 10000) / 10000;
 
 const isAdmin = () => !!getStore().me?.access.includes('admin');
 const terms = (d: number) => (d ? 'Paiement à ' + d + ' jours' : 'Paiement à la livraison');
@@ -61,7 +64,7 @@ function Purchases({ data, reload }: { data: Overview; reload: () => void }) {
       <div className="card stk-table">
         <div className="stk-row th po"><span>N°</span><span>Fournisseur</span><span>Date</span><span>Livraison</span><span className="num">Montant</span><span>Statut</span><span /></div>
         {data.pos.map(p => {
-          const st: [string, string] = p.status === 'received' && p.paid ? ['Payé', 'ok'] : PS[p.status];
+          const st: [string, string] = p.status === 'received' && p.paid ? ['Payé', 'ok'] : p.status === 'received' && !data.debts ? ['Reçu', 'ok'] : PS[p.status];
           return (
             <div key={p.id} className="stk-row po">
               <span className="mono">{p.id}</span>
@@ -110,7 +113,7 @@ function NewPoSheet({ data, arts, onClose, onDone }: { data: Overview; arts: Art
   const total = lines.reduce((t, l) => t + num(l.n) * num(l.price), 0);
   const save = async () => {
     if (!sup) return setErr('Choisissez le fournisseur.');
-    const body = lines.filter(l => num(l.n) > 0).map(l => { const a = art(l.art), k = perPack(a); return { art: l.art, qty: num(l.n) * k, cost: Math.round(num(l.price) / k) }; });
+    const body = lines.filter(l => num(l.n) > 0).map(l => { const a = art(l.art), k = perPack(a); return { art: l.art, qty: num(l.n) * k, cost: unitCost(num(l.price), k) }; });
     if (!body.length) return setErr('Ajoutez au moins un article.');
     const r = await postApi('/api/purchases', { sup, lines: body, expected, note }, rid);
     if (!r.ok) return setErr(r.error);
@@ -156,23 +159,26 @@ function NewPoSheet({ data, arts, onClose, onDone }: { data: Overview; arts: Art
 
 function ReceiveSheet({ po, supName, arts, onClose, onDone }: { po: Po; supName: string; arts: Article[]; onClose: () => void; onDone: () => void }) {
   const art = (id: string) => arts.find(a => a.id === id);
-  const [rows, setRows] = useState(() => po.lines.map(l => { const k = perPack(art(l.art)); const left = Math.max(0, l.qty - l.recv); return { art: l.art, n: String(Math.round(left / k * 100) / 100), price: String(Math.round(l.cost * k)), empties: '' }; }));
+  // `n0`: the default shown, the rest of the order; left untouched, exactly that rest is received
+  const [rows, setRows] = useState(() => po.lines.map(l => { const k = perPack(art(l.art)); const left = Math.max(0, l.qty - l.recv); const n = String(Math.round(left / k * 100) / 100); return { art: l.art, n, n0: n, left, price: String(Math.round(l.cost * k)), empties: '' }; }));
   const [err, setErr] = useState('');
   const [rid] = useRid();
   const set = (i: number, p: Partial<(typeof rows)[number]>) => setRows(r => r.map((x, j) => (j === i ? { ...x, ...p } : x)));
   let total = 0, deposit = 0;
+  const qtyOf = (r: (typeof rows)[number], k: number) => (r.n === r.n0 ? r.left : Math.round(num(r.n) * k * 1000) / 1000);
   rows.forEach((r, i) => {
-    const a = art(r.art), k = perPack(a);
+    const a = art(r.art), k = perPack(a), l = po.lines[i];
     total += num(r.n) * num(r.price);
-    if (a?.dep) deposit += (Math.round(num(r.n) * k / (a.buy?.n || 1)) - num(r.empties)) * a.dep.n;
-    void i;
+    // crates counted on the order's running total, as the server does
+    const packs = (q: number) => Math.round(q / (a?.buy?.n || 1));
+    if (a?.dep) deposit += (packs(l.recv + qtyOf(r, k)) - packs(l.recv) - num(r.empties)) * a.dep.n;
   });
   const save = async () => {
     const lines: Record<string, number> = {}, cost: Record<string, number> = {}, empties: Record<string, number> = {};
     po.lines.forEach((l, i) => {
       const a = art(l.art), k = perPack(a), r = rows[i];
-      lines[l.art] = Math.round(num(r.n) * k * 1000) / 1000;
-      const c = Math.round(num(r.price) / k);
+      lines[l.art] = qtyOf(r, k);
+      const c = unitCost(num(r.price), k);
       if (c !== l.cost) cost[l.art] = c;
       if (num(r.empties) > 0) empties[l.art] = Math.round(num(r.empties));
     });
@@ -211,11 +217,11 @@ function Suppliers({ data, reload }: { data: Overview; reload: () => void }) {
   const owed = list.reduce((t, s) => t + Math.max(0, s.balance), 0), late = list.reduce((t, s) => t + s.overdue, 0);
   return (
     <>
-      <div className="stk-kpis">
+      {data.debts && <div className="stk-kpis">
         <div className="card stk-kpi"><span className="stk-kpi-label"><span className="stk-kpi-ic"><Icon name="account_balance" /></span>Dû aux fournisseurs</span><b className="tnum">{money(owed)}</b><span className="muted small">{plural(list.filter(s => s.balance > 0).length, 'fournisseur', 'fournisseurs')} à payer</span></div>
         <div className={cx('card stk-kpi', late > 0 && 'alert')}><span className="stk-kpi-label"><span className={cx('stk-kpi-ic', late > 0 && 'bad')}><Icon name={late ? 'event_busy' : 'event_available'} /></span>En retard</span><b className="tnum">{money(late)}</b><span className="muted small">{late ? 'échéances dépassées' : 'aucune échéance dépassée'}</span></div>
         <div className="card stk-kpi"><span className="stk-kpi-label"><span className="stk-kpi-ic"><Icon name="recycling" /></span>Consignes chez nous</span><b className="tnum">{money(list.reduce((t, s) => t + s.cratesValue, 0))}</b><span className="muted small">{plural(list.reduce((t, s) => t + s.crates, 0), 'casier à rendre', 'casiers à rendre')}</span></div>
-      </div>
+      </div>}
       <div className="ppl-bar"><div className="grow" /><Btn variant="primary" size="md" icon="add_business" onClick={() => setOpen({ id: null })}>Nouveau fournisseur</Btn></div>
       {list.length ? (
         <div className="sup-cards">
@@ -224,11 +230,11 @@ function Suppliers({ data, reload }: { data: Overview; reload: () => void }) {
               <h3>{s.name}{!s.active && <span className="pill gray"> retiré</span>}</h3>
               <span className="muted small">{[s.what, terms(s.days)].filter(Boolean).join(' · ')}</span>
               {s.tel && <span className="faint small tnum">{s.tel}</span>}
-              <span className="sup-due">
+              {data.debts && <span className="sup-due">
                 <span className={cx('small', s.overdue ? 'bad-ink' : 'muted')}>{s.balance > 0 ? (s.overdue ? 'En retard : ' + money(s.overdue) : s.nextDue ? 'Échéance ' + dayShort(s.nextDue) : 'À payer') : s.balance < 0 ? 'En notre faveur' : 'Rien à payer'}</span>
                 <b className={cx('tnum', s.balance > 0 && s.overdue > 0 && 'bad-ink')}>{money(s.balance)}</b>
-              </span>
-              {s.crates !== 0 && <span className="faint small">{plural(s.crates, 'casier consigné', 'casiers consignés')} · {money(s.cratesValue)}</span>}
+              </span>}
+              {s.crates !== 0 && <span className="faint small">{plural(s.crates, 'casier consigné', 'casiers consignés')}{data.debts && ' · ' + money(s.cratesValue)}</span>}
             </button>
           ))}
         </div>
@@ -252,7 +258,9 @@ function SupplierSheet({ sup, onClose, onDone }: { sup: Supplier | null; onClose
   const [pay, setPay] = useState(false);
   const [err, setErr] = useState('');
   const [rid] = useRid();
-  const { data: led } = useApi<{ entries: LedgerEntry[] }>(sup ? '/api/suppliers/' + sup.id + '/ledger' : null, ['suppliers']);
+  const admin = isAdmin();
+  // the account (what is owed and paid) is for managers only
+  const { data: led } = useApi<{ entries: LedgerEntry[] }>(sup && admin ? '/api/suppliers/' + sup.id + '/ledger' : null, ['suppliers']);
   const save = async () => {
     const r = await postApi('/api/suppliers', { id: sup?.id, name, what, tel, days: Number(days || 0), note }, rid);
     if (!r.ok) return setErr(r.error);
@@ -287,13 +295,13 @@ function SupplierSheet({ sup, onClose, onDone }: { sup: Supplier | null; onClose
   const s = sup!;
   return (
     <Sheet title={s.name} sub={[s.what, terms(s.days), s.tel].filter(Boolean).join(' · ')} onClose={onClose} width="wide"
-      foot={<><Btn variant="outline" size="lg" icon="edit" onClick={() => setEdit(true)}>Modifier</Btn><div className="grow" />{isAdmin() && s.balance > 0 && <Btn variant="primary" size="lg" icon="payments" onClick={() => setPay(true)}>Enregistrer un paiement</Btn>}</>}>
-      <div className="stk-kpis">
+      foot={<><Btn variant="outline" size="lg" icon="edit" onClick={() => setEdit(true)}>Modifier</Btn><div className="grow" />{admin && s.balance > 0 && <Btn variant="primary" size="lg" icon="payments" onClick={() => setPay(true)}>Enregistrer un paiement</Btn>}</>}>
+      {admin && <div className="stk-kpis">
         <div className="card stk-kpi"><span className="stk-kpi-label">Solde dû</span><b className="tnum">{money(s.balance)}</b></div>
         <div className={cx('card stk-kpi', s.overdue > 0 && 'alert')}><span className="stk-kpi-label">En retard</span><b className="tnum">{money(s.overdue)}</b><span className="muted small">{s.nextDue ? 'prochaine échéance ' + dayShort(s.nextDue) : '—'}</span></div>
         <div className="card stk-kpi"><span className="stk-kpi-label">Casiers consignés</span><b className="tnum">{s.crates}</b><span className="muted small">{money(s.cratesValue)}</span></div>
-      </div>
-      <div className="card stk-table">
+      </div>}
+      {admin ? <div className="card stk-table">
         <div className="stk-row th led"><span>Date</span><span>Opération</span><span className="num">Montant</span><span className="num">Solde</span><span>Échéance</span></div>
         {(led?.entries || []).map(e => (
           <div key={e.id} className="stk-row led">
@@ -305,7 +313,7 @@ function SupplierSheet({ sup, onClose, onDone }: { sup: Supplier | null; onClose
           </div>
         ))}
         {led && !led.entries.length && <Empty small icon="receipt_long">Aucune opération pour l’instant.</Empty>}
-      </div>
+      </div> : <p className="muted small">{plural(s.crates, 'casier consigné', 'casiers consignés')} à rendre. Le compte du fournisseur (dû, échéances, paiements) est réservé aux gérants.</p>}
     </Sheet>
   );
 }
@@ -319,7 +327,7 @@ function PaySheet({ sup, onClose, onDone }: { sup: Supplier; onClose: () => void
   const save = async () => {
     const r = await postApi('/api/suppliers/' + sup.id + '/pay', { amount: Number(amount || 0), method, note }, rid);
     if (!r.ok) return setErr(r.error);
-    toast('Paiement de ' + money(Number(amount)) + ' à ' + sup.name + ' enregistré'); onDone();
+    toast(r.data.warning || 'Paiement de ' + money(Number(amount)) + ' à ' + sup.name + ' enregistré', !!r.data.warning); onDone();
   };
   return (
     <Sheet title={'Paiement · ' + sup.name} sub={'Solde dû ' + money(sup.balance)} width="narrow" onClose={onClose}
@@ -338,7 +346,7 @@ type Crates = { sup: string; art: string; name: string; buy: string; n: number; 
 type ClientDep = { id: string; at: number; cust: string; what: string; n: number; amount: number; who: string };
 
 function Deposits({ data }: { data: Overview }) {
-  const { data: d, reload } = useApi<{ crates: Crates[]; clients: ClientDep[] }>('/api/deposits', ['suppliers']);
+  const { data: d, error, reload } = useApi<{ crates: Crates[]; clients: ClientDep[] }>('/api/deposits', ['suppliers']);
   const arts = useStock().data?.arts || [];
   const [sheet, setSheet] = useState<{ k: 'rendu' | 'ouverture'; sup?: string; art?: string } | { k: 'client' } | null>(null);
   const supName = (id: string) => data.suppliers.find(s => s.id === id)?.name || id;
@@ -348,7 +356,7 @@ function Deposits({ data }: { data: Overview }) {
     toast('Consigne rendue à ' + c.cust + ' · ' + money(c.amount)); reload();
   };
   const consigned = arts.filter(a => a.active && a.dep);
-  if (!d) return <div className="stk-loading"><div className="spinner" /></div>;
+  if (!d) return error ? <div className="card"><Empty icon="cloud_off" title="Consignes indisponibles">{error}</Empty></div> : <div className="stk-loading"><div className="spinner" /></div>;
   return (
     <>
       <div className="card stk-table">

@@ -6,6 +6,7 @@ import { HttpError } from './rules/types.js';
 import { broadcast } from './live.js';
 
 export const bad = (m: string): never => { throw new HttpError(400, m); };
+export const EXPENSE_WARNING = 'Enregistré, mais la dépense n’a pas pu être ajoutée au rapport : signalez-le.';
 export const forbidden = (): never => { throw new HttpError(403, 'Action non autorisée pour ce compte'); };
 export const num = (x: unknown): number => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() ? Number(x.replace(',', '.').replace(/\s/g, '')) : NaN);
 export const str = (x: unknown, max = 200): string => String(x ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -34,10 +35,11 @@ export async function tableExists(c: Client, name: string): Promise<boolean> {
   return !!(await c.query('SELECT to_regclass($1) AS t', ['public.' + name])).rows[0].t;
 }
 
-/** an expense line for the profit report, when the expenses module is there */
-export async function addExpense(c: Client, u: User, e: { id: string; day: string; cat: string; label: string; amount: number; src: string; ref: string }): Promise<void> {
-  if (!(await tableExists(c, 'expenses')) || e.amount <= 0) return;
-  await optional(c, `INSERT INTO expenses(id, day, cat, label, amount, src, who, staff_id, status, ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ok',$9)`,
+/** an expense line for the profit report, when the expenses module is there; false when its write failed (the
+ *  answer then carries a warning for the manager) */
+export async function addExpense(c: Client, u: User, e: { id: string; day: string; cat: string; label: string; amount: number; src: string; ref: string }): Promise<boolean> {
+  if (!(await tableExists(c, 'expenses')) || e.amount <= 0) return true;
+  return optional(c, `INSERT INTO expenses(id, day, cat, label, amount, src, who, staff_id, status, ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ok',$9)`,
     [e.id, e.day, e.cat, e.label.slice(0, 160), Math.round(e.amount), e.src, u.short, u.id, e.ref]);
 }
 
@@ -77,18 +79,20 @@ export function readRoute(app: FastifyInstance, url: string, allow: (u: User) =>
 export function writeRoute(app: FastifyInstance, url: string, allow: (u: User) => boolean, fn: Handler, notify: string[] = ['people']): void {
   app.post(url, { preHandler: requireUser }, async (req, reply) => {
     const rid = String((req.headers['x-request-id'] as string) || '').slice(0, 80);
+    // a stored answer is only given back to the same account, for the same address
+    const key = 'rest:' + req.user!.id + ':' + req.url.split('?')[0] + ':' + rid;
     try {
+      if (!allow(req.user!)) forbidden();
       let again = false;
       const resp = await tx(async c => {
         if (rid) {
-          await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['rest:' + rid]);
-          const prev = await c.query('SELECT response FROM applied_changesets WHERE id = $1', ['rest:' + rid]);
+          await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+          const prev = await c.query('SELECT response FROM applied_changesets WHERE id = $1', [key]);
           if (prev.rows[0]) { again = true; return prev.rows[0].response; }
         }
-        if (!allow(req.user!)) forbidden();
         const out = await fn(c, req.user!, req);
         const r = { ok: true, ...(out && typeof out === 'object' ? out : {}) };
-        if (rid) await c.query('INSERT INTO applied_changesets(id, response) VALUES ($1,$2)', ['rest:' + rid, JSON.stringify(r)]);
+        if (rid) await c.query('INSERT INTO applied_changesets(id, response) VALUES ($1,$2)', [key, JSON.stringify(r)]);
         return r;
       });
       if (!again) for (const t of notify) changed(t);

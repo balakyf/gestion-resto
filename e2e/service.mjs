@@ -274,7 +274,7 @@ try {
     if (process.env.SHOTS) await mgr.screenshot({ path: process.env.SHOTS + '/manager-dash.png' });
     check(await mgr.isVisible('text=Sélom Adjo'), 'the back-office shows the signed-in manager');
     check((await mgr.textContent('main')).includes(fmt(total1) + ' F'), `the dashboard shows the till’s real sales (${fmt(total1)} F, the cancelled ticket left out)`);
-    for (const gone of ['Ventes & rapports', 'Dépenses']) check(!(await mgr.getByText(gone, { exact: true }).first().isVisible().catch(() => false)), `"${gone}" is not offered`);
+    // reports and expenses are offered since the reports update
 
     // menu: a new category and an item with a size that sets the price
     await mgr.getByRole('button', { name: /Carte & prix/ }).click();

@@ -6,7 +6,7 @@ import { checkSecret, type User } from './auth.js';
 import { HttpError, has } from './rules/types.js';
 import { onApplied } from './changes.js';
 import { isLocked, recordFailure, recordSuccess, TOO_MANY } from './throttle.js';
-import { TZ, DAY_START_H, addDays, addExpense, bad, isDay, isMonth, logLine, monday, num, optional, readRoute, serviceDay, str, tableExists, writeRoute } from './rest.js';
+import { TZ, DAY_START_H, EXPENSE_WARNING, addDays, addExpense, bad, isDay, isMonth, logLine, monday, num, optional, readRoute, serviceDay, str, tableExists, writeRoute } from './rest.js';
 
 const admin = (u: User) => has(u, 'admin');
 /** the till's tablet is where people clock in */
@@ -164,7 +164,7 @@ async function mine(u: User) {
   const day = await serviceDay();
   const p = await pool.query(`SELECT to_char(p.day, 'YYYY-MM-DD') AS day, p.code, sh.label, sh.start_t AS start, sh.end_t AS "end" FROM team_plan p JOIN team_shifts sh ON sh.code = p.code
     WHERE p.staff_id = $1 AND p.day BETWEEN $2 AND $3 ORDER BY p.day`, [u.id, day, addDays(day, 7)]);
-  const k = await pool.query(`SELECT to_char(day, 'YYYY-MM-DD') AS day, ${ms('in_at')} AS in_at, ${ms('out_at')} AS out_at FROM team_clock WHERE staff_id = $1 AND day >= $2 ORDER BY in_at`, [u.id, monday(day)]);
+  const k = await pool.query(`SELECT to_char(day, 'YYYY-MM-DD') AS day, ${ms('in_at')} AS in_at, ${ms('out_at')} AS out_at FROM team_clock WHERE staff_id = $1 AND day BETWEEN $2 AND $3 ORDER BY in_at`, [u.id, monday(day), addDays(monday(day), 6)]);
   const now = Date.now();
   const clock = k.rows.map((x: any) => ({ day: x.day, in: Number(x.in_at), out: x.out_at == null ? null : Number(x.out_at) }));
   const weekMinutes = Math.round(clock.reduce((t: number, x: any) => t + Math.max(0, (x.out ?? Math.min(now, x.in + 20 * 3600 * 1000)) - x.in), 0) / 60000);
@@ -181,13 +181,13 @@ async function tabBalance(c: Client | typeof pool, staffId: string): Promise<num
   return Math.max(0, r.rows[0].b);
 }
 
-export type PayRow = { staff: string; name: string; role: string; base: number; planned: number; plannedSet: boolean; worked: number; workedFix: boolean; gross: number; adv: number; tab: number; other: number; note: string; net: number };
+export type PayRow = { staff: string; name: string; role: string; base: number; planned: number; plannedSet: boolean; worked: number; workedFix: boolean; gross: number; adv: number; tab: number; other: number; note: string; net: number; carry?: number };
 
 /** gross = base × days worked ÷ days planned (26 when nothing was planned), never above the base; then advances, the
  *  staff tab (as much as the pay covers) and other deductions come off */
 export function payLine(base: number, planned: number, worked: number, adv: number, tabOwed: number, other: number) {
   const days = planned > 0 ? planned : DEFAULT_DAYS;
-  const gross = Math.round(base * Math.min(worked, days) / days / 100) * 100;
+  const gross = Math.min(base, Math.round(base * Math.min(worked, days) / days / 100) * 100);
   const tab = Math.max(0, Math.min(tabOwed, gross - adv - other));
   return { gross, tab, net: gross - adv - tab - other };
 }
@@ -240,6 +240,7 @@ async function adjustPay(c: Client, u: User, b: any) {
   await logLine(c, u, 'staff', 'Paie ' + b.month + ' ajustée · ' + s.record.name);
 }
 
+const addMonths = (m: string, n: number) => { const [y, mo] = m.split('-').map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const monthName = (m: string) => MONTHS[Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4);
 
@@ -250,31 +251,44 @@ async function closePay(c: Client, u: User, b: any) {
   await assertOpen(c, b.month);
   const rows = await payRows(c, b.month);
   if (!rows.length) bad('Aucun salaire à payer : indiquez le salaire de base dans la fiche de chaque membre.');
-  let total = 0;
+  // advances above the pay (someone who barely worked): the pay is 0 and the rest is carried to next month as an
+  // advance, so it is neither lost nor taken out of the other salaries
+  const next = addMonths(b.month, 1);
+  let total = 0, carried = 0;
   for (const r of rows) {
-    total += r.net;
+    const carry = r.net < 0 ? -r.net : 0;
+    if (carry) {
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pay:' + next]);
+      await assertOpen(c, next);
+      await c.query('INSERT INTO team_advances(staff_id, month, amount, note, who) VALUES ($1,$2,$3,$4,$5)', [r.staff, next, carry, 'Reste d’avance reporté de ' + monthName(b.month), u.short]);
+      carried += carry;
+    }
+    const row = carry ? { ...r, net: 0, carry } : r;
+    total += row.net;
     await c.query(`INSERT INTO team_payroll(month, staff_id, paid, paid_at) VALUES ($1,$2,$3,now())
-      ON CONFLICT (month, staff_id) DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at`, [b.month, r.staff, JSON.stringify({ ...r, src })]);
-    if (r.tab > 0) await optional(c, `INSERT INTO tab_entries(tab_id, kind, amount, method, ref, who, staff_id, note) VALUES ($1,'deduction',$2,'payroll',$3,$4,$5,$6)`,
+      ON CONFLICT (month, staff_id) DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at`, [b.month, r.staff, JSON.stringify({ ...row, src })]);
+    // payRows only finds a tab to deduct when the tabs table is there; this write must succeed with the pay
+    if (r.tab > 0) await c.query(`INSERT INTO tab_entries(tab_id, kind, amount, method, ref, who, staff_id, note) VALUES ($1,'deduction',$2,'payroll',$3,$4,$5,$6)`,
       ['staff:' + r.staff, r.tab, 'paie:' + b.month, u.short, u.id, 'Paie ' + monthName(b.month)]);
   }
-  await addExpense(c, u, { id: 'paie-' + b.month, day: await serviceDay(c), cat: 'salaires', label: 'Paie · ' + monthName(b.month) + ' · ' + rows.length + ' salarié(s)', amount: total, src, ref: 'paie:' + b.month });
-  await logLine(c, u, 'staff', 'Paie ' + monthName(b.month) + ' payée · ' + total + ' F');
-  return { total, n: rows.length };
+  const booked = await addExpense(c, u, { id: 'paie-' + b.month, day: await serviceDay(c), cat: 'salaires', label: 'Paie · ' + monthName(b.month) + ' · ' + rows.length + ' salarié(s)', amount: total, src, ref: 'paie:' + b.month });
+  await logLine(c, u, 'staff', 'Paie ' + monthName(b.month) + ' payée · ' + total + ' F' + (carried ? ' · ' + carried + ' F d’avances reportés' : ''));
+  return { total, n: rows.length, carried, ...(booked ? {} : { warning: EXPENSE_WARNING }) };
 }
 
 async function addAdvance(c: Client, u: User, b: any) {
   const s = await staffRow(c, b?.staff);
   const month = isMonth(b.month) ? b.month : (await serviceDay(c)).slice(0, 7);
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pay:' + month]);
   await assertOpen(c, month);
   const amount = Math.round(num(b.amount));
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1e8) bad('Indiquez le montant de l’avance.');
   const src = b.src === 'banque' ? 'banque' : 'caisse';
   const r = await c.query('INSERT INTO team_advances(staff_id, month, amount, note, who) VALUES ($1,$2,$3,$4,$5) RETURNING id', [s.id, month, amount, str(b.note, 120), u.short]);
   const id = String(r.rows[0].id);
-  await addExpense(c, u, { id: 'avance-' + id, day: await serviceDay(c), cat: 'salaires', label: 'Avance sur salaire · ' + s.record.name, amount, src, ref: 'avance:' + id });
+  const booked = await addExpense(c, u, { id: 'avance-' + id, day: await serviceDay(c), cat: 'salaires', label: 'Avance sur salaire · ' + s.record.name, amount, src, ref: 'avance:' + id });
   await logLine(c, u, 'staff', 'Avance sur salaire · ' + s.record.name + ' · ' + amount + ' F');
-  return { id };
+  return { id, ...(booked ? {} : { warning: EXPENSE_WARNING }) };
 }
 
 async function cancelAdvance(c: Client, u: User, id: string) {
@@ -282,6 +296,7 @@ async function cancelAdvance(c: Client, u: User, id: string) {
   const a = r.rows[0];
   if (!a) throw new HttpError(404, 'Avance introuvable');
   if (a.cancelled) return;
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pay:' + a.month]);
   await assertOpen(c, a.month);
   await c.query('UPDATE team_advances SET cancelled = true WHERE id = $1', [id]);
   if (await tableExists(c, 'expenses')) await optional(c, `UPDATE expenses SET status = 'cancelled' WHERE id = $1`, ['avance-' + id]);

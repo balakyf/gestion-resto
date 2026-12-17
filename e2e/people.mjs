@@ -20,12 +20,14 @@ try {
   check(await visible(mgr, '.pl-row >> text=Kossi Amegah', 15000), 'the planning lists the team');
   mgr.errors.length = 0; // the page asks for its data once before signing in
   const cell = mgr.locator('.pl-row:has-text("Kossi Amegah") .pl-cell.today');
+  // waits for what the server keeps, not for a fixed time
+  const planned = async code => { for (let i = 0; i < 50; i++) { const w = await get('/api/team/plan'); if (w.plan.kossi && w.plan.kossi.some(c => c === code)) return true; await sleep(100); } return false; };
   await cell.click();
-  await sleep(600);
-  const week = await get('/api/team/plan');
-  check(week.plan.kossi && week.plan.kossi.some(c => c === 'M'), 'a tap plans a shift and the server keeps it');
-  await cell.click(); await sleep(300); await cell.click(); await sleep(600);
-  check((await get('/api/team/plan')).plan.kossi.some(c => c === 'S'), 'tapping again moves through the shifts');
+  check(await planned('M'), 'a tap plans a shift and the server keeps it');
+  await cell.click(); await cell.click();
+  check(await planned('S'), 'tapping again moves through the shifts, rapid taps saved in order');
+  await sleep(300);
+  check((await get('/api/team/plan')).plan.kossi.some(c => c === 'S') && (await cell.textContent()).includes('Soir'), 'the cell and the server agree after rapid taps');
   await shot(mgr, 'planning');
 
   console.log('Clock-in at the till');
