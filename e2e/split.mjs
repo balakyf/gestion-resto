@@ -13,7 +13,7 @@ async function addItem(page, cat, item, choices = [], plus = 0) {
   await page.click(`text=${cat} >> nth=0`);
   await page.click(`text=${item} >> nth=0`);
   await sleep(300);
-  for (const c of choices) await page.getByRole('button', { name: c }).first().click();
+  for (const c of choices) await page.locator('.sheet').getByRole('button', { name: c }).first().click();
   for (let i = 0; i < plus; i++) await page.getByRole('button', { name: 'add' }).last().click();
   const add = page.getByRole('button', { name: /^Ajouter/ });
   if (await add.isVisible().catch(() => false)) await add.click();
@@ -24,7 +24,6 @@ try {
   const tab = await tabletLogin(browser, 'kossi.a');
   const afi = await tabletLogin(browser, 'afi.d');
   await tab.getByText('E1', { exact: true }).first().click();
-  await tab.getByRole('button', { name: '4', exact: true }).click();
   await addItem(tab, 'Grillades', 'Poulet braisé', ['Entier', 'Attiéké']);
   await addItem(tab, 'Bières', 'Pils', ['Grand 65 cl'], 2);
   await tab.getByRole('button', { name: /Envoyer/ }).click();
@@ -59,7 +58,7 @@ try {
   if (shots) await tab.screenshot({ path: shots + '/split-table.png' });
   await tab.getByRole('button', { name: 'Transférer', exact: true }).click();
   let x = await waitFor(async () => { const y = await orders(); return y.E2 && !y.E1 && y; }, 5000, 'E1 moved to E2');
-  check(x.E2.g === 4 && x.E2.movedFrom === 'E1', 'E1 moved to E2 with its guests');
+  check(x.E2.lines.length === 2 && x.E2.movedFrom === 'E1', 'E1 moved to E2 with its dishes');
   await tab.getByRole('button', { name: 'Séparer' }).click();
   await tab.getByRole('tab', { name: 'Toute la table' }).click();
   // E1-B is a split bill, not a table: moving everything onto it goes through items

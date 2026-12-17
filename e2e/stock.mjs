@@ -9,7 +9,7 @@ async function addItem(page, cat, item, choices = [], plus = 0) {
   await page.click(`text=${cat} >> nth=0`);
   await page.click(`text=${item} >> nth=0`);
   await sleep(300);
-  for (const c of choices) await page.getByRole('button', { name: c }).first().click();
+  for (const c of choices) await page.locator('.sheet').getByRole('button', { name: c }).first().click();
   for (let i = 0; i < plus; i++) await page.getByRole('button', { name: 'add' }).last().click();
   const add = page.getByRole('button', { name: /^Ajouter/ });
   if (await add.isVisible().catch(() => false)) await add.click();
@@ -30,7 +30,6 @@ try {
   console.log('Sale');
   const tab = await tabletLogin(browser, 'kossi.a');
   await tab.getByText('E1', { exact: true }).first().click();
-  await tab.getByRole('button', { name: '2', exact: true }).click();
   await addItem(tab, 'Bières', 'Pils', ['Grand 65 cl'], 1);
   await addItem(tab, 'Cocktails', 'Mojito');
   await tab.getByRole('button', { name: /Envoyer/ }).click();

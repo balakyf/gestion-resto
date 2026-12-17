@@ -120,10 +120,11 @@ describe('payments and till shift', () => {
     expect(r.statusCode).toBe(403);
   });
 
-  it('ardoises are not available yet', async () => {
+  it('a bill cannot go on a tab that does not exist', async () => {
     await openShift();
     const { r } = await pay(0, { onTab: 'M. Lawson' });
     expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('Ardoise introuvable : choisissez un client ou un membre du personnel');
   });
 
   it('a paid ticket cannot be edited, only cancelled by a manager with a reason', async () => {
