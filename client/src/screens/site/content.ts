@@ -26,6 +26,11 @@ export const PHOTOS: Record<string, Photo> = {
     "credit": "Photo : Jay Wennington / Unsplash",
     "href": "https://unsplash.com/@jaywennington"
   },
+  "fish": {
+    "src": "/site/fish.jpg",
+    "credit": "",
+    "href": ""
+  },
   "paillote": {
     "src": "/site/paillote.jpg",
     "credit": "",
@@ -69,7 +74,7 @@ export const HERO = {
   atouts: [{ n: '01', l1: 'Recettes', l2: 'du pays' }, { n: '02', l1: 'Grillades au', l2: 'charbon de bois' }, { n: '03', l1: 'Paiement à', l2: 'la livraison' }],
   slides: [
     { photo: 'party', caption: 'Anniversaires' }, { photo: 'dot', caption: 'Dots & mariages' }, { photo: 'lounge', caption: 'Soirées lounge' },
-    { photo: 'corporate', caption: 'Repas d’entreprise' }, { photo: 'paillote', caption: 'Fêtes de famille' },
+    { photo: 'fish', caption: 'Repas d’entreprise' }, { photo: 'paillote', caption: 'Fêtes de famille' },
   ],
   under: 'Esplanade, terrasse & paillote',
 };
