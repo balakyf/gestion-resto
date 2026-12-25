@@ -1,0 +1,27 @@
+/* Temps de service: reuses the report cards (.rep, .dash-kpi, .rep-line); only its own tables are here. */
+.tms-row { display: grid; gap: 12px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--line-3); font-size: 14.5px; }
+.tms-row:last-child { border-bottom: 0; }
+.tms-row.head { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding-top: 12px; border-bottom-color: var(--line); }
+.tms-row b { font-weight: 600; }
+.tms-row .n { text-align: right; }
+.tms-row.tms-dish { grid-template-columns: minmax(170px, 2fr) minmax(110px, 1.1fr) 60px 110px 130px 80px 90px; }
+.tms-row.worst { grid-template-columns: minmax(140px, 1.5fr) minmax(110px, 1fr) 110px minmax(80px, .8fr) 90px; }
+.tms-row.waiter { grid-template-columns: minmax(80px, 1fr) 50px 80px 90px; }
+.rep .card-head .seg button { height: 36px; padding: 0 12px; font-size: 13.5px; }
+.tms-note { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--muted); }
+.tms-note .ic { font-size: 19px; flex: none; }
+.rep-line > .tnum { white-space: nowrap; }
+@media (max-width: 900px) {
+  .tms-row.tms-dish { grid-template-columns: minmax(0, 1.6fr) 84px 76px; }
+  .tms-row.tms-dish > :nth-child(2), .tms-row.tms-dish > :nth-child(3), .tms-row.tms-dish > :nth-child(5), .tms-row.tms-dish > :nth-child(6) { display: none; }
+  .tms-row.worst { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 84px; }
+  .tms-row.worst > :nth-child(3), .tms-row.worst > :nth-child(4) { display: none; }
+  .rep .card-head:has(.seg) { flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .tms-row.waiter { grid-template-columns: minmax(0, 1fr) 40px 74px 78px; gap: 8px; }
+  .rep-bar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .rep-bar .seg button { flex: none; }
+  /* many hours or dates: one label out of two */
+  .hc-x.many span:nth-child(even) { visibility: hidden; }
+}

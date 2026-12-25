@@ -25,15 +25,15 @@
 ### Task 1: Keep the times, and the figures
 **Files:** Create `server/migrations/011_line_times.sql`, `server/src/times.ts`, `server/test/times.test.ts`. Modify `server/src/team.ts` (listener out, `perf` keeps served or cancelled lines only), `server/src/app.ts`.
 **Produces:** `summarize(rows: TimeRow[], carte, station: Station, now: number)`; `GET /api/times?from&to&station=cuisine|bar` → the `Times` shape of Task 2.
-- [ ] Tests: the review-focus cases, averages, on-time shares, hours, 403 without the reports right
-- [ ] Implement, commit
+- [x] Tests: the review-focus cases, averages, on-time shares, hours, 403 without the reports right
+- [x] Implement, commit
 
 ### Task 2: Limits per category
 **Files:** Create `client/src/lib/times.ts`, `client/src/lib/times.test.ts`. Modify `client/src/lib/types.ts` (`Category.late?: number`), `client/src/screens/manager/Carte.tsx`, `client/src/screens/kitchen/Kitchen.tsx`.
 **Produces:** `limitOf(cat, dest): number`; `levelOf(mins, late, dest): 'ok' | 'warn' | 'bad'`; `fmtMin(m: number | null): string`; `evolution(days)`; `fetchTimes(from, to, station)`.
-- [ ] Tests for the default limits, a category's own limit, the formatting and the grouping by week and month
-- [ ] Implement: a ticket's timer takes the worst level of its waiting dishes; commit
+- [x] Tests for the default limits, a category's own limit, the formatting and the grouping by week and month
+- [x] Implement: a ticket's timer takes the worst level of its waiting dishes; commit
 
 ### Task 3: The page
 **Files:** Create `client/src/screens/manager/Times.tsx`, `times.css`. Modify `charts.tsx` (`MinuteChart`), `Manager.tsx`, `AGENTS.md`.
-- [ ] Implement, run every test and both builds on the server, look at the page, commit
+- [x] Implement, run every test and both builds on the server, look at the page, commit

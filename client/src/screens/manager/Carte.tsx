@@ -6,6 +6,7 @@ import { itemOut, outLabel } from '../../lib/soldout';
 import { toast } from '../../lib/toast';
 import type { Dest, Group } from '../../lib/types';
 import { Btn, Chip, Empty, ErrorLine, Field, FitPhoto, Icon, Seg, Sheet, TextInput, cx } from '../../ui/ui';
+import { DEFAULT_LATE } from '../../lib/times';
 import { saveCarte } from './actions';
 import { RecipeEditor, ingsToRows, rowsToIngs, type RecipeDraft } from './Recipe';
 import { readRecipe, type Ing } from '../../lib/stock';
@@ -245,16 +246,20 @@ function CatSheet({ id, onClose, onSaved }: { id: string | null; onClose: () => 
   const c = id ? st.carte.cats.find(x => x.id === id) || null : null;
   const [name, setName] = useState(c?.name || '');
   const [dest, setDest] = useState<Dest>(c?.dest === 'bar' ? 'bar' : 'cuisine');
+  const [late, setLate] = useState(c?.late ? String(c.late) : '');
   const [err, setErr] = useState('');
   const used = id ? st.carte.items.filter(i => i.cat === id && !i.removed).length : 0;
   const save = () => {
     const n = name.trim();
     if (!n) return setErr('Indiquez le nom de la catégorie.');
     if (st.carte.cats.some(x => x.id !== id && x.name.toLowerCase() === n.toLowerCase())) return setErr('Une catégorie porte déjà ce nom.');
+    const lim = late ? Number(late) : 0;
+    if (late && (lim < 1 || lim > 180)) return setErr('La limite de temps doit être entre 1 et 180 minutes.');
     const nid = id || (slug(n, 16) || 'cat') + '_' + Date.now().toString(36).slice(-3);
     saveCarte((ct, d) => {
-      const k = ct.cats.find(x => x.id === nid);
-      if (k) { k.name = n; k.dest = dest; } else ct.cats.push({ id: nid, name: n, dest });
+      let k = ct.cats.find(x => x.id === nid);
+      if (k) { k.name = n; k.dest = dest; } else { k = { id: nid, name: n, dest }; ct.cats.push(k); }
+      if (lim) k.late = lim; else delete k.late;
       // drafts not yet sent follow the category to its new screen
       for (const o of Object.values(d.orders)) for (const l of o.lines) { const it = ct.items.find(i => i.id === l.id); if (it && it.cat === nid && l.status === 'draft') l.dest = dest; }
     }, (id ? 'Catégorie modifiée · ' : 'Catégorie créée · ') + n);
@@ -276,6 +281,9 @@ function CatSheet({ id, onClose, onSaved }: { id: string | null; onClose: () => 
       <Field label="Nom"><TextInput value={name} onChange={e => { setName(e.target.value); setErr(''); }} placeholder="ex. Brochettes" autoFocus onKeyDown={e => { if (e.key === 'Enter') save(); }} /></Field>
       <Field label="Les commandes partent" hint={id && used ? used + ' article' + (used > 1 ? 's' : '') + ' dans cette catégorie' : undefined}>
         <Seg block value={dest} onChange={setDest} options={[['cuisine', <><Icon name="skillet" />En cuisine</>], ['bar', <><Icon name="local_bar" />Au bar</>]]} />
+      </Field>
+      <Field label="En retard après (minutes)" hint={'Vide : ' + DEFAULT_LATE[dest] + ' minutes. La minuterie passe au rouge à cette limite. Elle sert aussi à la page Temps de service.'}>
+        <TextInput value={late} inputMode="numeric" placeholder={String(DEFAULT_LATE[dest])} onChange={e => { setLate(e.target.value.replace(/\D/g, '').slice(0, 3)); setErr(''); }} />
       </Field>
       {err && <ErrorLine>{err}</ErrorLine>}
     </Sheet>

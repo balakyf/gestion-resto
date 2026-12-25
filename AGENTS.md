@@ -95,3 +95,11 @@
 - Each article has three thresholds in `min`. `min.mag` is the buy threshold, on the whole stock (magasin + bar + cuisine). `min.bar` and `min.cui` drive the station's transfer request from the magasin (`isLowAt`, `askFor` in `server/src/stock.ts`).
 - The rules are in `client/src/lib/stock.ts` (tested): `toBuy` (whole stock under `min.mag`), `toMove` (bar or cuisine under its threshold while the magasin still has some), `buyQty` (enough to reach twice the buy threshold, by whole packs).
 - `toBuy` drives the « À acheter » card and filter on the stock page, the red badge in the back-office menu (`stockBadges`), and « Proposer les quantités » on a purchase order (`Supply.tsx`). « À transférer » is a filter only.
+
+## Service times (« Temps de service »)
+- The kitchen and bar timers are kept after the table has paid, in the table `line_stats` (one row per line: sent, accepted, ready, served, cancelled). `server/src/times.ts` fills it from every saved order (`changedLines`) and builds the figures (`summarize`, pure and tested). Route: `GET /api/times?from&to&station=cuisine|bar`, for the manager or an account with « Voir ventes et rapports ».
+- Nothing exists before migration `011_line_times.sql` went live. The page says since when times are kept.
+- Always one station at a time. Never average kitchen and bar together.
+- The « en retard » limit is `late` (minutes) on a menu category, set in Carte > Modifier. Default: 20 in the kitchen, 8 at the bar. The default is written twice, in `client/src/lib/times.ts` and `server/src/times.ts`: change both. The timers' colours in `Kitchen.tsx` use the same limit (`levelOf`).
+- Left out of the averages: cancelled lines, ticks more than 3 hours after sending (counted as « oubliés »), parts of a split line (`<uid>~x`), and tickets put back to pay (`-R<n>`).
+- The page is `client/src/screens/manager/Times.tsx`. Its chart is `MinuteChart` in `charts.tsx`. Not done yet: dishes waiting at the same time, and time per cook.

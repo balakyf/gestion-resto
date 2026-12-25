@@ -10,6 +10,7 @@ import { hm, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
 import type { Dest } from '../../lib/types';
 import { isExpired, isOut, optKey, outLabel } from '../../lib/soldout';
+import { levelOf, worstOf } from '../../lib/times';
 import { autoPrintOn, markPrinted, printTickets, useAutoPrint } from '../../lib/ticketPrint';
 import { PhoneOrder } from './PhoneOrder';
 import { LowStockBar, PrintSheet, SoldOutSheet, StockNote, useLineStock, useStationStock, useTicketCtx } from './Tools';
@@ -298,9 +299,11 @@ function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, o
 }) {
   const ref = t.status === 'ready' ? t.readyAt : t.sentAt;
   const secs = Math.max(0, Math.floor((now - ref) / 1000)), mins = secs / 60;
-  const thr = t.status === 'ready' ? [3, 6] : cu ? [12, 20] : [4, 8];
-  const lvl = mins < thr[0] ? 'ok' : mins < thr[1] ? 'warn' : 'bad';
   const live = t.lines.filter(l => !l.cancelled);
+  // the limit set on each dish's category; the ticket takes the colour of its most urgent dish
+  const lateOf = (l: TLine) => refs.cats.find(c => c.id === refs.byId[l.id]?.cat)?.late;
+  const lvl = t.status === 'ready' ? (mins < 3 ? 'ok' : mins < 6 ? 'warn' : 'bad')
+    : worstOf(live.filter(l => !l.ready).map(l => levelOf(mins, lateOf(l), cu ? 'cuisine' : 'bar')));
   const isNew = t.status === 'new', isPrep = t.status === 'prep';
   const ticked = live.filter(l => l.ready).length;
   const nOff = isNew ? live.filter(l => unav[l.uid]).length : 0;
@@ -347,7 +350,7 @@ function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, o
                 {flag && <span className={cx('flag', flag[1])}>{flag[0]}</span>}
               </span>
               {pick && <span className={cx('avail', off && 'off')}><Icon name={off ? 'block' : 'check_circle'} />{off ? 'Indisponible' : 'Disponible'}</span>}
-              {timed && <LineTimer l={l} now={now} cu={cu} />}
+              {timed && <LineTimer l={l} now={now} cu={cu} late={lateOf(l)} />}
               {(check || (t.status === 'ready' && !l.cancelled)) && <span className={cx('tick', isDone && 'on')}>{isDone && <Icon name="check" />}</span>}
             </button>
           );
@@ -366,10 +369,9 @@ function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, o
 }
 
 /** a dish's own timer: from when it was sent until the cook ticks it ready, then it stays still and turns green */
-function LineTimer({ l, now, cu }: { l: TLine; now: number; cu: boolean }) {
+function LineTimer({ l, now, cu, late }: { l: TLine; now: number; cu: boolean; late?: number }) {
   const secs = Math.max(0, Math.floor(((l.readyAt || now) - l.sentAt) / 1000)), mins = secs / 60;
-  const thr = cu ? [12, 20] : [4, 8];
-  const lvl = l.readyAt ? 'done' : mins < thr[0] ? 'ok' : mins < thr[1] ? 'warn' : 'bad';
+  const lvl = l.readyAt ? 'done' : levelOf(mins, late, cu ? 'cuisine' : 'bar');
   return (
     <span className={cx('kds-ltimer tnum', lvl)} title={l.readyAt ? 'Prêt à ' + hm(l.readyAt) + ' · en ' + mmss(secs) : 'En attente depuis ' + mmss(secs)}>
       <Icon name={l.readyAt ? 'check_circle' : 'timer'} />{mmss(secs)}

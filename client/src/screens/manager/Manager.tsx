@@ -12,6 +12,7 @@ import { Clients } from './Clients';
 import { Salle } from './Salle';
 import { Etab } from './Etab';
 import { Reports } from './Reports';
+import { Times } from './Times';
 import { Expenses } from './Expenses';
 import { Journal } from './Journal';
 import { Reservations } from './Reservations';
@@ -20,9 +21,9 @@ import { Stock, stockBadges } from '../stock/Stock';
 import { useStock } from '../../lib/stock';
 import './manager.css';
 
-export type Page = 'dash' | 'orders' | 'resa' | 'reports' | 'expenses' | 'carte' | 'stock' | 'staff' | 'clients' | 'salle' | 'journal' | 'etab' | 'compte';
+export type Page = 'dash' | 'orders' | 'resa' | 'reports' | 'times' | 'expenses' | 'carte' | 'stock' | 'staff' | 'clients' | 'salle' | 'journal' | 'etab' | 'compte';
 const PAGES: [Page, string, string][] = [
-  ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['resa', 'event_seat', 'Réservations'], ['reports', 'monitoring', 'Ventes & rapports'], ['expenses', 'payments', 'Dépenses'], ['carte', 'restaurant_menu', 'Carte & prix'], ['stock', 'inventory_2', 'Stock'],
+  ['dash', 'space_dashboard', 'Tableau de bord'], ['orders', 'receipt_long', 'Commandes en cours'], ['resa', 'event_seat', 'Réservations'], ['reports', 'monitoring', 'Ventes & rapports'], ['times', 'timer', 'Temps de service'], ['expenses', 'payments', 'Dépenses'], ['carte', 'restaurant_menu', 'Carte & prix'], ['stock', 'inventory_2', 'Stock'],
   ['staff', 'badge', 'Équipe'], ['clients', 'groups', 'Clients'], ['salle', 'table_restaurant', 'Salle'], ['journal', 'history', 'Journal d’activité'], ['etab', 'storefront', 'Établissement'],
 ];
 const OTHER: [string, string, string][] = [['/caisse', 'point_of_sale', 'Caisse'], ['/stock', 'inventory', 'Écran stock'], ['/cuisine', 'skillet', 'Écran cuisine'], ['/bar', 'local_bar', 'Écran bar'], ['/tablette', 'tablet', 'Tablette serveur']];
@@ -62,6 +63,7 @@ export default function Manager() {
     orders: ['Commandes en cours', 'Toutes les commandes ouvertes · modifications envoyées en direct'],
     resa: ['Réservations', 'Tables et événements demandés sur le site internet ou au téléphone'],
     reports: ['Ventes & rapports', 'Chiffre d’affaires, ventes par catégorie, marges et résultat · export Excel et PDF'],
+    times: ['Temps de service', 'Minuteries de la cuisine et du bar · où les clients attendent, et pourquoi'],
     expenses: ['Dépenses', 'Sorties de caisse et paiements par banque, avec la photo du reçu'],
     carte: ['Carte & prix', 'Plats, boissons, options, photos et fiches techniques · visible tout de suite sur les tablettes'],
     stock: ['Stock', 'Magasin, bar et cuisine · chaque entrée et sortie est un mouvement daté et signé'],
@@ -111,6 +113,7 @@ export default function Manager() {
           {page === 'orders' && <Orders sel={orderSel} onSel={setOrderSel} />}
           {page === 'resa' && <Reservations />}
           {page === 'reports' && <Reports />}
+          {page === 'times' && <Times />}
           {page === 'expenses' && <Expenses />}
           {page === 'carte' && <Carte />}
           {page === 'stock' && <Stock />}

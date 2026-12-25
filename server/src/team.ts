@@ -4,7 +4,6 @@ import type { FastifyInstance } from 'fastify';
 import { pool, type Client } from './db.js';
 import { checkSecret, type User } from './auth.js';
 import { HttpError, has } from './rules/types.js';
-import { onApplied } from './changes.js';
 import { isLocked, recordFailure, recordSuccess, TOO_MANY } from './throttle.js';
 import { TZ, DAY_START_H, addDays, addExpense, bad, isDay, isMonth, logLine, monday, num, optional, readRoute, serviceDay, str, tableExists, writeRoute } from './rest.js';
 
@@ -289,13 +288,14 @@ async function cancelAdvance(c: Client, u: User, id: string) {
 }
 
 // ---------- waiter performance ----------
+// line_stats is filled by times.ts
 async function perf(days: number) {
   const p = await pool.query(`SELECT record->>'w' AS w, SUM(total)::int AS ca, count(*)::int AS tables, COALESCE(SUM(NULLIF(record->>'g','')::int),0)::int AS covers,
       count(*) FILTER (WHERE COALESCE(NULLIF(record->'discount'->>'amount','')::numeric,0) > 0)::int AS comps
     FROM payments WHERE status = 'paid' AND paid_at > now() - make_interval(days => $1) AND record->>'w' IS NOT NULL GROUP BY 1`, [days]);
   const l = await pool.query(`SELECT w, AVG(extract(epoch from served_at - ready_at)/60) FILTER (WHERE served_at > ready_at AND served_at - ready_at < interval '3 hours') AS serve,
       count(*) FILTER (WHERE cancelled)::int AS cancels
-    FROM line_stats WHERE at > now() - make_interval(days => $1) AND w IS NOT NULL GROUP BY w`, [days]);
+    FROM line_stats WHERE at > now() - make_interval(days => $1) AND w IS NOT NULL AND (served_at IS NOT NULL OR cancelled) GROUP BY w`, [days]);
   const st = await pool.query('SELECT id, record FROM staff');
   const name = (id: string) => st.rows.find((s: any) => s.id === id)?.record.name || id;
   const ids = new Set<string>([...p.rows.map((x: any) => x.w), ...l.rows.map((x: any) => x.w)]);
@@ -307,27 +307,6 @@ async function perf(days: number) {
     }).sort((x, y) => y.ca - x.ca),
   };
 }
-
-/** keeps when each line was served and which were cancelled, from the orders as they are saved */
-onApplied(a => {
-  const uids: string[] = [], ws: (string | null)[] = [], ready: (number | null)[] = [], cancelled: boolean[] = [];
-  for (const [k, v] of Object.entries(a.set)) {
-    if (!k.startsWith('order:') || !v || !v.value) continue;
-    const o = v.value as any;
-    for (const line of Array.isArray(o.lines) ? o.lines : []) {
-      if (!line || typeof line.uid !== 'string' || (line.status !== 'served' && line.status !== 'cancelled')) continue;
-      uids.push(line.uid); ws.push(o.w ? String(o.w) : null);
-      ready.push(Number.isFinite(line.readyAt) ? Number(line.readyAt) : null); cancelled.push(line.status === 'cancelled');
-    }
-  }
-  if (!uids.length) return;
-  pool.query(`INSERT INTO line_stats(uid, w, ready_at, served_at, cancelled)
-      SELECT u, w, CASE WHEN r IS NULL THEN NULL ELSE to_timestamp(r / 1000.0) END, CASE WHEN x THEN NULL ELSE now() END, x
-      FROM unnest($1::text[], $2::text[], $3::float8[], $4::bool[]) AS t(u, w, r, x)
-    ON CONFLICT (uid) DO UPDATE SET cancelled = line_stats.cancelled OR EXCLUDED.cancelled, w = COALESCE(EXCLUDED.w, line_stats.w),
-      ready_at = COALESCE(line_stats.ready_at, EXCLUDED.ready_at), served_at = COALESCE(line_stats.served_at, EXCLUDED.served_at)`, [uids, ws, ready, cancelled])
-    .catch(e => console.error('line stats:', e.message));
-});
 
 // ---------- routes ----------
 export function teamRoutes(app: FastifyInstance): void {

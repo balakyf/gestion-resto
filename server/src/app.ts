@@ -9,6 +9,7 @@ import { stockRoutes } from './stock.js';
 import { qrRoutes } from './qr.js';
 import { onlineRoutes } from './online.js';
 import { reportRoutes } from './reports.js';
+import { timesRoutes } from './times.js';
 import { expenseRoutes } from './expenses.js';
 import { journalRoutes } from './journal.js';
 import { tabletRoutes } from './tablet.js';
@@ -41,6 +42,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   onlineRoutes(app);
   siteRoutes(app);
   reportRoutes(app);
+  timesRoutes(app);
   expenseRoutes(app);
   journalRoutes(app);
   tabletRoutes(app);

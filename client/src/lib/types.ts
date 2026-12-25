@@ -91,7 +91,8 @@ export interface Item {
   desc?: string;
   recipe?: unknown;
 }
-export interface Category { id: string; name: string; dest: Dest }
+/** `late`: minutes after which its dishes are late on the kitchen or bar timers (lib/times.ts has the default) */
+export interface Category { id: string; name: string; dest: Dest; late?: number }
 export interface Carte { cats: Category[]; items: Item[] }
 
 export interface Zone { id: string; name: string }
