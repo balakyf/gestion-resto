@@ -1,18 +1,20 @@
 // Bills as the cashier sees them: waiting (from an order whose bill was asked) or paid on this till.
 import { subTotal } from '../../lib/print';
-import type { CashMove, Discount, Order, PaidLine, State } from '../../lib/types';
+import type { CashMove, Discount, Order, PaidLine, PayMethod, State, TabOwner, TabPay } from '../../lib/types';
 
 export interface Bill {
   id: string; src: string; zone: string; w: string | null; g: number; at: number; mode: string; outdated: number;
   status: 'pending' | 'paid' | 'cancelled'; discount: Discount | null; lines: PaidLine[];
   paidAt?: number; recv?: number; change?: number; total?: number; ticket?: number; doc?: 'ticket' | 'invoice';
   invName?: string; invNif?: string; cashier?: string; cancelledBy?: string; cancelReason?: string;
+  method?: PayMethod | 'tab'; ref?: string; op?: string; onTab?: TabOwner; client?: string;
 }
 
 export type CashSheet =
   | { k: 'receipt'; id: string; reprint?: boolean } | { k: 'discount' } | { k: 'cancel'; id: string }
   | { k: 'open' } | { k: 'close' } | { k: 'closed'; counted: number; exp: number }
-  | { k: 'moves'; kind?: 'out' | 'in' } | { k: 'moveCancel'; id: string };
+  | { k: 'moves'; kind?: 'out' | 'in' } | { k: 'moveCancel'; id: string }
+  | { k: 'tabs'; forBill?: string } | { k: 'tab'; id: string } | { k: 'client'; forBill?: string; pick?: boolean } | { k: 'pickClient' };
 
 export const totalOf = (b: Bill): number =>
   b.status !== 'pending' && Number.isFinite(b.total) ? b.total! : Math.max(0, subTotal(b) - (b.discount ? b.discount.amount : 0));
@@ -59,4 +61,19 @@ export function movesSum(ms: CashMove[]): { in: number; out: number } {
   let i = 0, o = 0;
   for (const m of ms) if (m.status === 'ok') { if (m.kind === 'in') i += m.amount; else o += m.amount; }
   return { in: i, out: o };
+}
+
+// ---- how the till was paid: cash in the drawer, and what does not go in it ----
+export const methodOf = (b: Pick<Bill, 'method'>): PayMethod | 'tab' => b.method || 'cash';
+
+/** the debts settled on the open (or last) till */
+export const tillTabPays = (st: State): TabPay[] => (st.tabpays || []).filter(t => !st.shift || t.shiftId == null || t.shiftId === st.shift.id);
+
+export interface TillSums { cash: number; momo: number; card: number; tab: number; tabCash: number; tabMomo: number; tabCard: number }
+/** sales by payment method (cancelled tickets left out) and tabs settled, for the header, the closing and the Z report */
+export function tillSums(paid: Bill[], tabpays: TabPay[]): TillSums {
+  const s: TillSums = { cash: 0, momo: 0, card: 0, tab: 0, tabCash: 0, tabMomo: 0, tabCard: 0 };
+  for (const b of paid) if (b.status === 'paid') s[methodOf(b)] += totalOf(b);
+  for (const t of tabpays) { if (t.method === 'momo') s.tabMomo += t.amount; else if (t.method === 'card') s.tabCard += t.amount; else s.tabCash += t.amount; }
+  return s;
 }

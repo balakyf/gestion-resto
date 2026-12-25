@@ -6,7 +6,7 @@ export async function resetDb(): Promise<void> {
   await migrate();
   resetThrottle();
   resetQrLimits();
-  await pool.query(`TRUNCATE staff, sessions, entities, payments, shifts, activity_log, applied_changesets, stock_articles, stock_moves, stock_transfers, stock_counts, stock_sold, cash_moves, expenses, expense_photos, team_plan, team_clock, team_advances, team_payroll, line_stats, suppliers, purchase_orders, supplier_ledger, deposit_moves, campaigns RESTART IDENTITY CASCADE`);
+  await pool.query(`TRUNCATE staff, sessions, entities, payments, shifts, activity_log, applied_changesets, stock_articles, stock_moves, stock_transfers, stock_counts, stock_sold, cash_moves, tab_entries, expenses, expense_photos, team_plan, team_clock, team_advances, team_payroll, line_stats, suppliers, purchase_orders, supplier_ledger, deposit_moves, campaigns RESTART IDENTITY CASCADE`);
   await pool.query(`ALTER SEQUENCE po_seq RESTART WITH 1`);
   await pool.query(`UPDATE team_shifts SET label = CASE code WHEN 'M' THEN 'Matin' WHEN 'C' THEN 'Cuisine' ELSE 'Soir' END, start_t = CASE code WHEN 'M' THEN '08:00' WHEN 'C' THEN '15:00' ELSE '17:00' END, end_t = CASE code WHEN 'M' THEN '16:00' WHEN 'C' THEN '23:00' ELSE '01:00' END`);
   await pool.query(`ALTER SEQUENCE stock_tr_seq RESTART WITH 1`);

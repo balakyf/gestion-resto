@@ -16,6 +16,7 @@ import { tabletRoutes } from './tablet.js';
 import { teamRoutes } from './team.js';
 import { supplierRoutes } from './suppliers.js';
 import { customerRoutes } from './customers.js';
+import { tabRoutes } from './tabs.js';
 import { lateSaleRoutes } from './lateSales.js';
 import { pushRoutes } from './push.js';
 import './events.js';
@@ -49,6 +50,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   teamRoutes(app);
   supplierRoutes(app);
   customerRoutes(app);
+  tabRoutes(app);
   lateSaleRoutes(app);
   pushRoutes(app);
   await liveRoutes(app);

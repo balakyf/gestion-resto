@@ -84,6 +84,8 @@ try {
   console.log('Sold out ahead of time');
   await kds.click('text=Épuisés');
   await kds.locator('.kds-so-item', { hasText: 'Poulet braisé' }).first().click();
+  // the kitchen chooses between « épuisé » and « pas encore prêt »
+  await kds.getByRole('button', { name: 'Marquer épuisé' }).click();
   await shot(kds, 'qr-7-soldout');
   await kds.getByRole('button', { name: 'Terminé' }).click();
   await waitFor(async () => (await mgr.state()).data.menu.poulet?.out, 5000, 'sold out saved');
