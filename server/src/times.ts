@@ -28,9 +28,24 @@ type Rec = {
 /** a time written by a screen: nothing before 2020, and never later than the server's own clock */
 const stamp = (t: unknown, now: number): number | null => (typeof t === 'number' && Number.isFinite(t) && t > 1.577e12 ? Math.min(t, now) : null);
 
+const recOf = (l: any, o: any, tid: string, now: number): Rec => ({
+  uid: l.uid, w: o.w ? String(o.w) : null, item: String(l.id || ''), name: String(l.name || ''), dest: l.dest === 'bar' ? 'bar' : 'cuisine',
+  tid, kind: o.kind === 'take' || o.kind === 'deliv' ? o.kind : l.qr ? 'qr' : 'table', round: String(l.round || ''),
+  sent: stamp(l.sentAt, now), accepted: stamp(l.acceptedAt, now), ready: stamp(l.readyAt, now),
+  served: l.status === 'served', cancelled: l.status === 'cancelled', cancelled_at: l.status === 'cancelled' ? stamp(l.cancelledAt, now) ?? now : null, unavail: !!l.unavail,
+});
+
 /** the lines whose status changed in this save, with everything their timers know */
 export function changedLines(a: Applied, now = Date.now()): Rec[] {
   const out = new Map<string, Rec>();
+  // « Annuler toute la commande »: the order is gone, a 'void' record says it was cancelled and not paid
+  for (const [k, v] of Object.entries(a.set)) {
+    const x = v?.value as any;
+    if (!k.startsWith('alert:') || x?.kind !== 'void' || a.prev?.[k]) continue;
+    const tid = String(x.table || ''), o = a.del.includes('order:' + tid) ? a.prev?.['order:' + tid] as any : null;
+    if (!o || !Array.isArray(o.lines) || /-R\d+$/.test(tid)) continue;
+    for (const l of o.lines) if (l && typeof l.uid === 'string' && l.status && l.status !== 'draft' && l.status !== 'cancelled') out.set(l.uid, { ...recOf(l, o, tid, now), cancelled: true, cancelled_at: now });
+  }
   for (const [k, v] of Object.entries(a.set)) {
     if (!k.startsWith('order:')) continue;
     const o = v?.value as any, tid = k.slice('order:'.length);
@@ -40,12 +55,7 @@ export function changedLines(a: Applied, now = Date.now()): Rec[] {
     if (/-R\d+$/.test(tid)) continue;
     for (const l of o.lines) {
       if (!l || typeof l.uid !== 'string' || !l.status || l.status === 'draft' || before.get(l.uid) === l.status) continue;
-      out.set(l.uid, {
-        uid: l.uid, w: o.w ? String(o.w) : null, item: String(l.id || ''), name: String(l.name || ''), dest: l.dest === 'bar' ? 'bar' : 'cuisine',
-        tid, kind: o.kind === 'take' || o.kind === 'deliv' ? o.kind : l.qr ? 'qr' : 'table', round: String(l.round || ''),
-        sent: stamp(l.sentAt, now), accepted: stamp(l.acceptedAt, now), ready: stamp(l.readyAt, now),
-        served: l.status === 'served', cancelled: l.status === 'cancelled', cancelled_at: l.status === 'cancelled' ? stamp(l.cancelledAt, now) ?? now : null, unavail: !!l.unavail,
-      });
+      out.set(l.uid, recOf(l, o, tid, now));
     }
   }
   // always in the same order, so two saves at the same moment never wait for each other

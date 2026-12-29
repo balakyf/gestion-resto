@@ -79,7 +79,7 @@ async function computeMoves(ctx: Ctx): Promise<Moves> {
     const parent = prev.has(uid) ? null : parentOf(uid);
     if (parent && prev.has(parent)) pieces.set(parent, [...(pieces.get(parent) || []), uid]);
   }
-  const mgr = has(ctx.user, 'admin') || ctx.user.perms.includes('modif');
+  const mgr = has(ctx.user, 'admin', 'caisse') || ctx.user.perms.includes('modif');
   const owner = (k: string, after: boolean) => (after ? ctx.next[k]?.value?.w : ctx.current[k]?.value?.w);
   const refuse = () => { out.error = new HttpError(403, 'Action non autorisée pour ce compte'); return out; };
   const sold: [string, string[]][] = [];
@@ -119,7 +119,11 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
   const moves = await movesOf(ctx);
   if (moves.error) throw moves.error;
   const prev = new Map<string, Line>(((before?.lines || []) as Line[]).map(l => [String(l.uid), l]));
-  const canCancel = has(u, 'cuisine', 'bar') || u.perms.includes('annul');
+  const till = has(u, 'caisse');
+  const canCancel = has(u, 'cuisine', 'bar', 'caisse') || u.perms.includes('annul');
+  // the till lowers a quantity only by leaving the rest on the order as cancelled: per item, taken off minus left as cancelled
+  const cut = new Map<string, number>();
+  const cutBy = (l: Line, n: number) => { const k = JSON.stringify(FIXED.filter(f => f !== 'qty').map(f => l[f] ?? null)); cut.set(k, (cut.get(k) || 0) + n); };
   let carte: Awaited<ReturnType<typeof loadCarte>> | null = null;
   const seen = new Set<string>();
   for (const l of after.lines as Line[]) {
@@ -132,13 +136,20 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
     if (moves.ok.has(uid)) continue;
     const p = prev.get(uid);
     if (p && p.status !== 'draft') {
-      if (FIXED.some(f => !same(p[f], l[f]))) forbid();
+      if (FIXED.some(f => f !== 'qty' && !same(p[f], l[f]))) forbid();
+      if (p.qty !== l.qty) {
+        const less = (p.qty as number) - (l.qty as number);
+        // more of a dish only while the kitchen or the bar has not accepted it
+        if (!till || p.status === 'cancelled' || (less < 0 && (p.status !== 'sent' || l.status !== 'sent'))) forbid();
+        if (less > 0) cutBy(p, less);
+      }
       if (l.status !== p.status) {
         if (p.status === 'cancelled' || l.status === 'draft') forbid();
         if (l.status === 'cancelled' && !canCancel) forbid();
       }
       continue;
     }
+    if (till && !p && l.status === 'cancelled') { cutBy(l, -(l.qty as number)); continue; }
     if (l.status !== 'draft' && l.status !== 'sent') forbid();
     if (p && FIXED.every(f => same(p[f], l[f]))) continue;
     carte ||= await loadCarte(ctx);
@@ -150,6 +161,16 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
     if (!pricesOf(it!).has(l.unit as number)) bad('Prix de ' + it!.name + ' différent de la carte');
   }
   for (const [uid, p] of prev) if (!seen.has(uid) && p.status !== 'draft' && !moves.ok.has(uid)) forbid();
+  if ([...cut.values()].some(n => n !== 0)) forbid();
+}
+
+/** a table moved as a whole by the till keeps the discount the manager gave it */
+function carriedDiscount(ctx: Ctx, after: any): boolean {
+  if (!has(ctx.user, 'caisse') || typeof after.movedFrom !== 'string') return false;
+  const from = 'order:' + after.movedFrom, old = ctx.current[from]?.value;
+  if (!old || !ctx.next[from]?.deleted || !same(old.discount, after.discount)) return false;
+  const uids = new Set((after.lines as Line[]).map(l => String(l.uid)));
+  return ((old.lines || []) as Line[]).every(l => uids.has(String(l.uid)));
 }
 
 /** a waiter cannot send a drink that ran out, nor more bottles than are left. The till runs the bar and sees the bottles,
@@ -223,11 +244,11 @@ async function checkOrder(ctx: Ctx, key: string, before: Current, after: any): P
   if (!mgr) {
     await checkLines(ctx, old, after);
     await checkStockOut(ctx, old, after);
-    // only someone allowed to change another waiter's table reassigns it, or the waiter handing over their own table
-    if (old && old.w && !same(old.w, after.w) && !u.perms.includes('modif') && !(old.w === u.id && await canServe(ctx, after.w))) forbid();
+    // only someone allowed to change another waiter's table reassigns it, or the till or the waiter handing over their own table, to a colleague on the tablet
+    if (old && old.w && !same(old.w, after.w) && !u.perms.includes('modif') && !((old.w === u.id || has(u, 'caisse')) && await canServe(ctx, after.w))) forbid();
     if (old && !same(old.fee || 0, after.fee || 0)) forbid();
   }
-  if (!same(old?.discount, after.discount) && after.discount) {
+  if (!same(old?.discount, after.discount) && after.discount && !carriedDiscount(ctx, after)) {
     let by = u;
     if (!u.perms.includes('remise')) {
       if (!ctx.cs.auth?.user) throw new HttpError(403, 'Mot de passe du manager requis');
