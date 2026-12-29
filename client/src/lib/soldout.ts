@@ -22,6 +22,9 @@ export const choiceOut = (menu: Record<string, SoldOut> | undefined, name: strin
 /** short state text: « Épuisé » or « Prêt à 19:45 » */
 export const outLabel = (x: SoldOut): string => (x.until ? 'Prêt à ' + new Date(x.until).toTimeString().slice(0, 5) : 'Épuisé');
 
+/** why a drink marked by the stock cannot be put back on sale by hand */
+export const stockMsg = (name: string): string => name + ' : stock à 0 au magasin et au bar. Elle revient en vente dès que l’arrivage est enregistré.';
+
 /** a category of supplements sold on their own, such as « Suppléments » or « Accompagnements » */
 export const isSupplementCat = (c: Category): boolean => /^(suppl|accomp)/.test(normalize(c.name.trim()));
 

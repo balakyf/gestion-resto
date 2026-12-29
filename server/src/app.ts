@@ -19,6 +19,7 @@ import { customerRoutes } from './customers.js';
 import { lateSaleRoutes } from './lateSales.js';
 import { pushRoutes } from './push.js';
 import './events.js';
+import './stockout.js';
 import { siteRoutes } from './site.js';
 
 export async function buildApp(): Promise<FastifyInstance> {

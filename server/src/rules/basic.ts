@@ -1,4 +1,5 @@
 import { HttpError, has, type Ctx, type Rule } from './types.js';
+import { stockChanged } from '../stock.js';
 
 const forbid = () => { throw new HttpError(403, 'Action non autorisée pour ce compte'); };
 
@@ -7,10 +8,23 @@ export const alertRule: Rule = {
   async check() { /* any signed-in user */ },
 };
 
-/** the till runs the bar too (its « Bar » view), so it can take a drink off sale */
+/** the till runs the bar too (its « Bar » view), so it can take a drink off sale.
+ *  A drink marked by the stock (stockout.ts) comes back only when the stock does. */
 export const soldoutRule: Rule = {
   prefix: 'soldout:',
-  async check(ctx) { if (!has(ctx.user, 'cuisine', 'bar', 'caisse', 'admin')) forbid(); },
+  async check(ctx, _key, before, after) {
+    if (!has(ctx.user, 'cuisine', 'bar', 'caisse', 'admin')) forbid();
+    const b = before?.value;
+    if (!after?.out) {
+      if (b?.stock) throw new HttpError(400, (b.name || 'Cette boisson') + ' : stock à 0 au magasin et au bar. Enregistrez l’arrivage dans le stock, elle revient en vente toute seule.');
+      // a mark made by hand hid it from the stock check: look again
+      ctx.after.push(stockChanged);
+      return;
+    }
+    // only the server says a mark comes from the stock; marking the drink again by hand keeps it so
+    const { stock: _stock, ...mark } = after;
+    return b?.stock ? { ...mark, stock: true } : mark;
+  },
 };
 
 const adminOnly = (prefix: string): Rule => ({

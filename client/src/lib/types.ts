@@ -215,7 +215,8 @@ export interface Alert {
 }
 
 /** `until`: « pas encore prêt », on sale again at that time. `opt`: a supplement (key `opt~name`), not an item. */
-export interface SoldOut { out: boolean; at: number; by: string; station: Dest; name: string; until?: number; opt?: boolean }
+/** stock: set by the server when a drink is at 0 in the store and at the bar; it goes away when stock comes in */
+export interface SoldOut { stock?: boolean; out: boolean; at: number; by: string; station: Dest; name: string; until?: number; opt?: boolean }
 
 /** request: sent from the website, waiting for the till's call; refused: the till could not take it */
 export type ResaStatus = 'request' | 'upcoming' | 'seated' | 'noshow' | 'cancelled' | 'refused';

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { pool } from '../src/db.js';
 import { recipeOf } from '../src/stock.js';
+import { syncStockOut } from '../src/stockout.js';
 import { resetDb, appForTest, mkStaff, login, cs, post, state, line, order, ALL_ACCESS, ALL_PERMS, TEST_CARTE } from './helpers.js';
 
 describe('stock', () => {
@@ -51,6 +52,70 @@ describe('stock', () => {
     expect(a).toMatchObject({ name: 'Pils 65 cl', qty: { mag: 120, bar: 30, cui: 0 }, buy: { unit: 'casier', n: 12 }, active: true });
     const mv = (await call(manager, '/api/stock/moves?art=' + id)).json().moves;
     expect(mv.map((m: any) => [m.type, m.loc, m.qty])).toEqual([['ouverture', 'bar', 30], ['ouverture', 'mag', 120]]);
+  });
+
+  describe('a drink at 0 in the store and at the bar', () => {
+    const pils = (o: Record<string, unknown> = {}) => line({ uid: 'p1', id: 'pils', name: 'Pils', dest: 'bar', detail: 'Grand 65 cl', variant: 'Grand 65 cl', unit: 1000, ...o });
+    const menu = async () => { await syncStockOut(); return (await state(app, waiter)).data.menu; };
+    const send = (who: string, tid: string, l = pils()) => post(app, who, cs({ ['order:' + tid]: order([l]) }, { ['order:' + tid]: null }));
+
+    it('leaves the menu, cannot be sent by a waiter, and comes back with the stock', async () => {
+      const id = await mkArt({ name: 'Pils 65 cl', init: { mag: 1 } });
+      await setRecipes({ pils: { base: [[id, 1]] }, poulet: { base: [[id, 1]] } });
+      expect(await menu()).toEqual({});
+      expect((await send(waiter, 'E1')).statusCode).toBe(200);
+      await call(manager, '/api/stock/moves', { dir: 'out', why: 'casse', loc: 'mag', art: id, qty: 1 });
+      // the drink only: a dish is not stopped by its ingredients
+      const m = await menu();
+      expect(Object.keys(m)).toEqual(['pils']);
+      expect(m.pils).toMatchObject({ out: true, stock: true, name: 'Pils', station: 'bar' });
+      const no = await send(waiter, 'E2');
+      expect(no.statusCode).toBe(400);
+      expect(no.json().error).toContain('Pils épuisé');
+      expect((await send(waiter, 'E3', line())).statusCode).toBe(200);
+      expect((await send(cashier, 'A-001')).statusCode).toBe(200);
+      // what was sent before it ran out is still served
+      const s = await state(app, waiter), o = s.data.orders.E1;
+      expect((await post(app, bar, cs({ 'order:E1': { ...o, lines: [{ ...o.lines[0], status: 'prep' }] } }, { 'order:E1': s.revs['order:E1'] }))).statusCode).toBe(200);
+      await call(manager, '/api/stock/moves', { dir: 'in', why: 'reception', loc: 'mag', art: id, qty: 12 });
+      expect(await menu()).toEqual({});
+      expect((await send(waiter, 'E2')).statusCode).toBe(200);
+    });
+
+    it('stays off sale until stock comes in, whoever taps', async () => {
+      const id = await mkArt({ name: 'Pils 65 cl' });
+      await setRecipes({ pils: { base: [[id, 1]] } });
+      await menu();
+      let s = await state(app, bar);
+      const r = await post(app, bar, cs({}, { 'soldout:pils': s.revs['soldout:pils'] }, { del: ['soldout:pils'] }));
+      expect(r.statusCode).toBe(400);
+      expect(r.json().error).toContain('stock à 0');
+      const again = { out: true, at: 1, by: 'Edem', station: 'bar', name: 'Pils' };
+      expect((await post(app, bar, cs({ 'soldout:pils': again }, { 'soldout:pils': s.revs['soldout:pils'] }))).statusCode).toBe(200);
+      s = await state(app, bar);
+      expect(s.data.menu.pils.stock).toBe(true);
+    });
+
+    it('a mark made by hand stays when stock comes in', async () => {
+      const id = await mkArt({ name: 'Pils 65 cl', init: { bar: 5 } });
+      await setRecipes({ pils: { base: [[id, 1]] } });
+      await post(app, bar, cs({ 'soldout:pils': { out: true, at: 1, by: 'Edem', station: 'bar', name: 'Pils', stock: true } }, { 'soldout:pils': null }));
+      expect((await menu()).pils).toEqual({ out: true, at: 1, by: 'Edem', station: 'bar', name: 'Pils' });
+    });
+
+    it('counts bottles at the bar when the store is below 0, bottles on their way, and any size left', async () => {
+      const [big, small] = [await mkArt({ name: 'Pils 65 cl', init: { bar: 3 } }), await mkArt({ name: 'Pils 33 cl', init: { mag: 4 } })];
+      await pool.query('UPDATE stock_articles SET qty_mag = -12 WHERE id = $1', [big]);
+      await setRecipes({ pils: { base: [[big, 1]], v: { 'Petit 33 cl': [[small, 1]] } } });
+      expect(await menu()).toEqual({});
+      await pool.query('UPDATE stock_articles SET qty_bar = 0 WHERE id = $1', [big]);
+      expect(await menu()).toEqual({});
+      await call(keeper, '/api/stock/transfers', { to: 'bar', lines: [{ art: small, qty: 4 }] });
+      await call(keeper, '/api/stock/transfers/TR-001/send', {});
+      expect(await menu()).toEqual({});
+      await call(keeper, '/api/stock/transfers/TR-001/receive', { recv: { [small]: 0 } });
+      expect(Object.keys(await menu())).toEqual(['pils']);
+    });
   });
 
   it('refuses an article without a name, a duplicate name, or a glass measure on a sack', async () => {

@@ -168,13 +168,13 @@ export async function deductLines(c: Client, lines: SoldLine[], who: User, ref: 
 }
 
 let pending: ReturnType<typeof setTimeout> | undefined;
-let notify: () => void = () => {};
-/** live.ts registers how to reach the screens (kept out of this module's imports, which the order rules share) */
-export const onStockChange = (fn: () => void) => { notify = fn; };
+const watchers: (() => void)[] = [];
+/** live.ts (the screens) and stockout.ts (drinks at 0) register here, kept out of this module's imports, which the order rules share */
+export const onStockChange = (fn: () => void) => { watchers.push(fn); };
 /** tells every screen that the stock changed, once committed; a burst of sales is sent as one message */
 export function stockChanged(): void {
   clearTimeout(pending);
-  pending = setTimeout(() => notify(), 150);
+  pending = setTimeout(() => { for (const f of watchers) f(); }, 150);
 }
 
 // ---------- reading ----------

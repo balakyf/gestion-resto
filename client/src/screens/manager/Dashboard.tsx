@@ -68,6 +68,7 @@ export function Dashboard({ onOpenOrder }: { onOpenOrder: (tid: string) => void 
     seen.add(name);
     alerts.push(x.until
       ? { icon: 'schedule', text: name + ' pas encore prêt', meta: outLabel(x) + (x.by ? ' · signalé par ' + x.by : '') + ' · revient en vente tout seul', tone: 'amber' }
+      : x.stock ? { icon: 'block', text: name + ' épuisé', meta: 'Stock à 0 au magasin et au bar · revient en vente à l’arrivage', tone: 'red' }
       : { icon: 'block', text: name + ' épuisé', meta: (x.at ? hm(x.at) + ' · ' : '') + (x.by ? 'signalé par ' + x.by : '') + ' · la cuisine ou le bar le remet en vente', tone: 'red' });
   }
   for (const [k, o] of Object.entries(st.orders || {})) if (o.bill && o.bill.outdated) alerts.push({ icon: 'receipt_long', text: 'Addition modifiée · ' + orderTitle(k, o), meta: 'À réimprimer avant l’encaissement', tone: 'amber', tid: k });

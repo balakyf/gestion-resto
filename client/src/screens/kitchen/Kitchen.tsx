@@ -9,7 +9,7 @@ import { toast } from '../../lib/toast';
 import { hm, money, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
 import type { Dest } from '../../lib/types';
-import { isExpired, isOut, optKey, outLabel } from '../../lib/soldout';
+import { isExpired, isOut, optKey, outLabel, stockMsg } from '../../lib/soldout';
 import { levelOf, worstOf } from '../../lib/times';
 import { autoPrintOn, markPrinted, printTickets, useAutoPrint } from '../../lib/ticketPrint';
 import { PhoneOrder } from './PhoneOrder';
@@ -153,6 +153,7 @@ export default function Kitchen({ station = 'cuisine', embedded = false }: { sta
   };
 
   const backOnSale = (ids: string[], name: string) => {
+    if (ids.some(id => st.menu[id]?.stock)) return toast(stockMsg(name), true);
     store.update(d => { for (const id of ids) delete d.menu[id]; return { kind: 'menu', text: name + ' remis en vente' }; });
     toast(name + ' remis en vente sur les tablettes');
   };
@@ -242,7 +243,7 @@ export default function Kitchen({ station = 'cuisine', embedded = false }: { sta
           <div className="kds-outs-list">
             {outs.map(({ ids, name, x }) => (
               <button key={ids[0]} type="button" className={cx('kds-out', !!x.until && 'soon')} onClick={() => backOnSale(ids, name)} aria-label={'Remettre en vente : ' + name}>
-                {x.until && <Icon name="schedule" />}{name}<span className="at">{x.until ? outLabel(x).toLowerCase() : 'depuis ' + hm(x.at)}</span><Icon name="close" />
+                {x.until && <Icon name="schedule" />}{name}<span className="at">{x.until ? outLabel(x).toLowerCase() : x.stock ? 'stock à 0' : 'depuis ' + hm(x.at)}</span><Icon name="close" />
               </button>
             ))}
           </div>

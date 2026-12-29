@@ -6,7 +6,7 @@ import { getStore, onLive } from '../../lib/store';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { hm, normalize, plural } from '../../lib/format';
-import { isOut, isSupplementCat, outLabel, supplements } from '../../lib/soldout';
+import { isOut, isSupplementCat, outLabel, stockMsg, supplements } from '../../lib/soldout';
 import { qtyText, readRecipe, type Pack, type Transfer } from '../../lib/stock';
 import { tickets, type TLine } from '../../lib/tickets';
 import { autoPrintOn, markPrinted, printTickets, setAutoPrint, type TicketCtx } from '../../lib/ticketPrint';
@@ -36,6 +36,7 @@ export function SoldOutSheet({ dest, onClose }: { dest: Dest; onClose: () => voi
   const where = dest === 'bar' ? 'au bar' : 'en cuisine';
 
   const save = (r: SoRow, mins: number | null) => {
+    if (mins === -1 && r.keys.some(k => st.menu[k]?.stock)) return toast(stockMsg(r.name), true);
     const at = Date.now(), until = mins ? at + mins * 60000 : undefined;
     store.update(d => {
       for (const k of r.keys) {

@@ -7,7 +7,7 @@ import { toast } from '../../lib/toast';
 import { ago, fmt, hm, money, normalize, plural } from '../../lib/format';
 import { hasVariant, tableTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
-import { itemOut, outLabel } from '../../lib/soldout';
+import { itemOut, lineOut, outLabel } from '../../lib/soldout';
 import type { Item, Line } from '../../lib/types';
 import { Btn, FitPhoto, Icon, cx } from '../../ui/ui';
 import { addLine, bumpLine, makeLine, markServed, sendDrafts, sendToTill } from './actions';
@@ -85,12 +85,15 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
 
   const tapItem = (it: Item) => {
     const out = itemOut(st.menu, it.id, now);
-    if (out) return toast(it.name + (out.until ? ' pas encore prêt · ' + outLabel(out).toLowerCase() : ' épuisé · signalé ' + (out.station === 'bar' ? 'par le bar' : 'par la cuisine') + ' à ' + hm(out.at)));
+    if (out) return toast(it.name + (out.until ? ' pas encore prêt · ' + outLabel(out).toLowerCase() : out.stock ? ' épuisé · plus de stock' : ' épuisé · signalé ' + (out.station === 'bar' ? 'par le bar' : 'par la cuisine') + ' à ' + hm(out.at)));
     if (it.groups.length) return setSheet({ k: 'options', id: it.id });
     store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), 1, '', it.price, '')));
   };
   const send = () => {
     if (!drafts.length) return;
+    // added before it went off sale: it must leave the ticket first
+    const gone = [...new Set(drafts.map(l => lineOut(st.menu, l)).filter(x => !!x).map(x => x.name))];
+    if (gone.length) return toast(gone.join(', ') + ' : plus en vente. Retirez-le de la commande, puis envoyez.', true);
     store.update((phone ? sendToTill : sendDrafts)(tid, drafts.map(l => l.uid), title));
     toast(title + ' envoyée · ' + [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(', ') + (phone ? ' · à encaisser à la caisse' : ''));
     go({ k: 'plan' });
