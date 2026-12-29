@@ -9,7 +9,7 @@ import { toast } from '../../lib/toast';
 import { ago, covers, fmt, hm, money, plural } from '../../lib/format';
 import { billLabel, printAdditions, printReceipt, printZ, receipt, subTotal } from '../../lib/print';
 import { markBillPrinted, useBillAutoPrint } from './billPrint';
-import { allBills, billOf, movesSum, tillMoves, totalOf, type Bill, type CashSheet } from './bills';
+import { allBills, billOf, movesSum, salesRows, salesSplit, tillMoves, totalOf, type Bill, type CashSheet } from './bills';
 import { Avatar, Btn, Clock, Empty, Icon, Seg, cx } from '../../ui/ui';
 import { CancelSheet, CloseSheet, ClosedSheet, DiscountSheet, OpenSheet, ReceiptSheet } from './Sheets';
 import { MoveCancelSheet, MovesSheet } from './Moves';
@@ -53,6 +53,7 @@ export default function Cashier() {
   const cur = bills.find(b => b.id === sel) || null;
   const shift = st.shift, open = !!(shift && !shift.closed);
   const cashIn = paid.filter(b => b.status === 'paid').reduce((a, b) => a + totalOf(b), 0);
+  const sales = salesSplit(paid);
   const moves = useMemo(() => tillMoves(st), [st]);
   const mv = movesSum(moves);
   const expected = open ? shift!.float + cashIn + mv.in - mv.out : 0;
@@ -262,9 +263,9 @@ export default function Cashier() {
       {backup && <PrintSheet stations={['cuisine', 'bar']} where="caisse" onClose={() => setBackup(false)} onChange={() => setPrinting((['cuisine', 'bar'] as Dest[]).filter(d => autoPrintOn(d, 'caisse')))} />}
       {sheet?.k === 'open' && <OpenSheet onClose={() => setSheet(null)} onOpened={() => { setSheet(null); select(null); setTab('pending'); }} />}
       {sheet?.k === 'close' && open && (
-        <CloseSheet shift={shift!} expected={expected} cashIn={cashIn} movesIn={mv.in} movesOut={mv.out} pending={pend.filter(b => b.w)} onClose={() => setSheet(null)}
-          onClosed={(counted, exp) => setSheet({ k: 'closed', counted, exp })}
-          onZ={z => printZ(z, settings, paid.filter(b => b.status === 'paid').length, paid.filter(b => b.status === 'cancelled').length, moves)} />
+        <CloseSheet shift={shift!} sales={sales} expected={expected} cashIn={cashIn} movesIn={mv.in} movesOut={mv.out} pending={pend.filter(b => b.w)} onClose={() => setSheet(null)}
+          onClosed={(counted, exp) => setSheet({ k: 'closed', counted, exp, sales })}
+          onZ={z => printZ(z, settings, paid.filter(b => b.status === 'paid').length, paid.filter(b => b.status === 'cancelled').length, moves, salesRows(sales))} />
       )}
       {sheet?.k === 'moves' && open && (
         <MovesSheet moves={moves} expected={expected} settings={settings} initial={sheet.kind} onClose={() => setSheet(null)} onCancel={id => setSheet({ k: 'moveCancel', id })} />
@@ -273,7 +274,7 @@ export default function Cashier() {
         const m = moves.find(x => x.id === sheet.id);
         return m && m.status === 'ok' ? <MoveCancelSheet m={m} onClose={() => setSheet({ k: 'moves' })} /> : null;
       })()}
-      {sheet?.k === 'closed' && <ClosedSheet counted={sheet.counted} exp={sheet.exp} closedAt={shift?.closedAt} onClose={() => setSheet(null)} onReopen={() => setSheet({ k: 'open' })} />}
+      {sheet?.k === 'closed' && <ClosedSheet counted={sheet.counted} exp={sheet.exp} sales={sheet.sales} closedAt={shift?.closedAt} onClose={() => setSheet(null)} onReopen={() => setSheet({ k: 'open' })} />}
     </div>
   );
 }

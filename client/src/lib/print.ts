@@ -84,11 +84,13 @@ export function printAdditions(rs: Receipt[]): void {
 
 const MOVE_LABEL: Record<string, string> = { marche: 'Marché', banque: 'Banque', depense: 'Dépense', autre: 'Autre', monnaie: 'Monnaie', retour: 'Reste du marché' };
 
-export function printZ(z: Shift, st: Settings, nPaid: number, nCancelled: number, moves: CashMove[] = []): void {
+export function printZ(z: Shift, st: Settings, nPaid: number, nCancelled: number, moves: CashMove[] = [], sales: [string, string][] = []): void {
   const F = (n: number) => fmt(n) + ' F', d = new Date(z.closedAt || Date.now()), gap = z.gap || 0;
   let h = '<div class="c big">' + esc((st.name || 'Au Village').toUpperCase()) + '</div><div class="c b">CLÔTURE DE CAISSE</div><hr>';
   h += row('Ouverte', (z.openedAt ? hm(z.openedAt) : '') + ' · ' + (z.openedBy || '')) + row('Clôturée', d.toLocaleDateString('fr-FR') + ' ' + hm(d) + ' · ' + (z.closedBy || '')) + '<hr>';
-  h += row('Tickets encaissés', String(nPaid)) + row('Tickets annulés', String(nCancelled)) + row('Fond de caisse', F(z.float));
+  h += row('Tickets encaissés', String(nPaid)) + row('Tickets annulés', String(nCancelled));
+  if (sales.length) h += '<hr>' + sales.map(([a, b]) => row(a, b, 'b')).join('') + '<hr>';
+  h += row('Fond de caisse', F(z.float));
   const ok = moves.filter(m => m.status === 'ok'), mIn = z.movesIn ?? ok.filter(m => m.kind === 'in').reduce((a, m) => a + m.amount, 0), mOut = z.movesOut ?? ok.filter(m => m.kind === 'out').reduce((a, m) => a + m.amount, 0);
   h += row('Encaissements espèces', F(z.cashSales ?? (z.expected || 0) - z.float - mIn + mOut));
   if (mIn) h += row('Apports', '+' + F(mIn));

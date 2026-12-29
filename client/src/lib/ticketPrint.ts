@@ -2,7 +2,7 @@
 // The station's screen can print each new ticket as it arrives; the cashier can do the same for a station whose
 // screen is down. A printed ticket is remembered on the device, so a reload does not print it again.
 import { useEffect, useRef } from 'react';
-import { hm } from './format';
+import { hm, money } from './format';
 import { printHtml } from './print';
 import { tickets, type Ticket } from './tickets';
 import type { Dest, State } from './types';
@@ -20,6 +20,8 @@ export function ticketHtml(t: Ticket, c: TicketCtx, now = Date.now()): string {
   for (const l of t.lines) {
     if (l.cancelled) continue;
     h += '<div class="big">' + l.qty + ' × ' + esc(l.name) + '</div>';
+    // the kitchen knows the portion by its price
+    if (c.station === 'cuisine' && l.unit > 0) h += '<div class="d b">' + money(l.unit) + (l.qty > 1 ? ' pièce' : '') + '</div>';
     if (l.take && !t.take) h += '<div class="b">** À EMPORTER **</div>';
     if (l.detail) h += '<div class="d">' + esc(l.detail) + '</div>';
     if (l.note) h += '<div class="d b">« ' + esc(l.note) + ' »</div>';

@@ -7,7 +7,7 @@ import { fmt, hm, money, plural } from '../../lib/format';
 import { billLabel, subTotal, type Receipt } from '../../lib/print';
 import type { Shift } from '../../lib/types';
 import { Btn, Chip, ErrorLine, Field, Icon, PasswordInput, Sheet, TextInput, cx } from '../../ui/ui';
-import { DENOMS, billOf, totalOf, type Bill } from './bills';
+import { DENOMS, billOf, salesRows, totalOf, type Bill, type SalesSplit } from './bills';
 import { useRefs } from '../../lib/hooks';
 
 export function ReceiptSheet({ b, r, reprint, waiter, onClose }: { b: Bill; r: Receipt; reprint: boolean; waiter: string; onClose: () => void }) {
@@ -169,8 +169,8 @@ export function OpenSheet({ onClose, onOpened }: { onClose: () => void; onOpened
   );
 }
 
-export function CloseSheet({ shift, expected, cashIn, movesIn, movesOut, pending, onClose, onClosed, onZ }: {
-  shift: Shift; expected: number; cashIn: number; movesIn: number; movesOut: number; pending: Bill[]; onClose: () => void; onClosed: (counted: number, exp: number) => void; onZ: (z: Shift) => void;
+export function CloseSheet({ shift, sales, expected, cashIn, movesIn, movesOut, pending, onClose, onClosed, onZ }: {
+  shift: Shift; sales: SalesSplit; expected: number; cashIn: number; movesIn: number; movesOut: number; pending: Bill[]; onClose: () => void; onClosed: (counted: number, exp: number) => void; onZ: (z: Shift) => void;
 }) {
   const store = getStore();
   const [counts, setCounts] = useState<number[]>(() => DENOMS.map(() => 0));
@@ -211,6 +211,7 @@ export function CloseSheet({ shift, expected, cashIn, movesIn, movesOut, pending
           ))}
         </div>
         <div className="cash-count-sum">
+          <SalesLines s={sales} />
           <div className="kv"><span>Fond de caisse</span><span className="tnum">{money(shift.float)}</span></div>
           <div className="kv"><span>Encaissements espèces</span><span className="tnum">{money(cashIn)}</span></div>
           {movesIn > 0 && <div className="kv"><span>Apports</span><span className="tnum">+{money(movesIn)}</span></div>}
@@ -232,12 +233,18 @@ export function CloseSheet({ shift, expected, cashIn, movesIn, movesOut, pending
   );
 }
 
-export function ClosedSheet({ counted, exp, closedAt, onClose, onReopen }: { counted: number; exp: number; closedAt?: number; onClose: () => void; onReopen: () => void }) {
+/** what was sold, kitchen apart from bar */
+function SalesLines({ s }: { s: SalesSplit }) {
+  return <div className="cash-sales">{salesRows(s).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><b className="tnum">{v}</b></div>)}</div>;
+}
+
+export function ClosedSheet({ counted, exp, sales, closedAt, onClose, onReopen }: { sales: SalesSplit; counted: number; exp: number; closedAt?: number; onClose: () => void; onReopen: () => void }) {
   const gap = counted - exp;
   return (
     <Sheet title="Caisse clôturée" sub={'Clôturée à ' + hm(closedAt || Date.now()) + ' · rapport imprimé'} onClose={onClose} width="narrow"
       foot={<><Btn variant="outline" size="lg" onClick={onClose}>Fermer</Btn><Btn variant="primary" size="lg" className="grow" onClick={onReopen}>Ouvrir une nouvelle caisse</Btn></>}>
       <div className="cash-z">
+        <SalesLines s={sales} />
         <div className="kv"><span>Attendu</span><b className="tnum">{money(exp)}</b></div>
         <div className="kv"><span>Compté</span><b className="tnum">{money(counted)}</b></div>
         <div className={cx('kv', gap === 0 ? 'ok-ink' : 'bad-ink')}><span>Écart</span><b className="tnum">{(gap > 0 ? '+' : gap < 0 ? '−' : '') + money(Math.abs(gap))}</b></div>

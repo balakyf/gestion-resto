@@ -160,6 +160,7 @@
 .stepper input:focus { outline: none; border-color: var(--ink); }
 .cash-count-sum { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: var(--canvas); font-size: 15px; }
 .cash-count-sum .kv.b { font-weight: 600; }
+.cash-sales { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line-2); }
 .cash-gap { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; }
 .cash-gap b { font-size: 22px; }
 .cash-gap .kv { font-size: 15px; font-weight: 600; align-items: center; }

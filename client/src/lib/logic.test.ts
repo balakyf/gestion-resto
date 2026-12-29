@@ -4,9 +4,10 @@ import { Store, diff, entities, setKey } from './store';
 import { fmt, money } from './format';
 import { layout } from './refs';
 import { lineText, receipt } from './print';
+import { ticketHtml } from './ticketPrint';
 import { emptyState, type Line, type Order } from './types';
 import { tickets } from '../screens/kitchen/Kitchen';
-import { allBills, totalOf } from '../screens/cashier/bills';
+import { allBills, salesRows, salesSplit, totalOf, type Bill } from '../screens/cashier/bills';
 
 const line = (o: Partial<Line>): Line => ({ uid: 'u' + Math.random(), id: 'x', name: 'X', qty: 1, unit: 1000, status: 'sent', detail: '', note: '', dest: 'cuisine', ...o });
 const order = (lines: Line[], o: Partial<Order> = {}): Order => ({ w: 'kossi', g: 2, at: 1, ready: false, bill: null, lines, ...o });
@@ -111,6 +112,14 @@ describe('kitchen tickets', () => {
     expect(k.map(t => [t.id, t.status])).toEqual([['E1|r1', 'prep'], ['E1|r2', 'new']]);
     expect(tickets(s, 'bar').map(t => t.status)).toEqual(['new']);
   });
+  it('gives the price of each dish, and prints it for the kitchen only', () => {
+    const s = emptyState();
+    s.orders.E1 = order([line({ round: 'r1', name: 'Poulet', qty: 2, unit: 5500 }), line({ round: 'r1', name: 'Pils', unit: 1000, dest: 'bar' })]);
+    const [k] = tickets(s, 'cuisine'), [b] = tickets(s, 'bar'), ctx = { zoneOf: () => '', waiterOf: () => '' };
+    expect(k.lines[0].unit).toBe(5500);
+    expect(ticketHtml(k, { ...ctx, station: 'cuisine' })).toContain(money(5500));
+    expect(ticketHtml(b, { ...ctx, station: 'bar' })).not.toContain(money(1000));
+  });
 });
 
 describe('cashier', () => {
@@ -123,6 +132,19 @@ describe('cashier', () => {
     s.paid = [{ ...paid, id: 'a', shiftId: 1 }, { ...paid, id: 'b', shiftId: 2 }];
     const bills = allBills(s, () => 'Esplanade');
     expect(bills.map(b => [b.id, b.status, totalOf(b)])).toEqual([['E1', 'pending', 2500], ['b', 'paid', 700]]);
+  });
+  it('closes with kitchen sales apart from bar sales, fees and discounts aside, cancelled tickets left out', () => {
+    const l = (dest: 'cuisine' | 'bar', qty: number, unit: number, id = 'x') => ({ id, dest, name: 'X', qty, detail: '', unit });
+    const bill = (o: Partial<Bill>): Bill => ({ id: 'a', src: 'E1', zone: '', w: null, g: 0, at: 1, mode: 'print', outdated: 0, status: 'paid', discount: null, lines: [], ...o });
+    const s = salesSplit([
+      bill({ lines: [l('cuisine', 2, 5000), l('bar', 3, 1000)], total: 12000 }),
+      bill({ lines: [l('cuisine', 1, 4000), l('cuisine', 1, 500, 'fee')], total: 4500 }),
+      bill({ lines: [l('bar', 1, 9000)], total: 9000, status: 'cancelled' }),
+      bill({ lines: [l('bar', 1, 7000)], status: 'pending' }),
+    ]);
+    expect(s).toEqual({ cui: 14000, bar: 3000, fee: 500, disc: 1000, total: 16500 });
+    expect(salesRows(s).map(r => r[0])).toEqual(['Ventes cuisine', 'Ventes bar', 'Frais de livraison', 'Remises']);
+    expect(salesRows(salesSplit([])).map(r => r[0])).toEqual(['Ventes cuisine', 'Ventes bar']);
   });
   it('prints the restaurant, the ticket number, the waiter code, the cash and no VAT', () => {
     const r = receipt({ src: 'E1', w: 'k', lines: [{ name: 'Pils', qty: 2, detail: '', unit: 1000 }], discount: null, total: 2000, recv: 5000, change: 3000, ticket: 482913, doc: 'invoice', invName: 'Société L', cashier: 'Akossiwa M.', status: 'paid' },

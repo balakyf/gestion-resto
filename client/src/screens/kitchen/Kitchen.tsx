@@ -6,7 +6,7 @@ import { chime, wakeAudio } from '../../lib/chime';
 import { getStore, logout } from '../../lib/store';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
-import { hm, plural } from '../../lib/format';
+import { hm, money, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
 import type { Dest } from '../../lib/types';
 import { isExpired, isOut, optKey, outLabel } from '../../lib/soldout';
@@ -320,9 +320,9 @@ function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, o
       <div className="kds-card-head">
         <span className="kds-label">{t.tid}</span>
         <span className="grow kds-kind">
-          <b className="ellipsis">{kind || label(t)}</b>
-          {w ? <span className="kds-waiter"><Icon name="person" size={20} /><span className="ellipsis">{w.short}</span></span>
-            : <span className="muted ellipsis">Client · serveur de zone</span>}
+          <b>{kind || label(t)}</b>
+          {w ? <span className="kds-waiter"><Icon name="person" size={18} /><span>{w.short}</span></span>
+            : <span className="muted">Client · serveur de zone</span>}
         </span>
         <span className={cx('kds-timer tnum', lvl)}><Icon name="timer" />{mmss(secs)}</span>
         <button type="button" className="kds-print" onClick={onPrint} title="Imprimer ce bon" aria-label={'Imprimer le bon ' + t.tid}><Icon name="print" /></button>
@@ -342,7 +342,11 @@ function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, o
               disabled={!pick && !(check && !isDone)} onClick={() => onLine(l.uid)}>
               <span className="q tnum">{l.qty}×</span>
               <span className="grow kds-line-text">
-                <span className="name">{l.name}</span>
+                <span className="kds-dish">
+                  <span className="name">{l.name}</span>
+                  {/* the kitchen knows the portion by the price of one, sides included */}
+                  {cu && l.unit > 0 && <span className="price tnum">{money(l.unit)}</span>}
+                </span>
                 {l.take && !t.take && <span className="take"><Icon name="takeout_dining" />À emporter</span>}
                 {l.detail && <span className="detail">{l.detail}</span>}
                 {l.note && <span className="note">{l.note}</span>}

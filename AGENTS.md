@@ -55,12 +55,15 @@
 
 ## Kitchen: one tick per dish
 - In « En préparation », tapping a dish saves it as `ready` at once (`tick` in `Kitchen.tsx`). That rings its waiter (tablet banner in `Tablet.tsx`, phone via `push.ts`). A tick is final: the server takes the stock out when a line becomes ready, so undoing would take it twice.
+- The kitchen (not the bar) sees the price of one next to each dish, sides included: `TLine.unit`, on the screen and on the printed ticket. The cooks know the portion by its price.
+- Ticket texts are small on purpose (15 to 17 px for a dish). On a ticket of 450 px or less, the zone and the waiter go on their own row (`@container` rules in `kitchen.css`). Names wrap; never cut them with an ellipsis.
 - Each dish has its own timer (`LineTimer`), from `TLine.sentAt` to `TLine.readyAt` (`lib/tickets.ts`).
 
 ## Till and bar on one screen
 - One person runs both. The till header has a « Bar | Encaisser » switch (`Cashier.tsx`). Bar is on the left and opens by default; the browser tab remembers the last choice (`av-cash-view` in sessionStorage). « Bar » shows `<Kitchen station="bar" embedded />`, which stays mounted while hidden so new drinks tickets still ring. The till's keypad keys only work in the « Encaisser » view.
 - The server lets `caisse` mark items sold out (`soldoutRule` in `rules/basic.ts`) and see the bar's stock (`stationLoc` in `stock.ts`).
 - On the bar, the sold-out sheet is one tap: épuisé, tap again to put it back (`SoldOutSheet` in `kitchen/Tools.tsx`). The kitchen keeps « pas encore prêt ».
+- Closing the till shows kitchen sales apart from bar sales, on the count sheet, the closed sheet and the printed report: `salesSplit()` and `salesRows()` in `cashier/bills.ts` (tested). Delivery fees and discounts have their own lines, so the lines add up to the cash taken in. The sales reports page still counts delivery fees in the kitchen total.
 - The till's three totals sit at the top of the bills list (`.cash-kpis`), not in the header, so the header never overlaps.
 
 ## Receipt: no names, no VAT, random numbers
