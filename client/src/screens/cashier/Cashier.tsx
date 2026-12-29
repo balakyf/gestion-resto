@@ -1,6 +1,7 @@
 // Cashier: bills waiting by waiter, cash payment with change, ticket, discounts and
 // cancellations signed by the manager, till opening and closing with a count by note and coin.
 // One person runs the till and the bar: the « Bar » view in the header shows the bar's tickets (the bar screen itself).
+// The « Commandes » view lets the till act as the manager on live orders: it is the back office's own screen (Orders.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore, logout } from '../../lib/store';
 import { ClockInButton } from './ClockIn';
@@ -22,8 +23,12 @@ import { autoPrintOn, useAutoPrint } from '../../lib/ticketPrint';
 import type { Dest } from '../../lib/types';
 import { tickets } from '../../lib/tickets';
 import Kitchen from '../kitchen/Kitchen';
+import { Orders } from '../manager/Orders';
+import { useCancelRing } from './cancelRing';
 
 const MODE: Record<string, string> = { print: 'imprimée', tablet: 'montrée sur tablette', counter: 'au comptoir' };
+
+type View = 'bar' | 'orders' | 'till';
 
 export default function Cashier() {
   const st = useAppState();
@@ -31,16 +36,19 @@ export default function Cashier() {
   const now = useNow(15000);
   // website bookings and event requests ring in both views
   useBookingRing();
+  // and so do the waiters' cancellation requests
+  const nReq = useCancelRing();
+  const [orderSel, setOrderSel] = useState<string | null>(null);
   const store = getStore();
   const me = store.me!;
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<'pending' | 'paid'>('pending');
   const [recv, setRecv] = useState('');
   const [sheet, setSheet] = useState<CashSheet | null>(null);
-  // « Bar » or « Encaisser »: the bar view stays mounted while hidden, so a new drinks ticket still rings.
+  // « Bar », « Commandes » or « Encaisser »: the bar view stays mounted while hidden, so a new drinks ticket still rings.
   // Bar is the default; the tab remembers the last choice until it is closed.
-  const [view, setView] = useState<'till' | 'bar'>(() => { try { return sessionStorage.getItem('av-cash-view') === 'till' ? 'till' : 'bar'; } catch { return 'bar'; } });
-  const pickView = (v: 'till' | 'bar') => { setView(v); try { sessionStorage.setItem('av-cash-view', v); } catch { /* private mode */ } };
+  const [view, setView] = useState<View>(() => { try { const v = sessionStorage.getItem('av-cash-view'); return v === 'till' || v === 'orders' ? v : 'bar'; } catch { return 'bar'; } });
+  const pickView = (v: View) => { setView(v); try { sessionStorage.setItem('av-cash-view', v); } catch { /* private mode */ } };
   // bons de secours: the cashier prints the tickets of a kitchen or bar screen that is down
   const [backup, setBackup] = useState(false);
   const [printing, setPrinting] = useState(() => (['cuisine', 'bar'] as Dest[]).filter(d => autoPrintOn(d, 'caisse')));
@@ -58,6 +66,7 @@ export default function Cashier() {
   const mv = movesSum(moves);
   const expected = open ? shift!.float + cashIn + mv.in - mv.out : 0;
   const withWaiters = pend.filter(b => b.w).reduce((a, b) => a + totalOf(b), 0);
+  const nOrders = Object.keys(st.orders || {}).length;
   const settings = st.settings || {};
   const person = refs.person;
 
@@ -68,7 +77,7 @@ export default function Cashier() {
   const barKey = barNew.map(t => t.id).join(',');
   useEffect(() => {
     const ids = barNew.map(t => t.id);
-    if (barSeen.current && view === 'till') {
+    if (barSeen.current && view !== 'bar') {
       const fresh = barNew.filter(t => !barSeen.current!.has(t.id));
       if (fresh.length) toast('Nouveau bon au bar · ' + fresh.map(t => (t.take ? 'Commande ' : 'Table ') + t.tid).join(', '));
     }
@@ -155,6 +164,9 @@ export default function Cashier() {
           <button type="button" role="tab" aria-selected={view === 'bar'} className={cx(view === 'bar' && 'on')} onClick={() => pickView('bar')}>
             <Icon name="local_bar" size={20} />Bar{barNew.length > 0 ? <span className="n hot tnum">{barNew.length}</span> : barOpen > 0 && <span className="n tnum">{barOpen}</span>}
           </button>
+          <button type="button" role="tab" aria-selected={view === 'orders'} className={cx(view === 'orders' && 'on')} onClick={() => pickView('orders')}>
+            <Icon name="receipt_long" size={20} />Commandes{nReq > 0 ? <span className="n hot tnum" title="Annulations à valider">{nReq}</span> : nOrders > 0 && <span className="n tnum">{nOrders}</span>}
+          </button>
           <button type="button" role="tab" aria-selected={view === 'till'} className={cx(view === 'till' && 'on')} onClick={() => pickView('till')}>
             <Icon name="point_of_sale" size={20} />Encaisser{pend.length > 0 && <span className="n tnum">{pend.length}</span>}
           </button>
@@ -181,6 +193,8 @@ export default function Cashier() {
       </header>
 
       <div className={cx('cash-barview', view !== 'bar' && 'off')}><Kitchen station="bar" embedded /></div>
+
+      {view === 'orders' && <div className="cash-orders scroll"><Orders sel={orderSel} onSel={setOrderSel} /></div>}
 
       {view === 'till' && <div className="cash-body">
         <aside className="cash-list">

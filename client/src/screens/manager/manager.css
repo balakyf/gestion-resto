@@ -206,8 +206,8 @@
 .jrn-row .pill { height: 22px; font-size: 11.5px; padding: 0 8px; flex: none; }
 .jrn-who-n { width: 120px; flex: none; text-align: right; font-size: 13.5px; }
 
-/* live orders */
-.ord { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; }
+/* live orders. The frame is « ord-live »: the tablet's order screen already has « ord », and the till loads both */
+.ord-live { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .ord-list { position: sticky; top: 104px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 130px); }
 .ord-list .seg button { height: 40px; font-size: 13.5px; }
 .ord-rows { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; padding-bottom: 4px; }
@@ -260,6 +260,9 @@
 .ord-req { background: var(--warn-soft); border: 1px solid var(--warn-line); color: var(--warn-ink); }
 .ord-ask { background: var(--surface); border: 1px solid var(--line); flex-direction: column; align-items: stretch; }
 .ord-ask-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.ord-void { margin-left: auto; }
+.void-lines { display: flex; flex-direction: column; gap: 6px; }
+.void-warn { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 12px; font-size: 14px; background: var(--warn-bg); color: var(--warn-ink); }
 .ord-log { padding-bottom: 6px; }
 .log-row { display: flex; gap: 12px; padding: 8px 18px; font-size: 14px; align-items: baseline; }
 
@@ -425,7 +428,7 @@
   .mgr-head { padding: 16px 22px 12px; }
   .mgr-page { padding: 18px 22px 32px; }
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
-  .ord { grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); }
+  .ord-live { grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); }
   .carte { grid-template-columns: 240px minmax(0, 1fr); }
   .etab { grid-template-columns: minmax(0, 1fr); }
   .etab-preview { position: static; max-width: 380px; }
@@ -439,9 +442,9 @@
   .exp-form-top { grid-template-columns: minmax(0, 1fr); }
   .rep-item { grid-template-columns: minmax(0, 1.6fr) 70px 100px; }
   .rep-item > :nth-child(2), .rep-item > :nth-child(5) { display: none; }
-  .ord { grid-template-columns: minmax(0, 1fr); }
+  .ord-live { grid-template-columns: minmax(0, 1fr); }
   .ord-list { position: static; max-height: none; }
-  .ord.has-sel .ord-list, .ord-none { display: none; }
+  .ord-live.has-sel .ord-list, .ord-none { display: none; }
   .ord-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 40px; padding: 0 14px 0 10px; border: 0; border-radius: 12px; background: var(--surface); font-weight: 600; cursor: pointer; box-shadow: var(--shadow-sm); }
   .ord-guests { margin-left: 0; }
   .ord-line-main { flex-wrap: wrap; padding: 10px 14px; }

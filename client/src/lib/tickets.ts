@@ -7,7 +7,7 @@ export interface TLine {
   uid: string; id: string; name: string; qty: number;
   /** price of one, sides included */
   unit: number; detail: string; note: string; variant?: string; take: boolean;
-  cancelled: boolean; unavail: boolean; req: boolean; mgrAdd: boolean; mgrEdit: boolean; sent: boolean; ready: boolean;
+  cancelled: boolean; unavail: boolean; req: boolean; mgrAdd: boolean; mgrEdit: boolean; till: boolean; sent: boolean; ready: boolean;
   /** each dish has its own timer: from when it was sent to when the cook ticked it ready */
   sentAt: number; readyAt: number | null;
 }
@@ -35,7 +35,7 @@ export function tickets(st: State, station: Dest): Ticket[] {
         sentAt, acceptedAt: live.map(l => l.acceptedAt).find(Boolean) || sentAt, readyAt: live.every(l => l.readyAt) ? Math.max(...live.map(l => l.readyAt || 0)) : Date.now(),
         lines: all.map(l => ({
           uid: l.uid, id: l.id, name: l.name, qty: l.qty, unit: l.unit || 0, detail: l.detail || '', note: l.note || '', variant: l.variant, take: !!l.take, cancelled: l.status === 'cancelled', unavail: !!l.unavail,
-          req: l.status === 'cancelReq', mgrAdd: !!l.mgrAdd, mgrEdit: !!l.mgrEdit, sent: l.status === 'sent', ready: l.status === 'ready',
+          req: l.status === 'cancelReq', mgrAdd: !!l.mgrAdd, mgrEdit: !!l.mgrEdit, till: !!l.till, sent: l.status === 'sent', ready: l.status === 'ready',
           sentAt: l.sentAt || sentAt, readyAt: l.status === 'ready' ? l.readyAt || null : null,
         })),
       });

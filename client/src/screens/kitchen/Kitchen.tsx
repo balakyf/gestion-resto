@@ -4,11 +4,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chime, wakeAudio } from '../../lib/chime';
 import { getStore, logout } from '../../lib/store';
+import { actorOf } from '../../lib/orderOps';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { toast } from '../../lib/toast';
 import { hm, money, plural } from '../../lib/format';
 import type { Refs } from '../../lib/refs';
-import type { Dest } from '../../lib/types';
+import type { Alert, Dest } from '../../lib/types';
 import { isExpired, isOut, optKey, outLabel, stockMsg } from '../../lib/soldout';
 import { levelOf, worstOf } from '../../lib/times';
 import { autoPrintOn, markPrinted, printTickets, useAutoPrint } from '../../lib/ticketPrint';
@@ -68,6 +69,16 @@ export default function Kitchen({ station = 'cuisine', embedded = false }: { sta
     }
     seen.current = new Set(ids);
   }, [nw.map(t => t.id).join(','), sound]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a whole order cancelled while this station was on it: its ticket is gone, so a red band says to stop, until it is tapped
+  const [voids, setVoids] = useState<Alert[]>([]);
+  const seenVoid = useRef<Set<string> | null>(null);
+  const voided = (st.inbox || []).filter(x => x.kind === 'void');
+  useEffect(() => {
+    const fresh = seenVoid.current ? voided.filter(x => !seenVoid.current!.has(x.id) && x.by !== me.short && x.lines.some(l => l.dest === dest && l.todo)) : [];
+    if (fresh.length) { setVoids(v => v.concat(fresh).slice(-5)); if (sound) chime(); }
+    seenVoid.current = new Set(voided.map(x => x.id));
+  }, [voided.map(x => x.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // browsers only allow sound after a touch on the page
   useEffect(() => {
@@ -235,6 +246,16 @@ export default function Kitchen({ station = 'cuisine', embedded = false }: { sta
       </header>
       )}
 
+      {voids.length > 0 && (
+        <button type="button" className="kds-void" onClick={() => setVoids([])}>
+          <Icon name="block" />
+          <span className="grow">{voids.map(x => (
+            <span key={x.id}><b>{x.title || 'Table ' + x.table} annulée par {actorOf(x.till)} · ne pas préparer</b>{x.lines.filter(l => l.dest === dest && l.todo).map(l => l.qty + ' × ' + l.name).join(', ')}</span>
+          ))}</span>
+          <span className="ok">Vu</span>
+        </button>
+      )}
+
       {stock.data && <LowStockBar data={stock.data} cu={cu} onAsked={stock.reload} />}
 
       {outs.length > 0 && (
@@ -333,11 +354,11 @@ function TicketCard({ t, now, cu, refs, flash, unav, lineStock, onLine, onAct, o
           const pick = isNew && !l.cancelled && l.sent, off = pick && !!unav[l.uid];
           const check = isPrep && !l.cancelled && !l.req, isDone = l.ready;
           const timed = !isNew && !l.cancelled;
-          const flag = l.cancelled ? [l.unavail ? 'Indisponible · retiré de la commande' : 'Annulé par le manager · ne pas préparer', 'bad']
+          const flag = l.cancelled ? [l.unavail ? 'Indisponible · retiré de la commande' : 'Annulé par ' + actorOf(l.till) + ' · ne pas préparer', 'bad']
             : off ? ['Le serveur sera prévenu', 'bad']
-            : l.req ? ['Annulation demandée · attendez le manager', 'warn']
-            : l.mgrEdit ? ['Quantité modifiée par le manager', 'warn']
-            : l.mgrAdd ? ['Ajouté par le manager', 'warn'] : null;
+            : l.req ? ['Annulation demandée · attendez la réponse', 'warn']
+            : l.mgrEdit ? ['Quantité modifiée par ' + actorOf(l.till), 'warn']
+            : l.mgrAdd ? ['Ajouté par ' + actorOf(l.till), 'warn'] : null;
           return (
             <button key={l.uid} type="button" className={cx('kds-line', (l.cancelled || off) && 'struck', check && isDone && 'checked', (pick || (check && !isDone)) && 'tap')}
               disabled={!pick && !(check && !isDone)} onClick={() => onLine(l.uid)}>

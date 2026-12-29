@@ -5,18 +5,13 @@ import { hm, money, plural } from '../../lib/format';
 import { isOut, outLabel } from '../../lib/soldout';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
-import type { Line, Order, Paid, State } from '../../lib/types';
+import type { Paid } from '../../lib/types';
+import { approvalsOf } from '../../lib/orderOps';
 import { Btn, Empty, Icon, cx } from '../../ui/ui';
 import { decide } from './actions';
 import { StackChart } from './charts';
 
 const hh = (t: number) => String(new Date(t).getHours()).padStart(2, '0') + 'h';
-
-export function approvalsOf(st: State): { tid: string; o: Order; l: Line }[] {
-  const out: { tid: string; o: Order; l: Line }[] = [];
-  for (const [tid, o] of Object.entries(st.orders || {})) for (const l of o.lines) if (l.status === 'cancelReq') out.push({ tid, o, l });
-  return out.sort((x, y) => (x.l.reqAt || 0) - (y.l.reqAt || 0));
-}
 
 const destTot = (b: Paid, d: 'cuisine' | 'bar') => (b.lines || []).filter(l => (l.dest === 'bar' ? 'bar' : 'cuisine') === d).reduce((a, l) => a + l.qty * l.unit, 0);
 const SL: Record<string, string> = { sent: 'pas encore accepté', prep: 'en préparation', ready: 'prêt, pas encore servi', served: 'déjà servi' };

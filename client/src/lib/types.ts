@@ -29,6 +29,8 @@ export interface Line {
   refused?: boolean;
   mgrAdd?: boolean;
   mgrEdit?: boolean;
+  /** the last change by hand came from the till, not from the manager */
+  till?: boolean;
   qr?: string | null;
   /** « à emporter »: a dish at a table that the kitchen or bar packs to go */
   take?: boolean;
@@ -56,6 +58,8 @@ export interface Order {
   web?: string;
   out?: number;
   mgrAt?: number;
+  /** the change at mgrAt came from the till */
+  mgrTill?: boolean;
   movedFrom?: string;
   movedAt?: number;
   /** names the tablet action that created a takeaway, so a replay recognises its own order */
@@ -194,7 +198,8 @@ export interface Shift {
 
 export interface Alert {
   id: string;
-  kind: 'unavail' | 'qr' | 'call' | 'bill' | 'web';
+  /** void: a whole order cancelled by the till or the manager (never waits for anything: its status is 'done') */
+  kind: 'unavail' | 'qr' | 'call' | 'bill' | 'web' | 'void';
   /** empty for an online order ('web'): it has no table */
   table: string;
   to?: string | null;
@@ -203,6 +208,9 @@ export interface Alert {
   station?: Dest;
   by?: string;
   doneBy?: string;
+  /** void: who acted (the till, or the manager), and the order's label */
+  till?: boolean;
+  title?: string;
   /** QR order: the customer's first name, and the lines the waiter left out (by position) */
   name?: string;
   skip?: number[];
@@ -211,7 +219,7 @@ export interface Alert {
   note?: string;
   order?: string;
   fee?: number;
-  lines: { id: string; qty: number; name: string; detail?: string; unit?: number; note?: string; dest?: Dest; variant?: string }[];
+  lines: { id: string; qty: number; name: string; detail?: string; unit?: number; note?: string; dest?: Dest; variant?: string; todo?: boolean }[];
 }
 
 /** `until`: « pas encore prêt », on sale again at that time. `opt`: a supplement (key `opt~name`), not an item. */

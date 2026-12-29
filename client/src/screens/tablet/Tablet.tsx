@@ -7,6 +7,7 @@ import { ring, wakeAudio } from '../../lib/chime';
 import { askOnTap, clearNotices, syncPush, tabletManifest } from '../../lib/notify';
 import { Icon } from '../../ui/ui';
 import { orderTitle } from '../../lib/refs';
+import { actorOf, decisions } from '../../lib/orderOps';
 import type { Alert, Order, State } from '../../lib/types';
 import { TabletLogin } from './Login';
 import { Plan } from './Plan';
@@ -96,6 +97,8 @@ function TabletApp({ me }: { me: string }) {
     for (const x of a.inbox || []) seen[x.id] = x.status;
     const myShort = refs.person(me)?.short;
     for (const x of b.inbox || []) {
+      // one of this waiter's tables cancelled as a whole: it leaves their screen, so say why
+      if (x.kind === 'void' && !seen[x.id] && x.to === me) alarms.push((x.title || 'Table ' + x.table) + ' annulée par ' + actorOf(x.till));
       if (x.status === 'new' && !seen[x.id] && alertForMe(x, me, b.orders)) alarms.push(alertText(x));
       // another waiter took the free table this QR order came from
       if (seen[x.id] === 'new' && x.kind === 'qr' && x.status === 'confirmed' && x.by && x.by !== myShort && alertForMe(x, me, a.orders)) msgs.push('Table ' + x.table + ' prise par ' + x.by);
@@ -107,10 +110,10 @@ function TabletApp({ me }: { me: string }) {
       if (!x || !y) continue;
       // a hand-over this waiter made is already confirmed on their screen
       const passed = !!y.passAt && y.passAt !== x.passAt;
-      if (x.w === me && y.w && y.w !== me && !(passed && y.passBy === me)) msgs.push(title(k) + ' confiée à ' + who(y.w) + ' par le manager');
+      if (x.w === me && y.w && y.w !== me && !(passed && y.passBy === me)) msgs.push(title(k) + ' confiée à ' + who(y.w) + ' par ' + actorOf(y.mgrTill));
       if (y.w !== me) continue;
-      if (x.w && x.w !== me) { msgs.push(title(k) + ' vous est confiée par ' + (passed && y.passBy ? who(y.passBy) : 'le manager')); continue; }
-      if (y.mgrAt && y.mgrAt !== x.mgrAt) msgs.push(title(k) + ' modifiée par le manager');
+      if (x.w && x.w !== me) { msgs.push(title(k) + ' vous est confiée par ' + (passed && y.passBy ? who(y.passBy) : actorOf(y.mgrTill))); continue; }
+      if (y.mgrAt && y.mgrAt !== x.mgrAt) { const said = decisions(x, y); msgs.push(said.length ? said.join(', ') + ' · ' + title(k) : title(k) + ' modifiée par ' + actorOf(y.mgrTill)); }
       const fresh = y.lines.filter(l => l.status === 'ready' && !x.lines.some(z => z.uid === l.uid && z.status === 'ready'));
       if (fresh.length) {
         // each dish is ticked on its own in the kitchen: say which ones are ready
@@ -121,7 +124,7 @@ function TabletApp({ me }: { me: string }) {
     // a table the manager moved: the new order says where it came from
     const mv: Record<string, string> = {};
     for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.movedFrom && Date.now() - (o.movedAt || 0) < 120000) mv[o.movedFrom] = t; }
-    for (const k of Object.keys(a.orders)) if (a.orders[k].w === me && !b.orders[k] && b.orders[mv[k]] && b.orders[mv[k]].movedBy !== me) msgs.push(title(k, a.orders[k]) + ' déplacée en ' + mv[k] + ' par le manager');
+    for (const k of Object.keys(a.orders)) if (a.orders[k].w === me && !b.orders[k] && b.orders[mv[k]] && b.orders[mv[k]].movedBy !== me) msgs.push(title(k, a.orders[k]) + ' déplacée en ' + mv[k] + ' par ' + actorOf(b.orders[mv[k]].mgrTill));
     // a takeaway created offline whose number another tablet took meanwhile: it got the next free number
     const renum: Record<string, string> = {};
     for (const t of Object.keys(b.orders)) { const o = b.orders[t]; if (o.renumFrom && o.w === me && Date.now() - (o.renumAt || 0) < 120000) renum[o.renumFrom] = t; }
@@ -162,7 +165,7 @@ function TabletApp({ me }: { me: string }) {
 /** an unavailable item goes to its table's waiter; a QR order, a call or a bill request to the table's waiter,
  *  or to every waiter while the table is free. Online orders never reach a tablet. */
 export const alertForMe = (x: Alert, me: string, orders: Record<string, Order>): boolean => {
-  if (x.kind === 'web') return false; // online orders are the till's: they have no table
+  if (x.kind === 'web' || x.kind === 'void') return false; // online orders are the till's; a cancelled order asks nothing
   if (x.kind === 'unavail') return !x.to || x.to === me;
   const o = orders[x.table];
   return !o || !o.w || o.w === me;

@@ -32,6 +32,14 @@
 .kds-me-text .faint { font-size: 13.5px; }
 .kds-clock { font-size: clamp(26px, 1.9vw, 36px); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; flex: none; }
 
+/* a whole order cancelled: stop cooking it */
+.kds-void { flex: none; display: flex; align-items: center; gap: 14px; padding: 12px var(--pad); border: 0; background: var(--bad); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.kds-void > .ic { font-size: 30px; flex: none; }
+.kds-void .grow { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kds-void .grow > span { display: flex; flex-direction: column; }
+.kds-void b { font-size: 18px; }
+.kds-void .ok { flex: none; padding: 10px 18px; border-radius: 999px; background: #fff; color: var(--bad); font-weight: 800; }
+
 /* items taken off the menu */
 .kds-outs { flex: none; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px var(--pad); background: var(--surface); border-bottom: 1px solid var(--line); }
 .kds-outs-label { flex: none; display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--bad-ink); }
@@ -195,6 +203,7 @@
   .kds-title .muted, .kds-me { display: none; }
 }
 .kds-head { order: -3; }
+.kds-void { order: -3; }
 .kds-outs { order: -2; }
 .kds-tabs { order: -1; }
 

@@ -1,10 +1,13 @@
-// What the manager changes on live orders, the menu, the team and the floor, as changes to the shared state.
+// What the manager changes on live orders (the till too, from its « Commandes » view), the menu, the team and the floor, as changes to the shared state.
 import { getStore } from '../../lib/store';
 import { toast } from '../../lib/toast';
 import { orderTitle } from '../../lib/refs';
+import { voidOrder } from '../../lib/orderOps';
 import type { Carte, Floor, Item, Order, State } from '../../lib/types';
 
 const me = () => getStore().me?.short || '';
+/** the till acts here without being the manager: its changes are signed « la caisse » on the other screens */
+const isTill = () => { const a = getStore().me?.access || []; return a.includes('caisse') && !a.includes('admin'); };
 
 /** Every change to an order: flags the bill as outdated, stamps mgrAt so the waiter's tablet is told, logs it.
  *  `fn` returns false to do nothing, or 'nobill' when the bill does not change. Returns whether it applied. */
@@ -15,7 +18,7 @@ export function mgrUpdate(tid: string, fn: (o: Order, d: State, now: number) => 
     if (!o) return;
     const r = fn(o, d, now);
     if (r === false) return;
-    ok = true; o.mgrAt = now;
+    ok = true; o.mgrAt = now; o.mgrTill = isTill();
     if (o.bill && r !== 'nobill') o.bill = { ...o.bill, outdated: (o.bill.outdated || 0) + 1 };
     return { kind: 'mgr', tid, text: typeof text === 'function' ? text(o) : text };
   });
@@ -28,7 +31,7 @@ export function decide(tid: string, uid: string, accept: boolean, who: (id: stri
     const l = o.lines.find(x => x.uid === uid);
     if (!l || l.status !== 'cancelReq') return false;
     item = l.qty + ' × ' + l.name; waiter = who(o.w);
-    if (accept) { Object.assign(l, { status: 'cancelled', by: me(), cancelledAt: now }); return; }
+    if (accept) { Object.assign(l, { status: 'cancelled', by: me(), cancelledAt: now, till: isTill() }); return; }
     l.status = l.prev || 'prep'; l.refused = true;
     return 'nobill';
   }, o => (accept ? 'Annulation acceptée · ' : 'Annulation refusée · ') + item + ' · ' + orderTitle(tid, o));
@@ -41,15 +44,15 @@ export function lineOp(tid: string, uid: string, kind: 'plus' | 'minus' | 'remov
     const l = o.lines.find(x => x.uid === uid);
     if (!l) return false;
     if (kind === 'plus') {
-      if (l.status === 'sent') { l.qty += 1; l.mgrEdit = true; }
-      else o.lines.push({ ...l, uid: 'm' + now, qty: 1, status: 'sent', round: 'm' + now, sentAt: now, acceptedAt: null, readyAt: null, mgrAdd: true, mgrEdit: false, qr: null });
+      if (l.status === 'sent') { l.qty += 1; l.mgrEdit = true; l.till = isTill(); }
+      else o.lines.push({ ...l, uid: 'm' + now, qty: 1, status: 'sent', round: 'm' + now, sentAt: now, acceptedAt: null, readyAt: null, mgrAdd: true, mgrEdit: false, till: isTill(), qr: null });
       label = '+1 ' + l.name;
     } else if (kind === 'minus' && l.qty > 1) {
-      l.qty -= 1; l.mgrEdit = true;
+      l.qty -= 1; l.mgrEdit = true; l.till = isTill();
       o.lines.push({ ...l, uid: 'm' + now, qty: 1, status: 'cancelled', reason, by: me(), cancelledAt: now, mgrEdit: false });
       label = '−1 ' + l.name + ' (' + reason + ')';
     } else {
-      Object.assign(l, { status: 'cancelled', reason, by: me(), cancelledAt: now });
+      Object.assign(l, { status: 'cancelled', reason, by: me(), cancelledAt: now, till: isTill() });
       label = 'Retiré : ' + l.qty + ' × ' + l.name + ' (' + reason + ')';
     }
   }, o => label + ' · ' + orderTitle(tid, o));
@@ -60,7 +63,7 @@ export function addItem(tid: string, it: Item, dest: 'cuisine' | 'bar', detail: 
   mgrUpdate(tid, (o, _d, now) => {
     const same = o.lines.find(l => l.mgrAdd && l.status === 'sent' && l.id === it.id && l.detail === detail && l.variant === variant && l.unit === unit && now - (l.sentAt || 0) < 120000);
     if (same) same.qty += 1;
-    else o.lines.push({ uid: 'm' + now, id: it.id, name: it.name, qty: 1, status: 'sent', detail, ...(variant !== undefined ? { variant } : {}), unit, note: '', dest, round: 'm' + now, sentAt: now, mgrAdd: true });
+    else o.lines.push({ uid: 'm' + now, id: it.id, name: it.name, qty: 1, status: 'sent', detail, ...(variant !== undefined ? { variant } : {}), unit, note: '', dest, round: 'm' + now, sentAt: now, mgrAdd: true, till: isTill() });
   }, o => 'Ajouté : 1 × ' + it.name + (detail ? ' (' + detail + ')' : '') + ' · ' + orderTitle(tid, o));
   toast(it.name + ' ajouté · envoyé ' + (dest === 'bar' ? 'au bar' : 'en cuisine'));
 }
@@ -78,12 +81,18 @@ export function moveTable(tid: string, to: string): boolean {
     const o = d.orders[tid];
     if (!o || d.orders[to]) return;
     d.orders[to] = o; delete d.orders[tid];
-    o.mgrAt = Date.now(); o.movedFrom = tid; o.movedAt = o.mgrAt; ok = true;
+    o.mgrAt = Date.now(); o.mgrTill = isTill(); delete o.movedBy; o.movedFrom = tid; o.movedAt = o.mgrAt; ok = true;
     for (const x of d.inbox || []) if (x.table === tid && x.status === 'new') x.table = to;
     return { kind: 'mgr', tid: to, text: 'Table ' + tid + ' déplacée vers ' + to };
   });
   if (ok) toast('Table ' + tid + ' déplacée vers ' + to + ' · cuisine, bar, tablette et caisse à jour');
   return ok;
+}
+
+/** « Annuler toute la commande »: `uids` are the lines the person saw when confirming */
+export function cancelOrder(tid: string, uids: string[], reason: string): void {
+  const title = orderTitle(tid, getStore().state.orders[tid]);
+  getStore().update(voidOrder(tid, uids, reason, me(), isTill(), Date.now()), { onDone: () => toast(title + (uids.length ? ' annulée' : ' fermée') + ' · la table est libre') });
 }
 
 export const setGuests = (tid: string, delta: number) =>

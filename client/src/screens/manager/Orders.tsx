@@ -1,5 +1,6 @@
 // Live orders: every open table, with line changes, cancellations to approve, items to add,
-// another waiter or another table. Each change reaches the kitchen, the bar, the tablet and the cashier.
+// another waiter or another table, or the whole order cancelled. Used by the back office and by the till
+// (its « Commandes » view). Each change reaches the kitchen, the bar, the tablet and the cashier.
 import { useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { ago, covers, fmt, hm, money } from '../../lib/format';
@@ -7,9 +8,11 @@ import { choiceOut, itemOut } from '../../lib/soldout';
 import { billTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import type { Line, Order } from '../../lib/types';
-import { Btn, Chip, Empty, Icon, Seg, Stepper, cx } from '../../ui/ui';
-import { addItem, decide, lineOp, moveTable, setGuests, setWaiter } from './actions';
+import { actorOf, liveLines } from '../../lib/orderOps';
+import { Btn, Chip, Empty, Icon, Seg, Sheet, Stepper, cx } from '../../ui/ui';
+import { addItem, cancelOrder, decide, lineOp, moveTable, setGuests, setWaiter } from './actions';
 import { ItemPicker } from './ItemPicker';
+import './manager.css';
 
 type Filter = 'all' | 'req' | 'bill';
 const hasReq = (o: Order) => o.lines.some(l => l.status === 'cancelReq');
@@ -41,7 +44,7 @@ export function Orders({ sel, onSel }: { sel: string | null; onSel: (tid: string
   const who = (id: string | null) => refs.person(id)?.short || '—';
 
   return (
-    <div className={cx('ord', cur && 'has-sel')}>
+    <div className={cx('ord-live', cur && 'has-sel')}>
       <aside className="ord-list">
         <Seg block value={filter} onChange={setFilter} options={([['all', 'Toutes'], ['req', 'À valider'], ['bill', 'Addition']] as [Filter, string][]).map(([id, l]) => [id, l + ' · ' + ids.filter(k => FL[id](orders[k])).length])} />
         <div className="ord-rows">
@@ -79,6 +82,7 @@ function OrderDetail({ tid, o, onBack, onMoved }: { tid: string; o: Order; onBac
   const [panel, setPanel] = useState<'add' | 'waiter' | 'move' | null>(null);
   const [ask, setAsk] = useState<{ uid: string; kind: 'minus' | 'remove' } | null>(null);
   const [reason, setReason] = useState('');
+  const [voiding, setVoiding] = useState(false);
   const who = (id: string | null) => refs.person(id)?.short || '—';
   const isT = !o.kind;
   const meta = [o.w ? 'Serveur : ' + who(o.w) : 'Sans serveur', isT ? covers(o.g) : o.cust ? o.cust.name + (o.cust.tel ? ' · ' + o.cust.tel : '') : '', 'ouverte à ' + hm(o.at) + ' · ' + ago(o.at, now)].filter(Boolean).join(' · ');
@@ -105,6 +109,7 @@ function OrderDetail({ tid, o, onBack, onMoved }: { tid: string; o: Order; onBac
           <Btn variant={panel === 'waiter' ? 'primary' : 'outline'} size="sm" icon="person" onClick={() => toggle('waiter')}>Changer de serveur</Btn>
           {isT && <Btn variant={panel === 'move' ? 'primary' : 'outline'} size="sm" icon="swap_horiz" onClick={() => toggle('move')}>Changer de table</Btn>}
           {isT && <span className="ord-guests"><span className="muted small">Couverts</span><Stepper value={o.g} onMinus={() => setGuests(tid, -1)} onPlus={() => setGuests(tid, 1)} /></span>}
+          <Btn variant="danger-outline" size="sm" icon="block" className={cx(!isT && 'ord-void')} onClick={() => setVoiding(true)}>{liveLines(o).length ? 'Annuler toute la commande' : isT ? 'Libérer la table' : 'Fermer la commande'}</Btn>
         </div>
         {panel === 'waiter' && (
           <div className="ord-panel">
@@ -148,7 +153,34 @@ function OrderDetail({ tid, o, onBack, onMoved }: { tid: string; o: Order; onBac
           <div key={i} className="log-row"><span className="faint tnum">{hm(e.at)}</span><span className="grow">{e.text}</span><span className="faint small">{e.who || ''}</span></div>
         )) : <Empty small icon="history" title="Aucun changement">Les ajouts, annulations et transferts de cette table s’affichent ici.</Empty>}
       </div>
+      {voiding && <VoidSheet tid={tid} o={o} onClose={() => setVoiding(false)} />}
     </section>
+  );
+}
+
+/** the whole order goes away: what is on it, a reason, one button */
+function VoidSheet({ tid, o, onClose }: { tid: string; o: Order; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const live = liveLines(o), served = live.filter(l => l.status === 'served'), title = orderTitle(tid, o);
+  const go = () => { cancelOrder(tid, live.map(l => l.uid), reason); onClose(); };
+  if (!live.length) {
+    return (
+      <Sheet title={'Fermer · ' + title} width="narrow" onClose={onClose} foot={<Btn variant="primary" size="lg" block onClick={go}>{o.kind ? 'Fermer la commande' : 'Libérer la table'}</Btn>}>
+        <p className="muted">Il n’y a plus rien à payer sur cette commande.</p>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet title="Annuler toute la commande" sub={title + ' · ' + money(billTotal(o))} onClose={onClose}
+      foot={<Btn variant="danger" size="lg" block disabled={!reason} onClick={go}>{reason ? 'Confirmer l’annulation' : 'Choisissez le motif'}</Btn>}>
+      <div className="void-lines">
+        {live.map(l => <div key={l.uid} className="kv"><span>{l.qty} × {l.name}{l.status === 'draft' ? ' · pas encore envoyé' : l.status === 'served' ? ' · déjà servi' : ''}</span><span className="tnum muted">{fmt(l.qty * l.unit)} F</span></div>)}
+      </div>
+      {served.length > 0 && <div className="void-warn"><Icon name="error" size={19} />{served.length > 1 ? 'Des articles sont déjà servis' : 'Un article est déjà servi'} : compté en perte.</div>}
+      <span className="section-label">Motif</span>
+      <div className="chips">{REASONS.map(r => <Chip key={r} on={reason === r} onClick={() => setReason(r)}>{r}</Chip>)}</div>
+      <p className="muted small">La table devient libre. La cuisine, le bar et le serveur sont prévenus. L’annulation reste dans le journal, avec votre nom.</p>
+    </Sheet>
   );
 }
 
@@ -158,7 +190,7 @@ function LineRow({ l, o, tid, asking, reason, who, onAsk, onReason, onCancelAsk,
 }) {
   const [pl, pc] = PS[l.status === 'cancelled' && l.unavail ? 'unavail' : l.status] || PS.sent;
   const can = ['sent', 'prep', 'ready', 'served'].includes(l.status), gone = l.status === 'cancelled';
-  const sub = [l.take ? 'À emporter' : '', l.detail, l.note && '« ' + l.note + ' »', gone && l.reason ? l.reason + (l.by ? ' · ' + l.by : '') : '', l.mgrAdd && !gone ? 'Ajouté par le manager' : ''].filter(Boolean).join(' · ');
+  const sub = [l.take ? 'À emporter' : '', l.detail, l.note && '« ' + l.note + ' »', gone && l.reason ? l.reason + (l.by ? ' · ' + l.by : '') : '', l.mgrAdd && !gone ? 'Ajouté par ' + actorOf(l.till) : ''].filter(Boolean).join(' · ');
   return (
     <div className={cx('ord-line', gone && 'gone', l.status === 'draft' && 'draft', asking && 'asking')}>
       <div className="ord-line-main">

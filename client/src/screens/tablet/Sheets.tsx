@@ -27,7 +27,7 @@ export function InfoSheet({ tid, onClose }: { tid: string; onClose: () => void }
       <div className="info-lines">
         {o.lines.filter(l => l.status !== 'draft').map(l => <div key={l.uid} className="kv"><span>{l.qty} × {l.name}</span><span className="tnum muted">{fmt(l.qty * l.unit)}</span></div>)}
       </div>
-      <p className="faint info-rule"><Icon name="lock" size={18} />Seuls {w?.short || 'ce serveur'} et le manager peuvent modifier cette table.</p>
+      <p className="faint info-rule"><Icon name="lock" size={18} />Seuls {w?.short || 'ce serveur'}, la caisse et le manager peuvent modifier cette table.</p>
     </Sheet>
   );
 }
@@ -168,12 +168,12 @@ export function CancelSheet({ tid, uid, onClose }: { tid: string; uid: string; o
   const l = st.orders[tid]?.lines.find(x => x.uid === uid);
   if (!l) return null;
   const pending = l.status === 'cancelReq', open = !pending && l.status !== 'cancelled';
-  const send = () => { if (!reason) return; store.update(requestCancel(tid, uid, reason)); toast('Demande d’annulation envoyée au manager'); onClose(); };
+  const send = () => { if (!reason) return; store.update(requestCancel(tid, uid, reason)); toast('Demande d’annulation envoyée à la caisse'); onClose(); };
   return (
     <Sheet title={l.qty + ' × ' + l.name} sub={l.detail || undefined} onClose={onClose} width="narrow"
-      foot={open ? <Btn variant="danger" size="lg" icon="admin_panel_settings" disabled={!reason} onClick={send}>Demander au manager</Btn> : <Btn variant="soft" size="lg" onClick={onClose}>Fermer</Btn>}>
-      <p className="muted"><Icon name="lock" size={18} style={{ verticalAlign: '-4px', marginRight: 6 }} />Cet article est déjà parti en cuisine ou au bar. Seul le manager peut l’annuler.</p>
-      {pending && <div className="note-box warn"><Icon name="hourglass_top" size={19} />Annulation demandée · {l.reason} · en attente du manager.</div>}
+      foot={open ? <Btn variant="danger" size="lg" icon="admin_panel_settings" disabled={!reason} onClick={send}>Demander à la caisse</Btn> : <Btn variant="soft" size="lg" onClick={onClose}>Fermer</Btn>}>
+      <p className="muted"><Icon name="lock" size={18} style={{ verticalAlign: '-4px', marginRight: 6 }} />Cet article est déjà parti en cuisine ou au bar. Seuls la caisse et le manager peuvent l’annuler.</p>
+      {pending && <div className="note-box warn"><Icon name="hourglass_top" size={19} />Annulation demandée · {l.reason} · en attente de la caisse.</div>}
       {l.status === 'cancelled' && <div className="note-box bad"><Icon name="block" size={19} />Article annulé{l.reason ? ' · ' + l.reason : ''}.</div>}
       {open && <Field label="Motif"><div className="chips">{REASONS.map(r => <Chip key={r} on={reason === r} onClick={() => setReason(r)}>{r}</Chip>)}</div></Field>}
     </Sheet>

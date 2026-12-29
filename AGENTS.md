@@ -68,6 +68,15 @@
 - Closing the till shows kitchen sales apart from bar sales, on the count sheet, the closed sheet and the printed report: `salesSplit()` and `salesRows()` in `cashier/bills.ts` (tested). Delivery fees and discounts have their own lines, so the lines add up to the cash taken in. The sales reports page still counts delivery fees in the kitchen total.
 - The till's three totals sit at the top of the bills list (`.cash-kpis`), not in the header, so the header never overlaps.
 
+## The till manages live orders (« Commandes »)
+- The till acts as the manager during service. Its header switch is « Bar | Commandes | Encaisser ». « Commandes » is the back office's own screen, `client/src/screens/manager/Orders.tsx`, with the actions of `manager/actions.ts`. Change one, and both change.
+- Shared pure rules: `client/src/lib/orderOps.ts` (tested): requests waiting, `voidOrder` (« Annuler toute la commande »), and `actorOf()`, which says « la caisse » or « le manager » from `Line.till` and `Order.mgrTill`.
+- The ring and the badge count: `client/src/screens/cashier/cancelRing.ts`. It rings in every view, then every 2 minutes while a request waits.
+- Server (`rules/order.ts`): the access `caisse` is enough, no permission needed. A quantity goes down only if the rest stays on the order as a cancelled line. It goes up only while the line is still `sent`. Prices, fees and new discounts stay closed to the till. A moved table keeps its discount (`carriedDiscount`).
+- Cancelling a whole order deletes it and writes an `alert:` record of kind `void`, status `done`. The kitchen, the bar (red band) and the waiter's tablet read it, and `times.ts` counts its dishes as cancelled.
+- The till's page loads both `manager.css` and `tablet.css`. The class `ord` belongs to the tablet; the live orders use `ord-live`. Never reuse a class name between the two.
+- Browser check of the whole path: `e2e/till-orders.mjs`.
+
 ## Receipt: no names, no VAT, random numbers
 - The receipt (`receipt()` and `printReceipt()` in `client/src/lib/print.ts`) shows no VAT and no « Facture TVA » any more. It keeps TOTAL, « Espèces reçues » and « Monnaie rendue ». The sub-total shows only with a discount.
 - A dish and its sides print on one line, without the size: `lineText()` drops the `variant` (« Grand », « Petit ») from `detail`.
