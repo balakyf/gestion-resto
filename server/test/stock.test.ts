@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { pool } from '../src/db.js';
 import { recipeOf } from '../src/stock.js';
 import { syncStockOut } from '../src/stockout.js';
+import { checkLines } from '../src/qr.js';
 import { resetDb, appForTest, mkStaff, login, cs, post, state, line, order, ALL_ACCESS, ALL_PERMS, TEST_CARTE } from './helpers.js';
 
 describe('stock', () => {
@@ -94,6 +95,34 @@ describe('stock', () => {
       expect((await post(app, bar, cs({ 'soldout:pils': again }, { 'soldout:pils': s.revs['soldout:pils'] }))).statusCode).toBe(200);
       s = await state(app, bar);
       expect(s.data.menu.pils.stock).toBe(true);
+    });
+
+    it('stops an order beyond what is left, counting what other tables already ordered', async () => {
+      const id = await mkArt({ name: 'Pils 65 cl', init: { mag: 1, bar: 4 } });
+      await setRecipes({ pils: { base: [[id, 1]] } });
+      const left = async () => (await call(waiter, '/api/stock/left')).json().left['pils|Grand 65 cl'];
+      const ask = (who: string, tid: string, ...q: number[]) => post(app, who, cs({ ['order:' + tid]: order(q.map((qty, i) => pils({ uid: tid + i, qty }))) }, { ['order:' + tid]: null }));
+      expect(await left()).toBe(5);
+      const no = await ask(waiter, 'E1', 3, 3);
+      expect(no.statusCode).toBe(400);
+      expect(no.json().error).toContain('Pils : il en reste 5');
+      // a customer's basket too
+      await expect(checkLines([{ id: 'pils', qty: 6, sel: { 0: 0 } }])).rejects.toThrow('Pils : il en reste 5');
+      expect(await checkLines([{ id: 'pils', qty: 5, sel: { 0: 0 } }])).toHaveLength(1);
+      expect((await ask(waiter, 'E1', 3)).statusCode).toBe(200);
+      expect(await left()).toBe(2);
+      // the last two asked for by two tables at the same time: one gets them
+      const both = await Promise.all([ask(waiter, 'E2', 2), ask(waiter, 'E3', 2)]);
+      expect(both.map(r => r.statusCode).sort()).toEqual([200, 400]);
+      expect(both.find(r => r.statusCode === 400)!.json().error).toContain('il n’en reste plus');
+      // served: the bottles leave the stock and are not counted twice
+      const s = await state(app, bar), o = s.data.orders.E1;
+      expect((await post(app, bar, cs({ 'order:E1': { ...o, lines: [{ ...o.lines[0], status: 'ready' }] } }, { 'order:E1': s.revs['order:E1'] }))).statusCode).toBe(200);
+      expect((await art(id)).qty).toMatchObject({ mag: 1, bar: 1 });
+      expect(await left()).toBe(0);
+      // the till sees the bottles; a draft is not an order yet
+      expect((await ask(cashier, 'A-001', 1)).statusCode).toBe(200);
+      expect((await post(app, waiter, cs({ 'order:E4': order([pils({ status: 'draft', qty: 9 })]) }, { 'order:E4': null }))).statusCode).toBe(200);
     });
 
     it('a mark made by hand stays when stock comes in', async () => {

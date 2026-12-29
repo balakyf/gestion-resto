@@ -9,6 +9,7 @@ import { requireUser } from './auth.js';
 import { applyChangeset } from './changes.js';
 import { HttpError, has } from './rules/types.js';
 import { CUSTOMER } from './publicUser.js';
+import { shortDrink } from './stockout.js';
 
 
 let secret: string | null = null;
@@ -209,6 +210,8 @@ export async function checkLines(input: unknown): Promise<OrderLine[]> {
     const dest = (carte.cats || []).find(c => c.id === it!.cat)?.dest === 'bar' ? 'bar' : 'cuisine';
     lines.push({ id: it!.id, name: it!.name, qty, ...p, note: String(l?.note || '').trim().slice(0, 140), dest });
   }
+  const short = await shortDrink(pool, lines);
+  if (short) bad(short + '.');
   return lines;
 }
 

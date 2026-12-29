@@ -2,6 +2,7 @@ import { HttpError, has, type Ctx, type Current, type Rule } from './types.js';
 import { forbid, lockTables } from './basic.js';
 import type { User } from '../auth.js';
 import { deductLines, stockChanged } from '../stock.js';
+import { shortDrink } from '../stockout.js';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const bad = (m: string) => { throw new HttpError(400, m); };
@@ -151,16 +152,21 @@ async function checkLines(ctx: Ctx, before: any, after: any) {
   for (const [uid, p] of prev) if (!seen.has(uid) && p.status !== 'draft' && !moves.ok.has(uid)) forbid();
 }
 
-/** a waiter's tablet that has not heard yet that a drink ran out: the server refuses to send it. The till runs the bar
- *  and sees the bottles, so it is not stopped here. */
+/** a waiter cannot send a drink that ran out, nor more bottles than are left. The till runs the bar and sees the bottles,
+ *  so it is not stopped here. */
 async function checkStockOut(ctx: Ctx, before: any, after: any) {
-  if (has(ctx.user, 'caisse', 'admin')) return;
+  if (!has(ctx.user, 'tablette') || has(ctx.user, 'caisse', 'admin')) return;
   const moves = await movesOf(ctx);
   const prev = new Map<string, Line>(((before?.lines || []) as Line[]).map(l => [String(l.uid), l]));
   const now = (after.lines as Line[]).filter(l => l.status === 'sent' && !moves.ok.has(String(l.uid)) && (prev.get(String(l.uid))?.status ?? 'draft') === 'draft');
   if (!now.length) return;
   const r = await ctx.c.query(`SELECT value->>'name' AS name FROM entities WHERE key = ANY($1) AND value->>'stock' = 'true' ORDER BY key`, [now.map(l => 'soldout:' + l.id)]);
   if (r.rows.length) bad(r.rows.map((x: any) => x.name).join(', ') + (r.rows.length > 1 ? ' épuisés' : ' épuisé') + ' : retirez-le de la commande, puis renvoyez');
+  if (!now.some(l => l.dest === 'bar')) return;
+  // two tables asking for the last bottles are checked one after the other
+  await ctx.c.query(`SELECT pg_advisory_xact_lock(hashtext('av:last-drinks'))`);
+  const short = await shortDrink(ctx.c, now);
+  if (short) bad(short + '. Corrigez la commande, puis renvoyez');
 }
 
 /** « Table E4 », « À emporter A-003 »: how stock movements name the order a sale came from */

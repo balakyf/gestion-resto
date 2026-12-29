@@ -8,6 +8,7 @@ import { ago, fmt, hm, money, normalize, plural } from '../../lib/format';
 import { hasVariant, tableTotal } from '../../lib/money';
 import { orderTitle } from '../../lib/refs';
 import { itemOut, lineOut, outLabel } from '../../lib/soldout';
+import { overLeft, useDrinksLeft } from '../../lib/drinksLeft';
 import type { Item, Line } from '../../lib/types';
 import { Btn, FitPhoto, Icon, cx } from '../../ui/ui';
 import { addLine, bumpLine, makeLine, markServed, sendDrafts, sendToTill } from './actions';
@@ -33,6 +34,7 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [ticketOpen, setTicketOpen] = useState(false);
   const title = orderTitle(tid, o);
+  const left = useDrinksLeft(st);
   const inboxN = phone ? 0 : (st.inbox || []).filter(x => x.status === 'new' && alertForMe(x, me, st.orders)).length;
 
   const drafts = o.lines.filter(l => l.status === 'draft');
@@ -83,10 +85,17 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
   const nC = dC.reduce((a, l) => a + l.qty, 0), nB = dB.reduce((a, l) => a + l.qty, 0);
   const sendSub = [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(' · ');
 
+  /** more of a drink than what is left: says so and stops */
+  const tooMany = (l: { id: string; name: string; variant?: string }, qty = 1): boolean => {
+    const msg = overLeft(left, drafts.filter(d => d.id === l.id && d.variant === l.variant).concat({ ...l, qty } as Line));
+    if (msg) toast(msg, true);
+    return !!msg;
+  };
   const tapItem = (it: Item) => {
     const out = itemOut(st.menu, it.id, now);
     if (out) return toast(it.name + (out.until ? ' pas encore prêt · ' + outLabel(out).toLowerCase() : out.stock ? ' épuisé · plus de stock' : ' épuisé · signalé ' + (out.station === 'bar' ? 'par le bar' : 'par la cuisine') + ' à ' + hm(out.at)));
     if (it.groups.length) return setSheet({ k: 'options', id: it.id });
+    if (tooMany(it)) return;
     store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), 1, '', it.price, '')));
   };
   const send = () => {
@@ -94,7 +103,12 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
     // added before it went off sale: it must leave the ticket first
     const gone = [...new Set(drafts.map(l => lineOut(st.menu, l)).filter(x => !!x).map(x => x.name))];
     if (gone.length) return toast(gone.join(', ') + ' : plus en vente. Retirez-le de la commande, puis envoyez.', true);
-    store.update((phone ? sendToTill : sendDrafts)(tid, drafts.map(l => l.uid), title));
+    const at = Date.now(), over = overLeft(left, drafts);
+    if (over) return toast(over + '. Corrigez la commande, puis envoyez.', true);
+    store.update((phone ? sendToTill : sendDrafts)(tid, drafts.map(l => l.uid), title), {
+      // refused by the server (the last bottles went to another table): back to this order, still to send
+      onError: () => { if (!phone && Date.now() - at < 10000) go({ k: 'order', tid }); },
+    });
     toast(title + ' envoyée · ' + [nC ? nC + ' en cuisine' : '', nB ? nB + ' au bar' : ''].filter(Boolean).join(', ') + (phone ? ' · à encaisser à la caisse' : ''));
     go({ k: 'plan' });
   };
@@ -137,7 +151,7 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
         <div className="tk-head"><span className="tk-label">À envoyer</span><span className="faint tnum">{drafts.length ? plural(nC + nB, 'article', 'articles') : ''}</span></div>
         {!drafts.length && <p className="tk-empty">Touchez un article pour l’ajouter.</p>}
         {dC.length > 0 && <DraftGroup dest="cuisine" lines={dC} tid={tid} onEdit={uid => setSheet({ k: 'line', uid })} />}
-        {dB.length > 0 && <DraftGroup dest="bar" lines={dB} tid={tid} onEdit={uid => setSheet({ k: 'line', uid })} />}
+        {dB.length > 0 && <DraftGroup dest="bar" lines={dB} tid={tid} full={l => tooMany(l)} onEdit={uid => setSheet({ k: 'line', uid })} />}
       </div>
       <div className="tk-foot">
         <div className="kv"><span className="muted">{o.kind ? (o.fee ? 'Total · livraison ' + money(o.fee) + ' incluse' : 'Total') : 'Total table'}</span><span className="tk-total tnum">{money(total)}</span></div>
@@ -223,6 +237,7 @@ export function OrderScreen({ me, tid, go, phone }: Props) {
 
       {sheet?.k === 'options' && refs.byId[sheet.id] && <OptionsSheet item={refs.byId[sheet.id]} canTake={!o.kind} onClose={() => setSheet(null)} onAdd={(qty, detail, unit, note, variant, take) => {
         const it = refs.byId[sheet.id];
+        if (tooMany({ id: it.id, name: it.name, variant }, qty)) return;
         store.update(addLine(tid, makeLine(it, refs.destOf(it.cat), qty, detail, unit, note, variant, take)));
         setSheet(null);
       }} />}
@@ -247,7 +262,7 @@ function SentLine({ l, onClick }: { l: Line; onClick: () => void }) {
   );
 }
 
-function DraftGroup({ dest, lines, tid, onEdit }: { dest: 'cuisine' | 'bar'; lines: Line[]; tid: string; onEdit: (uid: string) => void }) {
+function DraftGroup({ dest, lines, tid, full, onEdit }: { full?: (l: Line) => boolean; dest: 'cuisine' | 'bar'; lines: Line[]; tid: string; onEdit: (uid: string) => void }) {
   const store = getStore();
   return (
     <div className="draft-group">
@@ -257,7 +272,7 @@ function DraftGroup({ dest, lines, tid, onEdit }: { dest: 'cuisine' | 'bar'; lin
           <div className="qty-box">
             <button type="button" onClick={() => store.update(bumpLine(tid, l.uid, -1, l))} aria-label="Un de moins"><Icon name="remove" size={20} /></button>
             <span className="tnum">{l.qty}</span>
-            <button type="button" onClick={() => store.update(bumpLine(tid, l.uid, 1, l))} aria-label="Un de plus"><Icon name="add" size={20} /></button>
+            <button type="button" onClick={() => { if (!full?.(l)) store.update(bumpLine(tid, l.uid, 1, l)); }} aria-label="Un de plus"><Icon name="add" size={20} /></button>
           </div>
           <button type="button" className="draft-txt" onClick={() => onEdit(l.uid)}>
             <b>{l.name}</b>
