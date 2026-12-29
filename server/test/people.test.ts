@@ -94,6 +94,9 @@ describe('team, suppliers and customers', () => {
     expect(me.shifts).toEqual([{ day: addDays(today, 1), code: 'S', label: 'Soir', start: '17:00', end: '01:00' }]);
     expect(me.clock).toHaveLength(1);
     expect(me.weekMinutes).toBe(0);
+    // a finished shift already entered for next week does not count in this week's hours
+    await pool.query(`INSERT INTO team_clock(staff_id, day, in_at, out_at) VALUES ('kossi', $1, now() - interval '9 hours', now() - interval '1 hour')`, [addDays(monday(today), 7)]);
+    expect((await ok(waiter, '/api/team/me')).weekMinutes).toBe(0);
   });
 
   // ---------- payroll ----------
@@ -102,6 +105,23 @@ describe('team, suppliers and customers', () => {
     expect(payLine(65000, 0, 26, 15000, 6000, 0)).toEqual({ gross: 65000, tab: 6000, net: 44000 });
     expect(payLine(65000, 20, 25, 0, 0, 0).gross).toBe(65000);
     expect(payLine(50000, 26, 2, 3000, 10000, 0)).toEqual({ gross: 3800, tab: 800, net: 0 });
+    // rounding to 100 F never lifts the pay above the base
+    expect(payLine(65050, 26, 26, 0, 0, 0).gross).toBe(65050);
+  });
+
+  it('advances above the pay are carried to next month, not taken from the other salaries', async () => {
+    await pool.query(`UPDATE staff SET record = record || '{"base": 26000}'::jsonb WHERE id IN ('kossi', 'akossiwa')`);
+    const m = '2026-09';
+    await pool.query(`INSERT INTO team_clock(staff_id, day, in_at, out_at) VALUES ('kossi', '2026-09-01', now(), now())`);
+    for (let i = 1; i <= 26; i++) await pool.query(`INSERT INTO team_clock(staff_id, day, in_at, out_at) VALUES ('akossiwa', $1, now(), now())`, ['2026-09-' + String(i).padStart(2, '0')]);
+    await ok(manager, '/api/team/advances', { staff: 'kossi', amount: 5000, month: m });
+    const done = await ok(manager, '/api/team/pay/close', { month: m, src: 'banque' });
+    expect(done).toMatchObject({ total: 26000, carried: 4000 });
+    const paid = await ok(manager, '/api/team/pay?month=' + m);
+    expect(paid.rows.find((r: any) => r.staff === 'kossi')).toMatchObject({ gross: 1000, adv: 5000, net: 0, carry: 4000 });
+    const next = await ok(manager, '/api/team/pay?month=2026-10');
+    expect(next.advances).toMatchObject([{ staff: 'kossi', amount: 4000 }]);
+    expect(next.rows.find((r: any) => r.staff === 'kossi').adv).toBe(4000);
   });
 
   it('the payroll counts planned and clocked days, takes advances, and is paid once', async () => {
@@ -196,8 +216,16 @@ describe('team, suppliers and customers', () => {
     const a = stock.arts.find((x: any) => x.id === pils);
     expect(a.qty.mag).toBe(60);
     expect(a.cost).toBe(680); // (12 × 600 + 48 × 700) ÷ 60
+    // the stock keeper sees suppliers and orders, not what is owed
     let o = await ok(keeper, '/api/suppliers');
     let s = o.suppliers.find((x: any) => x.id === sup);
+    expect(s.balance).toBeUndefined();
+    expect(s.crates).toBe(2);
+    expect(o.pos[0].owed).toBeUndefined();
+    expect(o.debts).toBe(false);
+    expect((await call(keeper, '/api/suppliers/' + sup + '/ledger')).statusCode).toBe(403);
+    o = await ok(manager, '/api/suppliers');
+    s = o.suppliers.find((x: any) => x.id === sup);
     expect(s).toMatchObject({ balance: 39600, crates: 2, cratesValue: 6000, nextDue: addDays(await serviceDay(), 15), overdue: 0 });
     expect(o.pos[0]).toMatchObject({ id: po, status: 'partial', owed: 39600, left: 39600, paid: false });
     expect((await call(keeper, '/api/purchases/' + po + '/cancel', {})).statusCode).toBe(409);
@@ -206,12 +234,12 @@ describe('team, suppliers and customers', () => {
     expect((await call(keeper, '/api/suppliers/' + sup + '/pay', { amount: 1000, method: 'especes' })).statusCode).toBe(403);
     expect((await call(manager, '/api/suppliers/' + sup + '/pay', { amount: 50000, method: 'especes' })).statusCode).toBe(400);
     await ok(manager, '/api/suppliers/' + sup + '/pay', { amount: 39600, method: 'banque' });
-    o = await ok(keeper, '/api/suppliers');
+    o = await ok(manager, '/api/suppliers');
     expect(o.pos[0]).toMatchObject({ status: 'received', paid: true, closed: true });
     // two empties go back: a credit of their deposit
     expect((await call(keeper, '/api/deposits', { kind: 'rendu', sup, art: pils, n: 3 })).statusCode).toBe(400);
     await ok(keeper, '/api/deposits', { kind: 'rendu', sup, art: pils, n: 2 });
-    o = await ok(keeper, '/api/suppliers');
+    o = await ok(manager, '/api/suppliers');
     s = o.suppliers.find((x: any) => x.id === sup);
     expect(s).toMatchObject({ balance: -6000, crates: 0 });
     const led = await ok(manager, '/api/suppliers/' + sup + '/ledger');
@@ -226,7 +254,7 @@ describe('team, suppliers and customers', () => {
     expect((await call(waiter, '/api/suppliers')).statusCode).toBe(403);
   });
 
-  it('a write sent again with the same request id is recorded once', async () => {
+  it('a write sent again with the same request id is recorded once, for the same account and address only', async () => {
     const sup = (await ok(manager, '/api/suppliers', { name: 'Cave du Golfe', days: 0 })).id;
     const coca = await mkArt({ name: 'Coca', cost: 300 });
     const body = { sup, lines: [{ art: coca, qty: 24, cost: 300 }] };
@@ -234,6 +262,49 @@ describe('team, suppliers and customers', () => {
     const b = await call(manager, '/api/purchases', body, 'rid-1');
     expect(a.json()).toEqual(b.json());
     expect((await ok(manager, '/api/suppliers')).pos).toHaveLength(1);
+    // another account with the same id gets its own answer, and an account not allowed gets no stored one
+    const c = await call(keeper, '/api/purchases', body, 'rid-1');
+    expect(c.json().id).toBe('BC-0002');
+    expect((await call(waiter, '/api/purchases', body, 'rid-1')).statusCode).toBe(403);
+    // the same id on another address is a new request
+    const d = await call(manager, '/api/suppliers', { name: 'Marché', days: 0 }, 'rid-1');
+    expect(d.json().id).toMatch(/^marche_/);
+  });
+
+  it('pack prices invoice exactly, split deliveries bring the same crates, and receipts keep their own price', async () => {
+    const pils = await mkArt({ name: 'Pils', buy: { unit: 'casier', n: 12 }, dep: { n: 3000 } });
+    const sup = (await ok(manager, '/api/suppliers', { name: 'Brasserie', days: 0 })).id;
+    // one crate at 1000 F: a unit price of 1000 ÷ 12 still invoices 1000 F
+    const po1 = (await ok(manager, '/api/purchases', { sup, lines: [{ art: pils, qty: 12, cost: 1000 / 12 }] })).id;
+    expect((await ok(manager, '/api/purchases/' + po1 + '/receive', { lines: { [pils]: 12 } })).amount).toBe(1000);
+    // 12 bottles in two deliveries of 6: one crate, as in one delivery
+    const po2 = (await ok(manager, '/api/purchases', { sup, lines: [{ art: pils, qty: 24, cost: 100 }] })).id;
+    const r1 = await ok(manager, '/api/purchases/' + po2 + '/receive', { lines: { [pils]: 6 } });
+    const r2 = await ok(manager, '/api/purchases/' + po2 + '/receive', { lines: { [pils]: 6 } });
+    expect(r1.deposit + r2.deposit).toBe(3000);
+    // the rest at a new price: the order shows each receipt at its own price
+    await ok(manager, '/api/purchases/' + po2 + '/receive', { lines: { [pils]: 12 }, cost: { [pils]: 200 } });
+    const o = await ok(manager, '/api/suppliers');
+    expect(o.pos.find((p: any) => p.id === po2).amount).toBe(1200 + 2400);
+    expect(o.suppliers[0]).toMatchObject({ crates: 3, cratesValue: 9000 }); // 1 crate + 2 crates
+  });
+
+  it('empties go back at the deposit that was charged, even after the article changed', async () => {
+    const pils = await mkArt({ name: 'Pils', buy: { unit: 'casier', n: 12 }, dep: { n: 3000 } });
+    const sup = (await ok(manager, '/api/suppliers', { name: 'Brasserie', days: 0 })).id;
+    const po = (await ok(manager, '/api/purchases', { sup, lines: [{ art: pils, qty: 24, cost: 500 }] })).id;
+    await ok(manager, '/api/purchases/' + po + '/receive', {});
+    const art = (await ok(manager, '/api/stock')).arts.find((x: any) => x.id === pils);
+    await ok(manager, '/api/stock/articles', { ...art, dep: { n: 4000 } });
+    await ok(manager, '/api/deposits', { kind: 'rendu', sup, art: pils, n: 1 });
+    let led = await ok(manager, '/api/suppliers/' + sup + '/ledger');
+    expect(led.entries[0]).toMatchObject({ kind: 'retour', amount: -3000 });
+    // the deposit is removed from the article: the crate still owed can go back
+    await ok(manager, '/api/stock/articles', { ...art, dep: null });
+    await ok(manager, '/api/deposits', { kind: 'rendu', sup, art: pils, n: 1 });
+    led = await ok(manager, '/api/suppliers/' + sup + '/ledger');
+    expect(led.entries[0]).toMatchObject({ kind: 'retour', amount: -3000 });
+    expect((await ok(manager, '/api/deposits')).crates).toEqual([]);
   });
 
   // ---------- customers ----------
@@ -246,6 +317,7 @@ describe('team, suppliers and customers', () => {
     expect(s.data.clients).toHaveLength(1);
     expect(s.data.clients[0]).toMatchObject({ id: 'c1', name: 'M. Lawson', tel: '91457802', wa: true, optin: true, tags: ['Fidèle'], birthday: '11-23' });
     expect((await state(app, waiter)).data.clients).toEqual([]);
+    expect((await post(app, cashier, cs({ 'client:c2': { ...c, tel: '', birthday: '02-31' } }, { 'client:c2': null }))).statusCode).toBe(400);
     expect((await post(app, cashier, cs({}, { 'client:c1': s.revs['client:c1'] }, { del: ['client:c1'] }))).statusCode).toBe(403);
     // a ticket attached to the customer counts as a visit
     await post(app, manager, cs({ 'order:E1': order([line()]) }, { 'order:E1': null }));

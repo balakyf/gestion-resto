@@ -15,6 +15,11 @@ type Stat = { visits: number; spent: number; last: number };
 type Aud = 'tous' | 'fideles' | 'inactifs' | 'anniv';
 type Channel = 'whatsapp' | 'sms';
 const DAY = 86400000;
+/** days in each month, 29 for February so a 29/02 birthday is kept */
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const validBirthday = (d: number, m: number) => m >= 1 && m <= 12 && d >= 1 && d <= MONTH_DAYS[m - 1];
+/** audiences that need the visit statistics */
+const NEEDS_STATS: Aud[] = ['fideles', 'inactifs'];
 const COUNTRY = '228';
 
 /** "M. Lawson" → "Lawson", "Kossi Amegah" → "Kossi" */
@@ -41,8 +46,10 @@ export function audience(list: Client[], stats: Record<string, Stat>, aud: Aud, 
 export function Clients() {
   const st = useAppState();
   const clients = st.clients || [];
-  const { data } = useApi<{ stats: Record<string, Stat> }>('/api/customers/stats', ['clients']);
-  const stats = data?.stats || {};
+  const { data, error: statsError } = useApi<{ stats: Record<string, Stat> }>('/api/customers/stats', ['clients']);
+  // null while loading or after a failure: never read as « no visits »
+  const ready = data ? data.stats : null;
+  const stats = ready || {};
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<{ id: string | null } | null>(null);
   const nq = normalize(q.trim());
@@ -76,7 +83,7 @@ export function Clients() {
           {clients.length > 0 && !list.length && <Empty small icon="search_off">Aucun client ne correspond.</Empty>}
         </div>
       </div>
-      <Campaign clients={clients} stats={stats} />
+      <Campaign clients={clients} stats={ready} statsError={statsError} />
       {open && <ClientSheet id={open.id} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -105,7 +112,7 @@ export function ClientSheet({ id, onClose, onSaved }: { id: string | null; onClo
     let birthday = '';
     if (bday.trim()) {
       const m = bday.trim().match(/^(\d{1,2})[/.-](\d{1,2})$/);
-      if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) return setErr('Anniversaire au format jour/mois, par exemple 23/11.');
+      if (!m || !validBirthday(+m[1], +m[2])) return setErr('Anniversaire au format jour/mois, par exemple 23/11.');
       birthday = m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
     }
     const rec: Client = { id: id || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: n, tel: digits, wa: wa && !!digits, optin: optin && !!digits, tags, birthday, note: note.trim(), since: c?.since || Date.now() };
@@ -146,35 +153,43 @@ export function ClientSheet({ id, onClose, onSaved }: { id: string | null; onClo
   );
 }
 
-function Campaign({ clients, stats }: { clients: Client[]; stats: Record<string, Stat> }) {
+function Campaign({ clients, stats: ready, statsError }: { clients: Client[]; stats: Record<string, Stat> | null; statsError: string }) {
   const [aud, setAud] = useState<Aud>('tous');
   const [channel, setChannel] = useState<Channel>('whatsapp');
   const [msg, setMsg] = useState('Bonjour {prénom}, ce week-end Au Village vous attend : poulet braisé et ambiance lounge. À bientôt !');
-  const [sending, setSending] = useState<Client[] | null>(null);
+  // what was recorded is what is sent: recipients, text and channel are fixed when « Envoyer » is pressed
+  const [sending, setSending] = useState<{ list: Client[]; msg: string; channel: Channel } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const stats = ready || {};
+  const waiting = (a: Aud) => !ready && NEEDS_STATS.includes(a);
   const { data: hist } = useApi<{ campaigns: { id: string; at: number; channel: string; audience: string; n: number; who: string }[] }>('/api/customers/campaigns', ['clients']);
   const AUDS: [Aud, string][] = [['tous', 'Tous'], ['fideles', 'Fidèles (5 visites et plus)'], ['inactifs', 'Inactifs depuis 30 jours'], ['anniv', 'Anniversaire ce mois-ci']];
   const reach = (l: Client[]) => l.filter(c => c.optin && c.tel && (channel === 'sms' || c.wa));
-  const list = useMemo(() => reach(audience(clients, stats, aud)), [clients, stats, aud, channel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => (waiting(aud) ? [] : reach(audience(clients, stats, aud))), [clients, ready, aud, channel]); // eslint-disable-line react-hooks/exhaustive-deps
   const sample = list[0] || clients[0];
   const start = async () => {
     if (!msg.trim()) return toast('Écrivez le message', true);
     if (!list.length) return toast('Aucun client à contacter dans ce groupe', true);
-    const r = await postApi('/api/customers/campaigns', { channel, audience: AUDS.find(a => a[0] === aud)![1], message: msg, n: list.length });
+    const snap = { list, msg, channel };
+    setBusy(true);
+    const r = await postApi('/api/customers/campaigns', { channel: snap.channel, audience: AUDS.find(a => a[0] === aud)![1], message: snap.msg, n: snap.list.length });
+    setBusy(false);
     if (!r.ok) return toast(r.error, true);
-    setSending(list);
+    setSending(snap);
   };
   return (
     <div className="card cl-camp">
       <h3>Nouveau message</h3>
       <Field label="Destinataires">
-        <div className="chips">{AUDS.map(([id, label]) => <Chip key={id} size="sm" on={aud === id} onClick={() => setAud(id)}>{label} · {reach(audience(clients, stats, id)).length}</Chip>)}</div>
+        <div className="chips">{AUDS.map(([id, label]) => <Chip key={id} size="sm" on={aud === id} disabled={busy || waiting(id)} onClick={() => setAud(id)}>{label} · {waiting(id) ? '…' : reach(audience(clients, stats, id)).length}</Chip>)}</div>
+        {!ready && <span className="faint small">{statsError ? 'Visites indisponibles (' + statsError + ') : fidèles et inactifs en attente.' : 'Chargement des visites…'}</span>}
       </Field>
-      <Seg value={channel} onChange={setChannel} options={[['whatsapp', 'WhatsApp'], ['sms', 'SMS']]} />
+      <Seg value={channel} onChange={v => { if (!busy) setChannel(v); }} options={[['whatsapp', 'WhatsApp'], ['sms', 'SMS']]} />
       <Field label="Message · {prénom} est remplacé automatiquement" hint={channel === 'sms' ? msg.length + ' caractères · ' + Math.max(1, Math.ceil(msg.length / 160)) + ' SMS par client' : msg.length + ' caractères · seuls les clients avec WhatsApp sont inclus'}>
-        <textarea className="input" value={msg} onChange={e => setMsg(e.target.value)} maxLength={1000} />
+        <textarea className="input" value={msg} disabled={busy} onChange={e => setMsg(e.target.value)} maxLength={1000} />
       </Field>
       <div className="cl-preview"><span className="faint small">Aperçu</span><div>{sample ? fill(msg, sample) : msg.split('{prénom}').join('Kossi')}</div></div>
-      <Btn variant="primary" size="lg" icon="send" disabled={!list.length} onClick={() => void start()}>{list.length ? 'Envoyer à ' + plural(list.length, 'client', 'clients') : 'Aucun client à contacter'}</Btn>
+      <Btn variant="primary" size="lg" icon="send" disabled={!list.length || busy} onClick={() => void start()}>{list.length ? 'Envoyer à ' + plural(list.length, 'client', 'clients') : 'Aucun client à contacter'}</Btn>
       <span className="faint small">Envoyé uniquement aux clients qui ont accepté d’être contactés. Chaque message s’ouvre dans {channel === 'sms' ? 'l’application SMS' : 'WhatsApp'} de votre téléphone, prêt à partir.</span>
       {hist && hist.campaigns.length > 0 && (
         <div className="stk-art-hist">
@@ -182,7 +197,7 @@ function Campaign({ clients, stats }: { clients: Client[]; stats: Record<string,
           {hist.campaigns.slice(0, 5).map(h => <div key={h.id} className="stk-hist"><span className="grow"><b>{h.audience}</b><span className="faint small">{dateFr(h.at, { day: 'numeric', month: 'short' })} · {h.channel === 'sms' ? 'SMS' : 'WhatsApp'} · {h.who}</span></span><span className="tnum">{h.n}</span></div>)}
         </div>
       )}
-      {sending && <SendSheet list={sending} msg={msg} channel={channel} onClose={() => setSending(null)} />}
+      {sending && <SendSheet list={sending.list} msg={sending.msg} channel={sending.channel} onClose={() => setSending(null)} />}
     </div>
   );
 }

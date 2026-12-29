@@ -1,5 +1,5 @@
 // Équipe: accounts, weekly planning, the day's clock-ins, the monthly payroll and waiter performance.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppState, useNow, useRefs } from '../../lib/hooks';
 import { cap, dateFr, fmt, hm, money, plural } from '../../lib/format';
 import { toast } from '../../lib/toast';
@@ -50,23 +50,36 @@ function Planning() {
   const refs = useRefs();
   const [week, setWeek] = useState(() => mondayOf(today()));
   const { data, error, reload } = useApi<PlanData>('/api/team/plan?week=' + week);
+  // a tapped cell shows its new service until the server has it: one write at a time per cell, the last tap wins
   const [local, setLocal] = useState<Record<string, string>>({});
+  const pending = useRef(new Map<string, string>());
+  // fresh data from the server replaces every cell that is not being saved (another manager's change shows)
+  useEffect(() => { setLocal(l => Object.fromEntries(Object.entries(l).filter(([k]) => pending.current.has(k)))); }, [data]);
   const [sheet, setSheet] = useState<'shifts' | 'copy' | null>(null);
   const team = refs.team.filter(p => p.status !== 'suspended').sort((a, b) => a.role.localeCompare(b.role, 'fr') || a.name.localeCompare(b.name, 'fr'));
   if (!data || data.week !== week) return <><WeekNav week={week} setWeek={setWeek} /><Loading error={error} /></>;
   const order = data.shifts.map(s => s.code).concat(['']);
   const codeOf = (id: string, i: number) => local[id + '|' + data.days[i]] ?? (data.plan[id]?.[i] || '');
   const cycle = async (id: string, i: number) => {
-    const day = data.days[i], cur = codeOf(id, i), next = order[(order.indexOf(cur) + 1) % order.length];
-    setLocal(l => ({ ...l, [id + '|' + day]: next }));
-    const r = await postApi('/api/team/plan', { staff: id, day, code: next });
-    if (!r.ok) { toast(r.error, true); setLocal(l => { const c = { ...l }; delete c[id + '|' + day]; return c; }); reload(); }
+    const day = data.days[i], k = id + '|' + day, cur = codeOf(id, i), next = order[(order.indexOf(cur) + 1) % order.length];
+    setLocal(l => ({ ...l, [k]: next }));
+    const busy = pending.current.has(k);
+    pending.current.set(k, next);
+    if (busy) return; // the write under way sends this one when it ends
+    for (;;) {
+      const want = pending.current.get(k)!;
+      const r = await postApi('/api/team/plan', { staff: id, day, code: want });
+      if (!r.ok) { toast(r.error, true); break; }
+      if (pending.current.get(k) === want) break;
+    }
+    pending.current.delete(k);
+    reload();
   };
   const count = (i: number) => team.filter(p => codeOf(p.id, i)).length;
   return (
     <>
       <div className="ppl-bar">
-        <WeekNav week={week} setWeek={w => { setWeek(w); setLocal({}); }} />
+        <WeekNav week={week} setWeek={w => { setWeek(w); setLocal(l => Object.fromEntries(Object.entries(l).filter(([k]) => pending.current.has(k)))); }} />
         <div className="grow" />
         <Btn variant="outline" size="md" icon="schedule" onClick={() => setSheet('shifts')}>Horaires des services</Btn>
         <Btn variant="outline" size="md" icon="content_copy" onClick={() => setSheet('copy')}>Recopier la semaine précédente</Btn>
@@ -257,7 +270,9 @@ function ClockSheet({ day, staff, entry, team, onClose, onDone }: { day: string;
 }
 
 // ---------- payroll ----------
-type PayRow = { staff: string; name: string; role: string; base: number; planned: number; plannedSet: boolean; worked: number; workedFix: boolean; gross: number; adv: number; tab: number; other: number; note: string; net: number; src?: string };
+type PayRow = { staff: string; name: string; role: string; base: number; planned: number; plannedSet: boolean; worked: number; workedFix: boolean; gross: number; adv: number; tab: number; other: number; note: string; net: number; src?: string; carry?: number };
+/** what is left of advances above the pay: carried to next month as an advance */
+const carryOf = (r: PayRow) => r.carry ?? Math.max(0, -r.net);
 type Advance = { id: string; staff: string; name: string; at: number; amount: number; note: string; who: string; cancelled: boolean };
 type PayData = { month: string; paid: boolean; paidAt?: number; src?: string; rows: PayRow[]; advances: Advance[] };
 
@@ -275,7 +290,7 @@ function Pay() {
     </div>
   );
   if (!data || data.month !== month) return <>{nav}<Loading error={error} /></>;
-  const tot = data.rows.reduce((t, r) => t + r.net, 0);
+  const tot = data.rows.reduce((t, r) => t + Math.max(0, r.net), 0);
   const minus = (n: number) => (n ? '−' + fmt(n) : '—');
   return (
     <>
@@ -299,7 +314,7 @@ function Pay() {
               <span className="num tnum bad-ink">{minus(r.adv)}</span>
               <span className="num tnum bad-ink">{minus(r.tab)}</span>
               <span className="num tnum bad-ink">{minus(r.other)}</span>
-              <span className="num tnum"><b>{money(r.net)}</b></span>
+              <span className="num tnum" title={carryOf(r) ? 'Avances au-delà du salaire : ' + money(carryOf(r)) + ' reportés en avance sur le mois suivant' : undefined}><b>{money(Math.max(0, r.net))}</b>{carryOf(r) > 0 && <span className="faint small"> · {fmt(carryOf(r))} reporté</span>}</span>
             </Row>
           );
         })}
@@ -366,7 +381,7 @@ function AdvanceSheet({ month, team, onClose, onDone }: { month: string; team: {
     if (!who) return setErr('Choisissez la personne.');
     const r = await postApi('/api/team/advances', { staff: who, amount: Number(amount || 0), month, src, note }, rid);
     if (!r.ok) return setErr(r.error);
-    toast('Avance de ' + money(Number(amount)) + ' enregistrée'); onDone();
+    toast(r.data.warning || 'Avance de ' + money(Number(amount)) + ' enregistrée', !!r.data.warning); onDone();
   };
   return (
     <Sheet title="Avance sur salaire" sub={'Retirée de la paie de ' + monthName(month)} width="narrow" onClose={onClose}
@@ -392,7 +407,7 @@ function ClosePaySheet({ month, total, n, onClose, onDone }: { month: string; to
   const save = async () => {
     const r = await postApi('/api/team/pay/close', { month, src }, rid);
     if (!r.ok) return setErr(r.error);
-    toast('Paie de ' + monthName(month) + ' payée · ' + money(r.data.total)); onDone();
+    toast(r.data.warning || 'Paie de ' + monthName(month) + ' payée · ' + money(r.data.total) + (r.data.carried ? ' · ' + money(r.data.carried) + ' d’avances reportés' : ''), !!r.data.warning); onDone();
   };
   return (
     <Sheet title="Marquer la paie comme payée" sub={monthName(month) + ' · ' + plural(n, 'salarié', 'salariés') + ' · ' + money(total)} width="narrow" onClose={onClose}
@@ -412,7 +427,7 @@ function printSlips(d: PayData, name: string) {
     <table><tr><td>Salaire de base</td><td>${F(r.base)}</td></tr><tr><td>Jours travaillés / prévus</td><td>${r.worked} / ${r.planned}</td></tr>
     <tr class="b"><td>Salaire brut</td><td>${F(r.gross)}</td></tr>
     ${r.adv ? `<tr><td>Avances</td><td>−${F(r.adv)}</td></tr>` : ''}${r.tab ? `<tr><td>Ardoise</td><td>−${F(r.tab)}</td></tr>` : ''}${r.other ? `<tr><td>Retenue${r.note ? ' · ' + esc(r.note) : ''}</td><td>−${F(r.other)}</td></tr>` : ''}
-    <tr class="t"><td>Net à payer</td><td>${F(r.net)}</td></tr></table>
+    <tr class="t"><td>Net à payer</td><td>${F(Math.max(0, r.net))}</td></tr>${carryOf(r) ? `<tr><td>Reste d’avance reporté sur le mois suivant</td><td>${F(carryOf(r))}</td></tr>` : ''}</table>
     <footer><span>Signature de l’employé</span><span>Signature de l’employeur</span></footer></section>`;
   const w = window.open('', '_blank');
   if (!w) return toast('Autorisez les fenêtres pour imprimer les bulletins', true);
